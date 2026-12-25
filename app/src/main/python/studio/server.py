@@ -2,14 +2,17 @@
 
 Public pages:  /  /login  /signup          The app:  /app  (signed-in users only)
 Everything under /api, /media and /oauth needs a session, except /api/auth/* and /api/public."""
+import asyncio
 import contextlib
 import hashlib
 import hmac
+import html as _html
 import ipaddress
 import json
 import os
 import re
 import shutil
+import tempfile
 import threading
 import time
 import traceback
@@ -23,7 +26,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from . import admin as admins
-from . import campaigns, discover
+from . import campaigns, clipstudio, discover, rising, zernio
 from . import account, load
 from . import (accounts, ai, alerts, auth, brain, config, creators, ctx, db, jobs, live, media, music, posting,
                profiles, pxlog, render, safe, templates, transcribe, usage)
@@ -701,12 +704,32 @@ def status(request: Request):
     from . import notices
     from . import updates
     me_ = _me(request)
-    return {"user": auth.public(me_), "update": updates.latest() if me_.is_admin else None, "accounts": config.ACCOUNTS, "disk_full": load.disk_full(), "no_ffmpeg": bool(_tools.missing()), "links": {"repo": config.REPO_URL, "follow": config.FOLLOW_URL}, "ai": usage.brief(), "unread": notices.unread(),
-            "tour": not accounts.settings()["tour_done"], "ask_rating": _ask_rating(),
-            "youtube": accounts.youtube_ready(), "connect": {p: accounts.can_connect(p) and (accounts.app_open(p) or bool(getattr(me_, "is_admin", False))) for p in accounts.PLATFORM_NAMES}, "open": {p: accounts.can_connect(p) and accounts.app_open(p) for p in accounts.PLATFORM_NAMES}, "max_upload_mb": config.MAX_UPLOAD_MB, "upload_part_mb": config.UPLOAD_PART_MB, "max_batch": config.MAX_ACTIVE_JOBS_PER_USER,
-            "styles": {k: v["label"] for k, v in render.STYLES.items()}, "layouts": render.LAYOUTS, "speech": _speech_brief(),
-            "cap_langs": brain.CAP_LANGS, "waiting_posts": posting.waiting(), "posted_posts": posting.posted(), "release": config.RELEASE,
+    return {"user": auth.public(me_), "update": updates.latest() if getattr(me_, "is_admin", True) else None,
+            "android_ver": getattr(pxlog, "APP_VERSION", "1.2.0-android"), "app_version": updates.current_version(),
+            "accounts": config.ACCOUNTS, "disk_full": load.disk_full(), "no_ffmpeg": bool(_tools.missing()),
+            "links": {"repo": config.REPO_URL, "follow": config.FOLLOW_URL}, "ai": usage.brief(),
+            "unread": notices.unread(), "tour": not accounts.settings()["tour_done"], "ask_rating": _ask_rating(),
+            "youtube": accounts.youtube_ready(), "zernio": zernio.status(), "studio_lib": True,
+            "connect": {p: accounts.can_connect(p) and (accounts.app_open(p) or bool(getattr(me_, "is_admin", False))) for p in accounts.PLATFORM_NAMES},
+            "open": {p: accounts.can_connect(p) and accounts.app_open(p) for p in accounts.PLATFORM_NAMES},
+            "max_upload_mb": config.MAX_UPLOAD_MB, "upload_part_mb": config.UPLOAD_PART_MB,
+            "max_batch": config.MAX_ACTIVE_JOBS_PER_USER, "styles": {k: v["label"] for k, v in render.STYLES.items()},
+            "layouts": render.LAYOUTS, "speech": _speech_brief(), "cap_langs": brain.CAP_LANGS,
+            "waiting_posts": posting.waiting(), "posted_posts": posting.posted(), "release": config.RELEASE,
             "keep_days": config.KEEP_DAYS, "upload_modes": list(jobs.UPLOAD_MODES), "upload_scopes": list(jobs.UPLOAD_SCOPES)}
+
+
+@app.get("/api/update")
+def update_get():
+    from . import updates
+    return updates.latest() or updates.check(force=False) or {"has_update": False, "current": updates.current_version()}
+
+
+@app.post("/api/update/check")
+def update_check_now():
+    from . import updates
+    res = updates.check(force=True)
+    return res or {"has_update": False, "current": updates.current_version(), "checked_at": int(time.time())}
 
 
 def _speech_brief() -> dict:
@@ -849,7 +872,7 @@ def sync(v: str = ""):
         return _sync_unchanged(v) or {"v": token}
     from . import notices
     return {"v": token, "jobs": [jobs.public(j) for j in jobs.list_jobs()], "creators": _creator_rows(),
-            "accounts": accounts.list_accounts(), "ai": usage.brief(), "unread": notices.unread()}
+            "accounts": accounts.list_accounts(), "zernio": zernio.status(), "ai": usage.brief(), "unread": notices.unread()}
 
 
 @app.get("/api/jobs")
@@ -881,6 +904,21 @@ def link_preview(request: Request, url: str = ""):
         raise
     except Exception:
         raise HTTPException(422, "Couldn't open that video. Check the link is public and complete.")
+
+
+@app.get("/api/preview/frames")
+def link_frames(request: Request, url: str = ""):
+    url = url.strip()[:500]
+    if not media.site_allowed(url):
+        raise HTTPException(400, "Paste a full link to a YouTube, Twitch or Kick video.")
+    try:
+        auth.throttle(f"frames:{_me(request).id}", 20, 60)
+    except auth.AuthError:
+        raise HTTPException(429, "Too many links at once. Wait a moment.")
+    try:
+        return _lookup(media.preview_frames, url)
+    except Exception:  # noqa: BLE001
+        return {"duration": 0, "frames": []}
 
 
 @app.post("/api/jobs/{jid}/retry")
@@ -1062,6 +1100,11 @@ def create_from_link(body: dict = Body(...)):
     url = str(body.get("url", "")).strip()[:500]
     if not media.site_allowed(url):
         raise HTTPException(400, "Paste a full link to a YouTube, Twitch or Kick video.")
+    if isinstance(body.get("options"), dict) and str(body["options"].get("ask") or "").strip():
+        try:
+            brain.require_ai()
+        except ValueError as e:
+            raise HTTPException(409, str(e))
     # even while YouTube is refusing us the video is queued: if it can't be fetched, its row offers the one-click
     # download and upload instead of an error
     creator = str(body.get("creator") or "") or None
@@ -1329,6 +1372,57 @@ def cancel_job(jid: str):
         raise HTTPException(400, str(e))
 
 
+@app.post("/api/jobs/{jid}/range")
+def clip_by_hand(jid: str, body: dict = Body(...)):
+    job = _job_or_404(jid)
+    _throttle("range:" + ctx.uid(), 20, 600, "That's a lot of clips in a short time. Wait a few minutes.")
+    body = body if isinstance(body, dict) else {}
+    try:
+        cid = jobs.add_range(jid, body.get("start"), body.get("end"), str(body.get("hook") or "")[:80])
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"job": jobs.public(job), "clip": cid}
+
+
+@app.post("/api/jobs/{jid}/sb")
+def job_storyboard_make(jid: str):
+    job = _job_or_404(jid)
+    _throttle("sb:" + ctx.uid(), 20, 600, "Too many at once. Wait a minute.")
+    return {"sb": jobs.storyboard(job)}
+
+
+@app.get("/api/jobs/{jid}/said")
+def job_said(jid: str, a: float = 0, b: float = 0):
+    job = _job_or_404(jid)
+    a, b = max(0.0, a), min(max(a, b), a + 300)
+    try:
+        words = json.loads((Path(job["dir"]) / "words.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"text": ""}
+    return {"text": " ".join(w["w"] for w in words if a <= w["s"] < b)[:3000]}
+
+
+@app.get("/api/jobs/{jid}/sb/{i}.jpg")
+def job_storyboard_pic(jid: str, i: int):
+    job = _job_or_404(jid)
+    if not 0 <= i < min(int((job.get("sb") or {}).get("n") or 0), 400):
+        raise HTTPException(404)
+    f = Path(job["dir"]) / "sb" / f"{i}.jpg"
+    if not f.is_file():
+        raise HTTPException(404)
+    return FileResponse(f, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
+
+
+@app.post("/api/jobs/{jid}/ask")
+def live_ask(jid: str, body: dict = Body(default={})):
+    if not jobs.get(jid):
+        raise HTTPException(404, "No such recording")
+    try:
+        return jobs.public(jobs.set_live_ask(jid, (body or {}).get("ask", "")))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
 @app.post("/api/jobs/{jid}/clip-anyway")
 def clip_anyway(jid: str):
     """The AI found nothing clip-worthy: look again, and this time take the best moments there are. The transcript
@@ -1539,9 +1633,143 @@ def delete_my_account(request: Request, body: dict = Body(...)):
     return resp
 
 
+async def _studio_upload(job, file: UploadFile, max_mb: int, too_big: str) -> Path:
+    fd, tmp = tempfile.mkstemp(prefix="studio-", suffix=".tmp", dir=str(Path(job["dir"]) / "clips"))
+    size = 0
+    try:
+        with os.fdopen(fd, "wb") as out:
+            while chunk := await file.read(1 << 20):
+                size += len(chunk)
+                if size > max_mb * 1024 * 1024:
+                    raise HTTPException(413, too_big)
+                out.write(chunk)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+    return Path(tmp)
+
+
+@app.post("/api/jobs/{jid}/clips/{cid}/studio/music")
+async def studio_music(jid: str, cid: str, file: UploadFile = File(...)):
+    _throttle("studiomusic:" + ctx.uid(), 30, 600)
+    job, clip = _clip_or_404(jid, cid)
+    tmp = await _studio_upload(job, file, clipstudio.MUSIC_MAX_MB, f"That song is too big. Songs can be up to {clipstudio.MUSIC_MAX_MB} MB.")
+    try:
+        await asyncio.to_thread(clipstudio.put_music, job, clip, tmp, file.filename or "song.mp3")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    finally:
+        tmp.unlink(missing_ok=True)
+    jobs.save(job)
+    return jobs.public(job)
+
+
+@app.post("/api/jobs/{jid}/clips/{cid}/studio/image")
+async def studio_image(jid: str, cid: str, file: UploadFile = File(...)):
+    _throttle("studioimg:" + ctx.uid(), 40, 600)
+    job, clip = _clip_or_404(jid, cid)
+    tmp = await _studio_upload(job, file, clipstudio.IMG_MAX_MB, f"That picture is too big. Pictures can be up to {clipstudio.IMG_MAX_MB} MB.")
+    try:
+        name = await asyncio.to_thread(clipstudio.put_image, job, clip, tmp, file.filename or "picture.png")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    finally:
+        tmp.unlink(missing_ok=True)
+    return {"file": name}
+
+
+@app.post("/api/jobs/{jid}/clips/{cid}/studio/after")
+def studio_after(jid: str, cid: str, body: dict = Body(default={})):
+    _throttle("studioafter:" + ctx.uid(), 40, 600)
+    job, clip = _clip_or_404(jid, cid)
+    other_job, other = _clip_or_404(str((body or {}).get("job", "")), str((body or {}).get("clip", "")))
+    try:
+        return clipstudio.put_after(job, clip, other_job, other)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/api/jobs/{jid}/clips/{cid}/campaign-logo")
+def clip_campaign_logo(jid: str, cid: str):
+    job, _clip = _clip_or_404(jid, cid)
+    lg = jobs.campaign_extras(job).get("logo") or {}
+    f = Path(lg.get("path", "")) if lg else None
+    if not f or not f.is_file():
+        raise HTTPException(404, "This clip has no campaign logo.")
+    return FileResponse(f, headers={"Cache-Control": "private, max-age=600"})
+
+
+@app.delete("/api/jobs/{jid}/clips/{cid}/studio/music")
+def studio_music_drop(jid: str, cid: str):
+    job, clip = _clip_or_404(jid, cid)
+    if clip.get("status") != "done":
+        raise HTTPException(409, "This clip is being made. Wait a moment.")
+    had = bool((clip.get("studio") or {}).get("music"))
+    clipstudio.drop_music(job, clip)
+    if had:
+        jobs.studio_export(jid, cid, {k: v for k, v in (clip.get("studio") or {}).items() if k in clipstudio.SETTINGS})
+    else:
+        jobs.save(job)
+    return jobs.public(job)
+
+
+@app.get("/api/studio/library")
+def studio_library():
+    lib = clipstudio.library()
+    return {k: [{**x, "url": f"/api/studio/lib/{x['file']}"} for x in lib.get(k, [])] for k in ("music", "sounds")}
+
+
+@app.get("/api/studio/lib/{kind}/{name}")
+def studio_lib_file(kind: str, name: str):
+    if kind not in ("music", "sounds") or not re.fullmatch(r"[a-z0-9\-]+\.mp3", name):
+        raise HTTPException(404)
+    f = clipstudio.LIB / kind / name
+    if not f.is_file():
+        raise HTTPException(404)
+    return FileResponse(f, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=604800"})
+
+
+@app.post("/api/jobs/{jid}/clips/{cid}/studio/music/lib")
+def studio_music_lib(jid: str, cid: str, body: dict = Body(default={})):
+    job, clip = _clip_or_404(jid, cid)
+    try:
+        clipstudio.use_library_music(job, clip, str((body or {}).get("id", "")))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    jobs.save(job)
+    return jobs.public(job)
+
+
+@app.post("/api/jobs/{jid}/clips/{cid}/studio")
+def studio_export_route(jid: str, cid: str, body: dict = Body(default={})):
+    job, clip = _clip_or_404(jid, cid)
+    _throttle("studio:" + ctx.uid(), 40, 600)
+    body = dict(body or {})
+    lay = body.pop("layers", None)
+    if clip.get("status") != "done":
+        raise HTTPException(409, "This clip is being made. Wait a moment.")
+    try:
+        if lay:
+            jobs.studio_look(clip, lay)
+        return jobs.public(jobs.studio_export(jid, cid, body))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/jobs/{jid}/clips/{cid}/studio/layers")
+def studio_layers(jid: str, cid: str):
+    _clip_or_404(jid, cid)
+    _throttle("studiolayers:" + ctx.uid(), 60, 600)
+    state = jobs.request_layers(jid, cid)
+    return {"state": state, **(jobs.layers_info(jid, cid) if state == "ready" else jobs.layer_prog(jid, cid) if state == "making" else {})}
+
+
 @app.get("/media/{jid}/{name}")
 def media_file(jid: str, name: str, download: int = 0):
-    if not re.fullmatch(r"[\w\-]+\.(mp4|jpg)", name):
+    if not re.fullmatch(
+        r"[\w\-]+(\.base|-raw)?\.(mp4|jpg)|[\w\-]+\.music\.(mp3|m4a|aac|wav|ogg|opus|flac|webm)|[\w\-]+\.img-[a-z0-9]+\.(png|jpg|webp|gif)|[\w\-]+\.after-[a-f0-9]+\.mp4",
+        name,
+    ):
         raise HTTPException(404)
     job = _job_or_404(jid)
     f = Path(job["dir"]) / "clips" / name
@@ -1743,6 +1971,17 @@ def discover_search(q: str = ""):
         raise
     except Exception:  # noqa: BLE001
         raise HTTPException(503, "Search isn't working just now. Try again in a minute.")
+
+
+@app.get("/api/rising")
+def rising_now():
+    _throttle("rise:" + ctx.uid(), 30, 60)
+    done = {m.group(1) for j in jobs.list_jobs() if j.get("clips")
+            for m in [re.search(r"[?&]v=([\w-]{11})", str((j.get("source") or {}).get("url") or ""))] if m}
+    try:
+        return rising.mine(done)
+    except Exception:  # noqa: BLE001
+        raise HTTPException(503, "Couldn't reach YouTube just now. Try again in a minute.")
 
 
 @app.get("/api/campaigns")
@@ -2445,10 +2684,48 @@ def list_accounts():
     return accounts.list_accounts()
 
 
+@app.get("/api/accounts/{aid}/tiktok")
+def tiktok_account(aid: str):
+    try:
+        return accounts.tiktok_info(aid)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception:  # noqa: BLE001
+        raise HTTPException(502, "TikTok didn't answer about this account. Try again in a moment, or connect it again.")
+
+
 @app.delete("/api/accounts/{aid}")
 def remove_account(aid: str):
     accounts.remove(aid)
     return {"ok": True}
+
+
+@app.get("/api/zernio")
+def zernio_get():
+    zernio.fresh()
+    return zernio.status()
+
+
+@app.put("/api/zernio")
+def zernio_put(body: dict = Body(...)):
+    try:
+        return zernio.save_key(str(body.get("key") or ""))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/zernio/sync")
+def zernio_sync():
+    try:
+        return zernio.sync()
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.delete("/api/zernio")
+def zernio_delete():
+    zernio.forget()
+    return zernio.status()
 
 
 @app.post("/api/accounts/instagram/token")
@@ -2463,15 +2740,13 @@ def add_instagram_token(body: dict = Body(...)):
     return {"ok": True, "account": acc}
 
 
-# ---------------------------------------------------------------- connecting YouTube, Instagram and TikTok
-# Connect sends the browser to the platform's own sign-in page; the platform sends it back here, and the person lands
-# on Settings, Connected apps, with the account added (or a message saying what went wrong).
+# ---------------------------------------------------------------- connecting social platforms
 def _back(**q):
     from urllib.parse import urlencode as _ue
     qs = _ue(q)
     if os.environ.get("PEAKCUT_ANDROID") == "1":
         deep = f"peakexe://oauth/done?{qs}"
-        msg = q.get("connect_error") or (f"Connected {q.get('name') or 'YouTube'}!" if q.get("connected") else "Sign-in complete.")
+        msg = q.get("connect_error") or (f"Connected {q.get('name') or q.get('connected') or 'account'}!" if q.get("connected") else "Sign-in complete.")
         return HTMLResponse(
             "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
             "<title>Peak Exe</title>"
@@ -2480,8 +2755,8 @@ def _back(**q):
             ".card{background:#fff;border:1px solid #e7e2da;border-radius:16px;padding:24px;max-width:360px}"
             "a.btn{display:inline-block;margin-top:16px;background:#e86f2c;color:#fff;text-decoration:none;"
             "padding:12px 20px;border-radius:10px;font-weight:600}</style></head><body>"
-            f"<div class='card'><h2>Peak Exe</h2><p>{html.escape(str(msg))}</p>"
-            f"<a class='btn' href='{html.escape(deep)}'>Return to Peak Exe</a></div>"
+            f"<div class='card'><h2>Peak Exe</h2><p>{_html.escape(str(msg))}</p>"
+            f"<a class='btn' href='{_html.escape(deep)}'>Return to Peak Exe</a></div>"
             f"<script>setTimeout(function(){{window.location.href={json.dumps(deep)};}},150);</script>"
             "</body></html>"
         )
@@ -2556,7 +2831,28 @@ def _on_this_computer(request: Request) -> bool:
 def storage_get(request: Request):
     from . import storage
     _admin(request)
-    return storage.info(_on_this_computer(request))
+    return {**storage.info(_on_this_computer(request)), "keep_hours": jobs.keep_hours()}
+
+
+@app.put("/api/storage/keep")
+def storage_keep(request: Request, body: dict = Body(...)):
+    _admin(request)
+    try:
+        return {"keep_hours": jobs.set_keep_hours(body.get("hours"))}
+    except (TypeError, ValueError) as e:
+        raise HTTPException(400, str(e) if isinstance(e, ValueError) else "Pick one of the choices.")
+
+
+@app.post("/api/jobs/{jid}/slim")
+def job_slim(jid: str):
+    job = _job_or_404(jid)
+    if job.get("status") != "done" or any(c.get("status") in ("queued", "rendering") for c in job.get("clips", [])):
+        raise HTTPException(409, "Wait until its clips are made.")
+    if not job.get("clips"):
+        raise HTTPException(400, "This video has no clips to keep. Delete the video instead.")
+    if not jobs.slim(job, force=True):
+        raise HTTPException(409, "The full video couldn't be deleted right now. Try again in a minute.")
+    return jobs.public(job)
 
 
 @app.post("/api/storage/open")
@@ -2605,8 +2901,13 @@ def apps_get(request: Request):
 def apps_put(request: Request, body: dict = Body(...)):
     _admin(request)
     try:
-        return accounts.save_app(str(body.get("platform", "")), body.get("client_id"), body.get("client_secret"),
-                                 body.get("config_id"), body.get("open"))
+        return accounts.save_app(
+            str(body.get("platform", "")),
+            body.get("client_id") if body.get("client_id") is not None else body.get("id"),
+            body.get("client_secret") if body.get("client_secret") is not None else body.get("secret"),
+            body.get("config_id"),
+            body.get("open"),
+        )
     except ValueError as e:
         raise HTTPException(400, str(e))
 
@@ -2731,7 +3032,7 @@ def add_posts(body: dict = Body(...)):
         made = posting.enqueue(job, clip, [str(a) for a in body.get("accounts", [])][:20],
                                now=bool(body.get("now")), visibility=vis,
                                schedule_mode=mode, publish_at_utc=p_utc, publish_at_ist=p_ist,
-                               at=body.get("at"), day=body.get("day"))
+                               at=body.get("at"), day=body.get("day"), tiktok=body.get("tiktok"))
     except ValueError as e:
         raise HTTPException(400, str(e))
     if not made:
@@ -2750,7 +3051,8 @@ def get_schedule(start: float, end: float):
 @app.post("/api/posts/{pid}/move")
 def move_post(pid: str, body: dict = Body(...)):
     try:
-        return posting.move(pid, body.get("at"))
+        target = body.get("at") if body.get("at") is not None else str(body.get("direction", "up")).lower()
+        return posting.move(pid, target)
     except ValueError as e:
         raise HTTPException(400, str(e))
 
@@ -2783,17 +3085,6 @@ def update_post_route(pid: str, body: dict = Body(...)):
     try:
         updated = posting.update(pid, body)
         return {"ok": True, "post": updated}
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-
-
-@app.post("/api/posts/{pid}/move")
-def move_post_route(pid: str, body: dict = Body(...)):
-    """Move a post 'up' or 'down' in the upload sequence queue."""
-    direction = str(body.get("direction", "up")).lower()
-    try:
-        posting.move(pid, direction)
-        return {"ok": True}
     except ValueError as e:
         raise HTTPException(400, str(e))
 

@@ -521,8 +521,52 @@ def _row(tid: str, meta: dict[str, Any], size: int) -> dict[str, Any]:
     return row
 
 
+_LIB_MOODS = {
+    "happy-clappy": "comedy_quirky",
+    "8-bit-bossa": "lofi_chill",
+    "jazz-flute": "jazz_lounge",
+    "determined-to-fly": "epic_cinematic",
+    "adventure": "gaming_hype",
+    "awesomeness": "trending_now",
+    "covert-operations": "dramatic_suspense",
+    "unsolved": "buildup",
+    "sunset-plains": "podcast_story",
+    "mysterious-clock": "horror",
+    "warped": "phonk",
+    "town-theme": "nature_calm",
+    "retro-sports": "workout_gym",
+    "super-action": "trap",
+}
+
+
+def _library_tracks() -> list[dict[str, Any]]:
+    from . import clipstudio
+    lib = clipstudio.library()
+    out = []
+    for it in lib.get("music") or []:
+        iid = str(it.get("id") or "")
+        p = clipstudio.lib_file("music", iid)
+        if not p:
+            continue
+        mood = _LIB_MOODS.get(iid) or normalize_mood(it.get("mood"), "podcast_story")
+        tid = f"lib-{iid}"
+        out.append({
+            "id": tid,
+            "name": it.get("name") or iid,
+            "file": it.get("file") or p.name,
+            "mood": mood,
+            "license": f"Built-in Starter ({it.get('license') or 'CC0'})",
+            "duration_sec": float(it.get("dur") or 0),
+            "added_at": 0,
+            "size_bytes": p.stat().st_size,
+            "audio_url": f"/api/studio/lib/{it.get('file')}",
+            "builtin": True,
+        })
+    return out
+
+
 def list_tracks() -> list[dict[str, Any]]:
-    """Every rights-cleared track this owner has, with its mood and a link to hear it."""
+    """User-added tracks first (from Settings/Sources), plus built-in CC0 starter tracks for Auto Music."""
     d = music_dir()
     meta = _load_meta()
     changed = False
@@ -548,21 +592,27 @@ def list_tracks() -> list[dict[str, Any]]:
             changed = True
         tracks.append(_row(tid, meta[tid], f.stat().st_size))
 
-    # Forget rows whose audio file is no longer on disk.
     for k in list(meta.keys()):
         if meta[k].get("file") not in seen_files:
             del meta[k]
             changed = True
     if changed:
         _save_meta(meta)
-    return tracks
+    return tracks + _library_tracks()
 
 
 def get_track(track_id: str) -> tuple[dict[str, Any] | None, Path | None]:
-    if not track_id or not re.fullmatch(r"[\w\-]{4,40}", str(track_id)):
+    if not track_id or not re.fullmatch(r"[\w\-]{4,60}", str(track_id)):
         return None, None
+    if str(track_id).startswith("lib-"):
+        from . import clipstudio
+        iid = str(track_id)[4:]
+        p = clipstudio.lib_file("music", iid)
+        row = next((t for t in _library_tracks() if t["id"] == track_id), None)
+        if row and p:
+            return row, p
     for t in list_tracks():
-        if t["id"] == track_id:
+        if t["id"] == track_id and not t.get("builtin"):
             p = music_dir() / t["file"]
             if p.is_file():
                 return t, p
@@ -835,28 +885,35 @@ def infer_tone(title: str = "", description: str = "", hook: str = "",
 def pick_track_for_tone(tone_id: str, tracks: list[dict[str, Any]] | None = None) -> tuple[dict[str, Any] | None, str, list[dict[str, Any]]]:
     """The best track in the owner's library for a tone, and why it was chosen.
 
-    Exact mood first, then a track from the same mood family, then a close family. If the library
-    has nothing close, the first track is still better than silence, and the page says so.
+    Tracks added by the user (Settings -> Music) always take precedence over built-in starter
+    tracks so previously added music is preserved and preferred. Within each tier: exact mood
+    first, then same mood family, then a close family.
     """
     tracks = list_tracks() if tracks is None else list(tracks)
     if not tracks:
         return None, "none", []
     tone_id = normalize_mood(tone_id)
     prof = MOOD_PROFILES[tone_id]
-    exact = [t for t in tracks if normalize_mood(t.get("mood")) == tone_id]
-    if exact:
-        return exact[0], "exact", exact
     family = prof.get("family", "calm")
-    same = [t for t in tracks
-            if (MOOD_PROFILES.get(normalize_mood(t.get("mood")), {}).get("family") == family)]
-    if same:
-        return same[0], "family", same
-    for related in FAMILY_FALLBACKS.get(family, []):
-        close = [t for t in tracks
-                 if (MOOD_PROFILES.get(normalize_mood(t.get("mood")), {}).get("family") == related)]
-        if close:
-            return close[0], "related", close
-    return tracks[0], "any", tracks
+    user_tracks = [t for t in tracks if not t.get("builtin")]
+    lib_tracks = [t for t in tracks if t.get("builtin")]
+    tiers = [user_tracks, lib_tracks] if user_tracks else [tracks]
+
+    for pool in tiers:
+        exact = [t for t in pool if normalize_mood(t.get("mood")) == tone_id]
+        if exact:
+            return exact[0], "exact", exact
+    for pool in tiers:
+        same = [t for t in pool if MOOD_PROFILES.get(normalize_mood(t.get("mood")), {}).get("family") == family]
+        if same:
+            return same[0], "family", same
+    for pool in tiers:
+        for related in FAMILY_FALLBACKS.get(family, []):
+            close = [t for t in pool if MOOD_PROFILES.get(normalize_mood(t.get("mood")), {}).get("family") == related]
+            if close:
+                return close[0], "related", close
+    fallback = user_tracks or tracks
+    return fallback[0], "any", fallback
 
 
 def _auto_reason(tone: dict[str, Any], track: dict[str, Any] | None, match: str) -> str:

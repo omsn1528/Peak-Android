@@ -55,9 +55,13 @@ def run_ffmpeg(cmd: list, cwd=None) -> tuple[int, str]:
                 continue
             if "ass=" in a:
                 fonts_dir = os.environ.get("PEAKCUT_FONTS_DIR", str(cwd_p / "f"))
+                def _fix_ass(m):
+                    p = Path(m.group(1))
+                    ap = p if p.is_absolute() else (cwd_p / p)
+                    return f"ass={ap}:fontsdir={fonts_dir}"
                 a = re.sub(
-                    r"ass=([^:]+):fontsdir=[^\[]+",
-                    lambda m: f"ass={cwd_p / m.group(1)}:fontsdir={fonts_dir}",
+                    r"ass=(?:filename=)?([^:;\[]+):fontsdir=[^\[;\]]+",
+                    _fix_ass,
                     a,
                 )
                 fixed.append(a)
@@ -128,3 +132,56 @@ def device_info() -> str:
     except Exception:
         pass
     return "Android Device"
+
+
+def app_update_info() -> dict:
+    """Return installed Android APK versionCode, versionName, buildDate, signing cert SHA-256, and installer permission."""
+    if not is_android() or _ctx is None:
+        return {}
+    try:
+        import hashlib
+        from android.os import Build
+        from android.content.pm import PackageManager
+        pm = _ctx.getPackageManager()
+        pkg = _ctx.getPackageName()
+        flags = PackageManager.GET_SIGNING_CERTIFICATES if Build.VERSION.SDK_INT >= 28 else PackageManager.GET_SIGNATURES
+        info = pm.getPackageInfo(pkg, flags)
+        vcode = int(info.getLongVersionCode()) if Build.VERSION.SDK_INT >= 28 else int(info.versionCode)
+        vname = str(info.versionName or "").strip()
+        cert_hex = ""
+        try:
+            sigs = []
+            if Build.VERSION.SDK_INT >= 28:
+                si = info.signingInfo
+                if si is not None:
+                    sigs = list(si.getApkContentsSigners() or si.getSigningCertificateHistory() or [])
+            else:
+                sigs = list(info.signatures or [])
+            if sigs:
+                cert_bytes = bytes(sigs[0].toByteArray())
+                cert_hex = hashlib.sha256(cert_bytes).hexdigest().lower()
+        except Exception:
+            cert_hex = ""
+        can_inst = True
+        if Build.VERSION.SDK_INT >= 26:
+            try:
+                can_inst = bool(pm.canRequestPackageInstalls())
+            except Exception:
+                can_inst = True
+        build_date = ""
+        try:
+            res = _ctx.getResources()
+            rid = res.getIdentifier("build_date", "string", pkg)
+            if rid:
+                build_date = str(res.getString(rid) or "")
+        except Exception:
+            pass
+        return {
+            "versionCode": vcode,
+            "versionName": vname,
+            "buildDate": build_date,
+            "certSha256": cert_hex,
+            "canInstall": can_inst,
+        }
+    except Exception:
+        return {}

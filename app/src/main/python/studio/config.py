@@ -122,6 +122,7 @@ MODELS_DIR = Path(env("PEAKCUT_MODELS") or DATA_DIR / "models")
 TMP_DIR = DATA_DIR / "tmp"
 FONTS_DIR = Path(env("PEAKCUT_FONTS_DIR") or (DATA_DIR / "fonts"))   # caption fonts, copied from assets/fonts on Android
 WEB_DIR = Path(env("PEAKCUT_WEB_DIR") or (ROOT / "web"))
+LIBRARY_DIR = Path(env("PEAKCUT_LIBRARY_DIR") or (ROOT / "studio" / "library"))
 # YouTube already has a word-by-word transcript of most videos. With this on, that is what the AI reads to find the
 # clips (seconds instead of transcribing hours), and our own model is run only on the clips themselves.
 YT_TRANSCRIPT = env("PEAKCUT_YT_TRANSCRIPT", "1") != "0"
@@ -182,8 +183,9 @@ SESSION_DAYS = int(env("PEAKCUT_SESSION_DAYS", "30"))
 ACCOUNTS = env("PEAKCUT_ACCOUNTS", "0") == "1"
 # The two buttons along the top of the dashboard: the project's code, and where to follow its maker (feedback goes
 # there too). Set either to an empty value to hide that button, or point them at your own pages in a fork.
-REPO_URL = env("PEAKCUT_REPO_URL", "https://github.com/haziqahmedqasmi/peakcut").strip()
-FOLLOW_URL = env("PEAKCUT_FOLLOW_URL", "https://www.instagram.com/haziq.builds/").strip()
+REPO_URL = env("PEAKCUT_REPO_URL", "https://github.com/omsn1528/Peak-Android").strip()
+SUPPORT_URL = env("PEAKCUT_SUPPORT_URL", "").strip()
+FOLLOW_URL = env("PEAKCUT_FOLLOW_URL", "https://t.me/om_n_15").strip()
 
 # ---------------------------------------------------------------- scheduling (YouTube Shorts fixed daily slots)
 SCHEDULE_TIMEZONE = env("PEAKCUT_SCHEDULE_TZ", "Asia/Kolkata")
@@ -296,6 +298,16 @@ def _read_google_client() -> tuple:
         except ValueError:
             pass
     return "", ""
+
+
+LINKEDIN_VERSION = (env("PEAKCUT_LINKEDIN_VERSION") or "202611").strip()
+ZERNIO_ON = env("PEAKCUT_ZERNIO", "1") == "1"
+ZERNIO_API = (env("PEAKCUT_ZERNIO_API_URL") or env("ZERNIO_API_URL") or "https://api.zernio.com/v2").rstrip("/")
+ZERNIO_LINK = (env("PEAKCUT_ZERNIO_LINK") or env("ZERNIO_LINK") or "https://zernio.com").strip()
+
+
+def zernio_env_key() -> str:
+    return _secret("ZERNIO_API_KEY", "ZERNIO_API_KEY_FILE", r"\S{8,}")
 
 
 # ---------------------------------------------------------------- video

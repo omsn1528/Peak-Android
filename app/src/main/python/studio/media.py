@@ -39,15 +39,33 @@ _ROUTE_LAST = ""                    # the last route that worked: tried first ne
 
 
 def _routes() -> list:
-    out = [
-        ("android", {"extractor_args": {"youtube": {"player_client": ["android", "android_vr"]}}}),
-        ("ios_tv", {"extractor_args": {"youtube": {"player_client": ["ios", "tv"]}}}),
-        ("mweb", {"extractor_args": {"youtube": {"player_client": ["mweb", "web_safari"]}}}),
-        ("direct", {}),
-    ]
+    if android_bridge.is_android():
+        # Mobile networks & Android (no local node/deno JS runtime): prioritize app/embedded clients that avoid web JS challenges
+        out = [
+            ("android_vr", {"extractor_args": {"youtube": {"player_client": ["android_vr"]}}}),
+            ("android_vr_v4", {"source_address": "0.0.0.0", "extractor_args": {"youtube": {"player_client": ["android_vr"]}}}),
+            ("android_sdkless", {"extractor_args": {"youtube": {"player_client": ["android_sdkless", "android"]}}}),
+            ("ios", {"extractor_args": {"youtube": {"player_client": ["ios", "mediaconnect"]}}}),
+            ("tv_embedded", {"extractor_args": {"youtube": {"player_client": ["tv_embedded", "tv"]}}}),
+            ("android_v4", {"source_address": "0.0.0.0", "extractor_args": {"youtube": {"player_client": ["android_sdkless", "ios"]}}}),
+            ("mweb", {"extractor_args": {"youtube": {"player_client": ["mweb", "web_safari"]}}}),
+            ("direct", {}),
+        ]
+    else:
+        out = [
+            ("android_vr", {"extractor_args": {"youtube": {"player_client": ["android_vr"]}}}),
+            ("android", {"extractor_args": {"youtube": {"player_client": ["android", "android_sdkless"]}}}),
+            ("ios", {"extractor_args": {"youtube": {"player_client": ["ios", "tv"]}}}),
+            ("tv_web", {"extractor_args": {"youtube": {"player_client": ["tv_simply", "web_safari"]}}}),
+            ("mweb", {"extractor_args": {"youtube": {"player_client": ["mweb", "web"]}}}),
+            ("direct", {}),
+        ]
     for n, p in enumerate(config.YT_PROXIES):
         out.append((f"via{n}", {"proxy": p}))
-        out.append((f"via{n}-apps", {"proxy": p, "extractor_args": {"youtube": {"player_client": ["android", "android_vr", "tv"]}}}))
+        out.append((f"via{n}-apps", {"proxy": p, "extractor_args": {"youtube": {"player_client": ["android_vr", "android_sdkless", "tv_embedded"]}}}))
+    if android_bridge.is_android() and config.YT_COOKIES.is_file():
+        # Some app clients skip/reject cookiefile; keep a cookie-free app route as final fallback
+        out.append(("android_vr_nocookie", {"cookiefile": None, "extractor_args": {"youtube": {"player_client": ["android_vr"]}}}))
     if _ROUTE_LAST:
         out.sort(key=lambda r: r[0] != _ROUTE_LAST)
     return out
@@ -60,7 +78,7 @@ def _yt(url, work):
         return work({})
     check_youtube(url)
     now = time.time()
-    tried, missing = 0, None
+    tried, missing, last_err = 0, None, None
     for name, extra in _routes():
         if _ROUTE_REFUSED.get(name, 0) > now:
             continue
@@ -71,20 +89,26 @@ def _yt(url, work):
             except Exception as e:  # noqa: BLE001 - one refused download is often a hiccup: once more, on fresh links
                 if not _DATA_REFUSED.search(str(e)) or _BOT_CHECK.search(str(e)):
                     raise
-                time.sleep(3)
+                time.sleep(2)
                 got = work(extra)
         except Exception as e:  # noqa: BLE001
-            if _NO_PICTURE.search(str(e)):
+            last_err = e
+            msg = str(e)
+            if _NO_PICTURE.search(msg):
                 missing = missing or e
                 continue
-            if _BOT_CHECK.search(str(e)) or _DATA_REFUSED.search(str(e)) or (extra.get("proxy") and _PROXY_DOWN.search(str(e))):
+            if _BOT_CHECK.search(msg) or _DATA_REFUSED.search(msg) or _RELOAD_OR_CHALLENGE.search(msg) or (extra.get("proxy") and _PROXY_DOWN.search(msg)):
                 _ROUTE_REFUSED[name] = time.time() + YT_PAUSE
+                pxlog.log("warn", "download", f"yt_route_{name}", "retry_next", error_msg=msg[:160])
                 continue
             raise
         _ROUTE_LAST = name
         return got
     if missing:
         raise missing
+    if last_err and _RELOAD_OR_CHALLENGE.search(str(last_err)) and not _BOT_CHECK.search(str(last_err)):
+        pxlog.log("warn", "download", "yt_all_routes_challenged", "blocked", error_msg=str(last_err)[:200])
+        raise YouTubeBlocked(YT_BLOCKED)
     # every way is refused right now: turn YouTube links away for a little while instead of each one waiting to fail
     _yt_refused_until = time.time() + (YT_PAUSE if tried else 60)
     raise YouTubeBlocked(YT_BLOCKED)
@@ -94,9 +118,13 @@ _PROXY_DOWN = re.compile(r"Unable to connect to proxy|ProxyError|Tunnel connecti
 YT_BLOCKED = ("YouTube isn't letting Peak Exe download this video right now. Try again in a moment, upload the video file, or add YouTube cookies in Settings → YouTube.")
 _NO_PICTURE = re.compile(r"Requested format is not available|Only images are available|No video formats found", re.I)
 _BOT_CHECK = re.compile(r"not a bot|confirm you.?re not|sign in to confirm(?! your age)", re.I)
+_RELOAD_OR_CHALLENGE = re.compile(
+    r"page needs to be reloaded|reload the page|UNPLAYABLE|Signature extraction|nsig extraction|n-sig|challenge|Unable to extract player",
+    re.I,
+)
 # YouTube can also hand over the page and then refuse the video itself ("unable to download video data:
 # HTTP Error 403: Forbidden"): that is a refusal too, so the next way is tried
-_DATA_REFUSED = re.compile(r"HTTP Error 403|403: Forbidden|ffmpeg exited with code 8", re.I)   # a stretch of a video comes through ffmpeg, which reports the same refusal this way
+_DATA_REFUSED = re.compile(r"HTTP Error 403|HTTP Error 429|403: Forbidden|429: Too Many|ffmpeg exited with code 8|urlopen error|IncompleteRead", re.I)
 
 
 class YouTubeBlocked(RuntimeError):
@@ -180,18 +208,19 @@ def _ydl(opts):
         "logger": _Quiet(),
         "extract_flat": "in_playlist",
         "playlistend": 1,
-        "socket_timeout": 30,
-        "retries": 25,
-        "fragment_retries": 25,
-        "file_access_retries": 10,
+        "socket_timeout": 25,
+        "retries": 12,
+        "fragment_retries": 12,
+        "file_access_retries": 8,
         "retry_sleep": 2,
         "continuedl": True,
         "buffersize": 1024 * 64,
         "http_chunk_size": 10485760,
         "concurrent_fragment_downloads": 2,
-        "js_runtimes": {"node": {}},
-        "remote_components": ["ejs:github"],
     }
+    if not android_bridge.is_android():
+        base["remote_components"] = ["ejs:github"]
+        base["js_runtimes"] = {"node": {}}
     return yt_dlp.YoutubeDL({**base, **cookie_opts(), **opts})
 
 
@@ -372,6 +401,93 @@ def preview(url: str, deep: bool = True) -> dict:
     return out
 
 
+_FRAMES: dict = {}
+
+
+def preview_frames(url: str, n: int = 12) -> dict:
+    """Length and small thumbnails along a link from its storyboard sheets (using Pillow on Android, zero ffmpeg overhead)."""
+    url = url.strip()
+    if url in _FRAMES:
+        return _FRAMES[url]
+
+    def work(x):
+        with _ydl(x) as ydl:
+            return ydl.extract_info(url, download=False, process=False)
+    i = _yt(url, work)
+    dur = float(i.get("duration") or 0)
+    out = {"duration": dur, "frames": []}
+    boards = sorted((f for f in i.get("formats") or [] if f.get("format_note") == "storyboard"
+                     and f.get("fragments") and f.get("rows") and f.get("columns") and f.get("width") and f.get("height")),
+                    key=lambda f: f["width"])
+    sb = next((f for f in boards if f["width"] >= 120), boards[-1] if boards else None)
+    if sb and dur > 0:
+        import base64
+        import io
+        import urllib.request
+        from concurrent.futures import ThreadPoolExecutor
+        from PIL import Image
+        per, frags, w, h = int(sb["rows"]) * int(sb["columns"]), sb["fragments"], int(sb["width"]), int(sb["height"])
+        step = float(frags[0].get("duration") or dur / max(1, len(frags))) / max(1, per)
+        want = []
+        for k in range(n):
+            at = int((k + 0.5) * dur / n / max(0.01, step))
+            fi = min(len(frags) - 1, at // max(1, per))
+            want.append((fi, min(per - 1, at - fi * per)))
+
+        def get(fi):
+            u = str(frags[fi].get("url") or "")
+            if not u.startswith("https://"):
+                return fi, b""
+            try:
+                req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(req, timeout=8) as r:
+                    return fi, r.read(4_000_000)
+            except Exception:  # noqa: BLE001
+                return fi, b""
+        with ThreadPoolExecutor(4) as ex:
+            sheets = dict(ex.map(get, sorted({fi for fi, _ in want})))
+        cols = max(1, int(sb["columns"]))
+        for fi, c in want:
+            raw = sheets.get(fi)
+            if not raw:
+                continue
+            try:
+                with Image.open(io.BytesIO(raw)) as im:
+                    x, y = (c % cols) * w, (c // cols) * h
+                    tile = im.crop((x, y, x + w, y + h)).convert("RGB")
+                    buf = io.BytesIO()
+                    tile.save(buf, format="JPEG", quality=78)
+                    out["frames"].append("data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode())
+            except Exception:  # noqa: BLE001
+                pass
+    if len(_FRAMES) > 60:
+        _FRAMES.pop(next(iter(_FRAMES)))
+    if dur:
+        _FRAMES[url] = out
+    return out
+
+
+def frames(video: Path, n: int = 12) -> list:
+    """n small frames spread evenly over a video file, as JPEG bytes (only key frames are read)."""
+    import tempfile
+    d = max(1.0, probe(Path(video))["duration"])
+    with tempfile.TemporaryDirectory(prefix="pxfrm_") as t:
+        run(["ffmpeg", "-y", "-loglevel", "error", "-skip_frame", "nokey", "-i", str(video), "-an",
+             "-vf", f"fps={n / d:.6f}:start_time={d / n / 2:.3f},scale=-2:240", "-frames:v", str(n), "-q:v", "4",
+             str(Path(t) / "f%02d.jpg")], timeout=90)
+        return [f.read_bytes() for f in sorted(Path(t).glob("f*.jpg"))]
+
+
+def mosaics(video: Path, out_dir: Path, duration: float) -> dict:
+    """A storyboard of a video file for its timeline: 5x5 frames of 160x90."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    iv = max(2.0, float(duration or 10.0) / 400.0)
+    run(["ffmpeg", "-y", "-loglevel", "error", "-skip_frame", "nokey", "-i", str(video), "-an",
+         "-vf", f"fps={1 / iv:.6f},scale=160:90:force_original_aspect_ratio=decrease,pad=160:90:(ow-iw)/2:(oh-ih)/2,tile=5x5",
+         "-q:v", "5", "-start_number", "0", str(out_dir / "%d.jpg")], timeout=900)
+    return {"n": len(list(out_dir.glob("*.jpg"))), "rows": 5, "cols": 5, "fps": 1 / iv, "w": 160, "h": 90}
+
+
 def save_thumb(job_dir: Path, url: str = "", video: Path = None) -> bool:
     """A small picture for the video list: the link's own thumbnail, or a frame from an uploaded file."""
     import base64
@@ -394,20 +510,49 @@ def save_thumb(job_dir: Path, url: str = "", video: Path = None) -> bool:
     return False
 
 
-def _extract_streams(url: str, height: int = 720) -> tuple[str, str]:
-    """Return direct (video_url, audio_url) for a URL without downloading, or ("", "") on failure."""
+def _ffmpeg_headers_args(headers: dict | None, *, is_hls: bool = False) -> list[str]:
+    """Build ffmpeg HTTP header + reconnect flags so googlevideo CDN accepts direct seeks."""
+    args = ["-rw_timeout", "15000000"]
+    if not is_hls:
+        args += ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"]
+    if not isinstance(headers, dict) or not headers:
+        return args
+    ua = ""
+    hdr_lines = []
+    for k, v in headers.items():
+        if v is None:
+            continue
+        ks, vs = str(k).strip(), str(v).replace("\r", " ").replace("\n", " ").strip()
+        if not ks or not vs:
+            continue
+        if ks.lower() == "user-agent":
+            ua = vs
+        else:
+            hdr_lines.append(f"{ks}: {vs}")
+    if ua:
+        args += ["-user_agent", ua]
+    if hdr_lines:
+        args += ["-headers", "\r\n".join(hdr_lines) + "\r\n"]
+    return args
+
+
+def _extract_streams(url: str, height: int = 720) -> tuple[str, str, dict, dict]:
+    """Return direct (video_url, audio_url, video_headers, audio_headers) without downloading."""
     h = min(int(height or 720), 1080)
-    fmt = f"bv*[height<={h}][vcodec^=avc1]+ba[ext=m4a]/bv*[height<={h}]+ba/b[height<={h}]/b"
+    fmt = f"bv*[height<={h}][vcodec^=avc1]+ba[ext=m4a]/bv*[height<={h}]+ba/b[height<={h}]/bv*+ba/b/best"
     def work(x):
         with _ydl({"format": fmt, **x}) as ydl:
             return ydl.extract_info(url, download=False)
     info_d = _yt(url, work)
+    base_hdrs = dict(info_d.get("http_headers") or {})
     reqs = info_d.get("requested_formats") or []
     if len(reqs) >= 2:
-        return reqs[0].get("url") or "", reqs[1].get("url") or ""
+        vh = {**base_hdrs, **(reqs[0].get("http_headers") or {})}
+        ah = {**base_hdrs, **(reqs[1].get("http_headers") or {})}
+        return reqs[0].get("url") or "", reqs[1].get("url") or "", vh, ah
     if info_d.get("url"):
-        return info_d["url"], ""
-    return "", ""
+        return info_d["url"], "", base_hdrs, {}
+    return "", "", {}, {}
 
 
 def download_audio_range(url: str, job_dir: Path, start: float = 0.0, end: float | None = None, on_progress=None) -> tuple[Path, float]:
@@ -416,14 +561,19 @@ def download_audio_range(url: str, job_dir: Path, start: float = 0.0, end: float
     if android_bridge.is_android() and (end is not None or start > 0):
         try:
             def work_a(x):
-                with _ydl({"format": "ba[ext=m4a]/ba", **x}) as ydl:
+                with _ydl({"format": "ba[ext=m4a]/ba/bestaudio/b/best", **x}) as ydl:
                     return ydl.extract_info(url, download=False)
             info_d = _yt(url, work_a)
             a_url = info_d.get("url") or ""
+            a_hdrs = dict(info_d.get("http_headers") or {})
+            if not a_url and info_d.get("requested_formats"):
+                af = info_d["requested_formats"][-1]
+                a_url = af.get("url") or ""
+                a_hdrs = {**a_hdrs, **(af.get("http_headers") or {})}
             if a_url:
                 out = job_dir / "audio_src.m4a"
                 ss = max(0.0, float(start or 0.0))
-                cmd = ["ffmpeg", "-y", "-v", "error", "-ss", f"{ss:.2f}"]
+                cmd = ["ffmpeg", "-y", "-v", "error", *_ffmpeg_headers_args(a_hdrs, is_hls=(".m3u8" in a_url.lower())), "-ss", f"{ss:.2f}"]
                 if end is not None and float(end) > ss:
                     cmd += ["-t", f"{float(end) - ss:.2f}"]
                 cmd += ["-i", a_url, "-vn", "-c:a", "aac", "-b:a", "96k", str(out)]
@@ -462,10 +612,12 @@ def download(url: str, job_dir: Path, height=720) -> Path:
         out = job_dir / "source.mp4"
         try:
             def work_va(x):
+                for stale in job_dir.glob("source_*.*"):
+                    stale.unlink(missing_ok=True)
                 with _ydl({"format": f"bv*[height<={h}][vcodec^=avc1]/bv*[height<={h}]/bv*",
                            "outtmpl": str(job_dir / "source_v.%(ext)s"), **x}) as ydl:
                     ydl.download([url])
-                with _ydl({"format": "ba[ext=m4a]/ba",
+                with _ydl({"format": "ba[ext=m4a]/ba/bestaudio",
                            "outtmpl": str(job_dir / "source_a.%(ext)s"), **x}) as ydl:
                     ydl.download([url])
             _yt(url, work_va)
@@ -522,18 +674,34 @@ def download_section(url: str, out_dir: Path, stem: str, start: float, end: floa
         existing = next((p for p in job_dir.glob("source.*")
                          if p.suffix not in (".part", ".ytdl") and p.is_file() and p.stat().st_size > 10000), None)
         if not existing:
-            # 1) Try direct stream seek (downloads only ~5-15 MB for a 45s clip instead of 1.6 GB!)
+            # 1) Try direct stream seek with frame-accurate video decode so audio & video start at exact `ss` (zero GOP slip)
             try:
-                v_url, a_url = _extract_streams(url, h)
+                v_url, a_url, v_hdrs, a_hdrs = _extract_streams(url, h)
                 if v_url:
+                    vcodec = ["-c:v", "h264_mediacodec", "-b:v", "4500k", "-pix_fmt", "yuv420p"] if android_bridge.mediacodec_ok() else ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p"]
+                    v_hls = ".m3u8" in v_url.lower()
                     if a_url:
-                        cmd = ["ffmpeg", "-y", "-v", "error", "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", v_url,
-                               "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", a_url,
-                               "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(piece)]
+                        a_hls = ".m3u8" in a_url.lower()
+                        cmd = ["ffmpeg", "-y", "-v", "error",
+                               *_ffmpeg_headers_args(v_hdrs, is_hls=v_hls), "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", v_url,
+                               *_ffmpeg_headers_args(a_hdrs or v_hdrs, is_hls=a_hls), "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", a_url,
+                               "-map", "0:v:0", "-map", "1:a:0", "-vf", "setpts=PTS-STARTPTS", "-af", "asetpts=PTS-STARTPTS",
+                               *vcodec, "-c:a", "aac", "-b:a", "128k", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(piece)]
                     else:
-                        cmd = ["ffmpeg", "-y", "-v", "error", "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", v_url,
-                               "-c", "copy", "-movflags", "+faststart", str(piece)]
-                    run(cmd, timeout=180)
+                        cmd = ["ffmpeg", "-y", "-v", "error",
+                               *_ffmpeg_headers_args(v_hdrs, is_hls=v_hls), "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", v_url,
+                               "-vf", "setpts=PTS-STARTPTS", "-af", "asetpts=PTS-STARTPTS",
+                               *vcodec, "-c:a", "aac", "-b:a", "128k", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(piece)]
+                    try:
+                        run(cmd, timeout=180)
+                    except Exception:
+                        if vcodec[1] == "h264_mediacodec":
+                            sw = [x for x in cmd if x not in ("h264_mediacodec", "-b:v", "4500k")]
+                            idx = sw.index("-c:v") + 1
+                            sw[idx:idx] = ["libx264", "-preset", "ultrafast", "-crf", "20"]
+                            run(sw, timeout=180)
+                        else:
+                            raise
                     if piece.is_file() and piece.stat().st_size > 10000:
                         pxlog.log("info", "download", "section_direct", "ok", context={"height": h, "dur": round(dur, 1)})
                         return piece
@@ -546,15 +714,11 @@ def download_section(url: str, out_dir: Path, stem: str, start: float, end: floa
                                  if p.suffix not in (".part", ".ytdl") and p.is_file() and p.stat().st_size > 10000), None)
                 if not existing:
                     existing = download(url, job_dir, height=h)
-        try:
-            run(["ffmpeg", "-y", "-v", "error", "-ss", f"{ss:.2f}",
-                 "-t", f"{dur:.2f}", "-i", str(existing), "-c", "copy",
-                 "-avoid_negative_ts", "make_zero", str(piece)])
-        except Exception:
-            run(["ffmpeg", "-y", "-v", "error", "-ss", f"{ss:.2f}",
-                 "-t", f"{dur:.2f}", "-i", str(existing),
-                 "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
-                 "-c:a", "aac", "-b:a", "128k", str(piece)])
+        run(["ffmpeg", "-y", "-v", "error", "-ss", f"{ss:.2f}",
+             "-t", f"{dur:.2f}", "-i", str(existing),
+             "-vf", "setpts=PTS-STARTPTS", "-af", "asetpts=PTS-STARTPTS",
+             "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p",
+             "-c:a", "aac", "-b:a", "128k", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(piece)])
         if not piece.is_file() or piece.stat().st_size < 1000:
             raise RuntimeError("Could not trim clip segment from video.")
         return piece
@@ -570,11 +734,12 @@ def download_section(url: str, out_dir: Path, stem: str, start: float, end: floa
     return _biggest(out_dir, stem)
 
 
-def find_offset(full, part, expected: float, search=20.0) -> float:
-    """Where in the full audio (seconds) a downloaded piece really begins, by matching its 100 Hz energy envelope."""
+def find_offset(full, part, expected: float, search=20.0, audio_base: float = 0.0) -> float:
+    """Where in the full audio (seconds) a downloaded piece really begins, via zero-mean normalized cross-correlation."""
     n = min(len(part), 30 * 16000)
-    a0 = max(0, int((expected - search) * 16000))
-    hay = full[a0: int((expected + search) * 16000) + n]
+    rel_exp = max(0.0, float(expected) - float(audio_base or 0.0))
+    a0 = max(0, int((rel_exp - search) * 16000))
+    hay = full[a0: int((rel_exp + search) * 16000) + n]
     if n < 16000 or len(hay) < n:
         return expected
     step = 160  # 100 Hz envelope
@@ -582,13 +747,30 @@ def find_offset(full, part, expected: float, search=20.0) -> float:
     n_env = [sum(abs(part[i + j]) for j in range(0, step, 8)) for i in range(0, n - step, step)]
     if not n_env or len(h_env) < len(n_env) or (sum(n_env) / len(n_env)) < 400:
         return expected
-    best_i, best_c = 0, -1
     m = len(n_env)
+    n_sub = [n_env[k] for k in range(0, m, 2)]
+    n_mean = sum(n_sub) / len(n_sub)
+    n_zn = [v - n_mean for v in n_sub]
+    n_norm = math.sqrt(sum(v * v for v in n_zn))
+    if n_norm < 1e-3:
+        return expected
+    exp_i = max(0, int((rel_exp * 16000 - a0) / step))
+    best_i, best_r = exp_i, -2.0
     for i in range(len(h_env) - m + 1):
-        c = sum(h_env[i + k] * n_env[k] for k in range(0, m, 2))
-        if c > best_c:
-            best_c, best_i = c, i
-    return (a0 + best_i * step) / 16000
+        w = [h_env[i + k] for k in range(0, m, 2)]
+        w_mean = sum(w) / len(w)
+        num = sum((w[j] - w_mean) * n_zn[j] for j in range(len(w)))
+        w_norm = math.sqrt(sum((v - w_mean) * (v - w_mean) for v in w))
+        if w_norm < 1e-3:
+            continue
+        r = num / (w_norm * n_norm)
+        # Tiny tie-break preference for expected offset if identical windows occur
+        score = r - 0.002 * abs(i - exp_i) / 100.0
+        if score > best_r:
+            best_r, best_i = score, i
+    if best_r < 0.35:
+        return expected
+    return float(audio_base or 0.0) + (a0 + best_i * step) / 16000
 
 
 def probe(path: Path) -> dict:

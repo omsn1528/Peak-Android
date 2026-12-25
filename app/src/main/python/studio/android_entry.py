@@ -9,10 +9,11 @@ def start(context, files_dir: str, cache_dir: str):
     os.environ["PEAKCUT_DATA"] = str(Path(files_dir) / "data")
     os.environ["PEAKCUT_WEB_DIR"] = str(Path(files_dir) / "web")
     os.environ["PEAKCUT_FONTS_DIR"] = str(Path(files_dir) / "fonts")
+    os.environ["PEAKCUT_LIBRARY_DIR"] = str(Path(files_dir) / "library")
     os.environ["PEAKCUT_CACHE_DIR"] = cache_dir
     os.environ["PEAKCUT_PUBLIC_URL"] = "http://127.0.0.1:8765"
     os.environ["PEAKCUT_ACCOUNTS"] = "0"
-    os.environ["PEAKCUT_UPDATE_CHECK"] = "0"
+    os.environ["PEAKCUT_UPDATE_CHECK"] = "1"
     os.environ.setdefault("PEAKCUT_KEEP_DAYS", "7")
 
     from . import android_bridge, pxlog

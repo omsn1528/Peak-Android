@@ -8,12 +8,16 @@ android {
     namespace = "com.peakcut.app"
     compileSdk = 34
 
+    val ciVersionCode = (project.findProperty("ciVersionCode") as String?)?.toIntOrNull()
+    val ciBuildDate = (project.findProperty("ciBuildDate") as String?)?.trim().orEmpty()
+
     defaultConfig {
         applicationId = "com.peakcut.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = ciVersionCode ?: 3
+        versionName = "1.2.0"
+        resValue("string", "build_date", ciBuildDate.ifEmpty { "local" })
 
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -64,7 +68,8 @@ chaquopy {
             install("pydantic==1.10.17")
             install("uvicorn==0.30.6")
             install("httpx==0.28.1")
-            install("yt-dlp==2026.10.26")
+            install("yt-dlp==2026.12.12")
+            install("yt-dlp-ejs==0.9.0")
             install("pillow")
             install("sqlalchemy")
             install("python-multipart==0.0.12")

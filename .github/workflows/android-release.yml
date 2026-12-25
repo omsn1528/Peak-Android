@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 15
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -74,6 +76,7 @@ jobs:
           fi
 
       - name: Build APK
+        id: build
         env:
           KEYSTORE_FILE: ${{ steps.sign.outputs.signed == 'true' && format('{0}/release.keystore', runner.temp) || '' }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -81,28 +84,97 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           chmod +x gradlew
+          CI_VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
+          CI_BUILD_DATE=$(date -u '+%d %b %Y')
+          VERSION_NAME=$(grep -oE 'versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -n1 | cut -d'"' -f2)
+          echo "version_code=$CI_VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "build_date=$CI_BUILD_DATE" >> "$GITHUB_OUTPUT"
           if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
-            ./gradlew assembleRelease --no-daemon
+            ./gradlew assembleRelease -PciVersionCode="$CI_VERSION_CODE" -PciBuildDate="$CI_BUILD_DATE" --no-daemon
           else
-            ./gradlew assembleDebug --no-daemon
+            ./gradlew assembleDebug -PciVersionCode="$CI_VERSION_CODE" -PciBuildDate="$CI_BUILD_DATE" --no-daemon
           fi
 
-      - name: Verify signed APK & checksums
+      - name: Verify APK, checksums & latest-update.json manifest
         id: apk
+        env:
+          REPO: ${{ github.repository }}
+          VER_CODE: ${{ steps.build.outputs.version_code }}
+          VER_NAME: ${{ steps.build.outputs.version_name }}
+          BUILD_DATE: ${{ steps.build.outputs.build_date }}
+          IS_SIGNED: ${{ steps.sign.outputs.signed }}
         run: |
           mkdir -p release-artifacts
-          if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS=$(ls -d "$SDK_DIR/build-tools/"* | sort -V | tail -n 1)
+          SIGNED_CERT=""
+          DEBUG_CERT=""
+          SIGNED_URL=""
+          SIGNED_SIZE=0
+          SIGNED_SHA=""
+          DEBUG_URL=""
+          DEBUG_SIZE=0
+          DEBUG_SHA=""
+          if [ "$IS_SIGNED" = "true" ]; then
             APK="app/build/outputs/apk/release/app-release.apk"
-            SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-            BUILD_TOOLS=$(ls -d "$SDK_DIR/build-tools/"* | sort -V | tail -n 1)
-            "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+            CERT_OUT=$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK")
+            echo "$CERT_OUT"
+            SIGNED_CERT=$(echo "$CERT_OUT" | sed -n 's/.*SHA-256 digest:\s*//p' | head -n1 | tr -d ':\r\n ' | tr '[:upper:]' '[:lower:]')
             OUT="release-artifacts/PeakExe-release-signed.apk"
+            cp "$APK" "$OUT"
+            SIGNED_SIZE=$(stat -c%s "$OUT")
+            SIGNED_SHA=$(sha256sum "$OUT" | awk '{print $1}')
+            SIGNED_URL="https://github.com/${REPO}/releases/download/latest/PeakExe-release-signed.apk"
           else
             APK="app/build/outputs/apk/debug/app-debug.apk"
+            CERT_OUT=$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" || true)
+            DEBUG_CERT=$(echo "$CERT_OUT" | sed -n 's/.*SHA-256 digest:\s*//p' | head -n1 | tr -d ':\r\n ' | tr '[:upper:]' '[:lower:]')
             OUT="release-artifacts/PeakExe-debug.apk"
+            cp "$APK" "$OUT"
+            DEBUG_SIZE=$(stat -c%s "$OUT")
+            DEBUG_SHA=$(sha256sum "$OUT" | awk '{print $1}')
+            DEBUG_URL="https://github.com/${REPO}/releases/download/latest/PeakExe-debug.apk"
           fi
-          cp "$APK" "$OUT"
           (cd release-artifacts && sha256sum * > SHA256SUMS.txt)
+          export SIGNED_CERT DEBUG_CERT SIGNED_URL SIGNED_SIZE SIGNED_SHA DEBUG_URL DEBUG_SIZE DEBUG_SHA
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          from pathlib import Path
+          bullets = []
+          if Path("CHANGELOG.md").exists():
+              cl = Path("CHANGELOG.md").read_text(encoding="utf-8")
+              if "## [" in cl:
+                  sec = cl.split("## [", 2)[1].split("\n---", 1)[0]
+                  for ln in sec.splitlines():
+                      m = re.match(r"^-\s+\*\*(.+?)\*\*\s*(.*)$", ln)
+                      if m:
+                          head = m.group(1).rstrip(": ")
+                          tail = m.group(2).strip()
+                          bullets.append(f"{head}: {tail}" if tail else head)
+          if not bullets:
+              log_out = subprocess.check_output(["git", "log", "-n", "10", "--pretty=format:%s"], text=True).splitlines()
+              bullets = [ln.strip() for ln in log_out if ln.strip() and not ln.strip().startswith(("Merge ", "Stage "))]
+          manifest = {
+              "versionCode": int(os.environ["VER_CODE"]),
+              "versionName": os.environ["VER_NAME"],
+              "buildDate": os.environ["BUILD_DATE"],
+              "tag": "latest",
+              "signedCertSha256": os.environ.get("SIGNED_CERT", ""),
+              "debugCertSha256": os.environ.get("DEBUG_CERT", ""),
+              "signedApkUrl": os.environ.get("SIGNED_URL", ""),
+              "signedApkName": "PeakExe-release-signed.apk" if os.environ.get("SIGNED_URL") else "",
+              "signedApkSize": int(os.environ.get("SIGNED_SIZE") or 0),
+              "signedApkSha256": os.environ.get("SIGNED_SHA", ""),
+              "debugApkUrl": os.environ.get("DEBUG_URL", ""),
+              "debugApkName": "PeakExe-debug.apk" if os.environ.get("DEBUG_URL") else "",
+              "debugApkSize": int(os.environ.get("DEBUG_SIZE") or 0),
+              "debugApkSha256": os.environ.get("DEBUG_SHA", ""),
+              "changelog": [b[:160] for b in bullets[:8]],
+          }
+          with open("release-artifacts/latest-update.json", "w", encoding="utf-8") as f:
+              json.dump(manifest, f, indent=2)
+          PY
           echo "name=$(basename "$OUT")" >> "$GITHUB_OUTPUT"
 
       - name: Clean up temporary keystore
@@ -115,10 +187,47 @@ jobs:
           name: ${{ steps.apk.outputs.name }}
           path: release-artifacts/*
 
-      - name: Create GitHub Release (on tag)
+      - name: Publish fixed 'latest' rolling release (in-app updater manifest + APK)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          VER_NAME: ${{ steps.build.outputs.version_name }}
+          VER_CODE: ${{ steps.build.outputs.version_code }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -f latest HEAD
+          git push -f origin refs/tags/latest
+          python3 - <<'PY'
+          from pathlib import Path
+          cl = Path("CHANGELOG.md").read_text(encoding="utf-8") if Path("CHANGELOG.md").exists() else ""
+          sec = ""
+          if "## [" in cl:
+              parts = cl.split("## [", 2)
+              sec = "## [" + parts[1].split("\n---", 1)[0].strip()
+          sums = Path("release-artifacts/SHA256SUMS.txt").read_text(encoding="utf-8").strip()
+          notes = (sec + "\n\n" if sec else "") + "### Verification Checksums (`SHA256SUMS.txt`)\n```text\n" + sums + "\n```\n"
+          Path("release-artifacts/RELEASE_NOTES.md").write_text(notes, encoding="utf-8")
+          PY
+          for rel in $(gh release list -R "$REPO" --limit 50 --json tagName -q '.[].tagName'); do
+            if [ "$rel" != "latest" ]; then
+              gh release delete "$rel" -R "$REPO" -y --cleanup-tag || true
+            fi
+          done
+          if gh release view latest -R "$REPO" >/dev/null 2>&1; then
+            for asset in $(gh release view latest -R "$REPO" --json assets -q '.assets[].name'); do
+              gh release delete-asset latest "$asset" -R "$REPO" -y || true
+            done
+            gh release upload latest release-artifacts/PeakExe-*.apk release-artifacts/SHA256SUMS.txt release-artifacts/latest-update.json -R "$REPO" --clobber
+            gh release edit latest -R "$REPO" --title "PeakExe v${VER_NAME} (build ${VER_CODE})" --notes-file release-artifacts/RELEASE_NOTES.md --latest
+          else
+            gh release create latest release-artifacts/PeakExe-*.apk release-artifacts/SHA256SUMS.txt release-artifacts/latest-update.json -R "$REPO" --title "PeakExe v${VER_NAME} (build ${VER_CODE})" --notes-file release-artifacts/RELEASE_NOTES.md --latest
+          fi
+
+      - name: Create versioned GitHub Release (on v* tag)
         if: startsWith(github.ref, 'refs/tags/v') && steps.sign.outputs.signed == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          make_latest: true
+          make_latest: false
           files: release-artifacts/*
           generate_release_notes: true

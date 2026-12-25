@@ -548,7 +548,8 @@ function GradientASCII(host, {
       return rgb;
     };
 
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    const isStaticMode = Boolean(settingsRef.current?.static || (typeof window !== 'undefined' && (window.PeakExeAndroid || /Android/i.test(navigator.userAgent || ''))));
+    const reduce = isStaticMode || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
     const view = { width: 1, height: 1, ratio: 1 };
     const ramp = new Float32Array(MAX_COLORS * 3);
     const clickData = new Float32Array(MAX_CLICKS * 4);
@@ -700,7 +701,7 @@ function GradientASCII(host, {
       const s = settingsRef.current;
       view.width = Math.max(1, container.clientWidth);
       view.height = Math.max(1, container.clientHeight);
-      view.ratio = Math.min(s.dpr || window.devicePixelRatio || 1, 2);
+      view.ratio = isStaticMode ? 1 : Math.min(s.dpr || window.devicePixelRatio || 1, 2);
       canvas.width = Math.max(1, Math.round(view.width * view.ratio));
       canvas.height = Math.max(1, Math.round(view.height * view.ratio));
       sizeTarget(gl, fieldTarget, Math.max(1, Math.round(canvas.width / 2)), Math.max(1, Math.round(canvas.height / 2)));
@@ -760,7 +761,7 @@ function GradientASCII(host, {
       }
       updateInput(dt);
       draw();
-      const busy = !reduce || introClock < 1 || clicks.length > 0 || trail.length > 0;
+      const busy = !isStaticMode && (!reduce || introClock < 1 || clicks.length > 0 || trail.length > 0);
       if (busy) raf = requestAnimationFrame(frame);
       else last = 0;
     };

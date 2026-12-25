@@ -1,138 +1,219 @@
-"""Is there a newer PeakCut? Compares the version running here with the latest on GitHub, once a minute.
-
-The version here is the git commit this folder was on when PeakCut started (read straight from .git, no git
-program needed). Each minute, in the background, PeakCut asks GitHub which commit the project is on now: one small
-request to the same address `git` itself uses, which has no hourly allowance to run out of. Only when that commit
-changes does it ask GitHub's API what was added, to show the list. Nothing about this computer or its users is
-sent. The owner sees a notice in the dashboard within a minute or two, with no restart.
-
-    PEAKCUT_UPDATE_REPO     where to look (default: the project's own repository; a fork points at itself)
-    PEAKCUT_UPDATE_BRANCH   which branch (default: main)
-    PEAKCUT_UPDATE_CHECK=0  never look"""
+"""Android GitHub Releases auto-updater (DataFlow-style latest-update.json manifest + certificate track matching)."""
 import re
 import threading
 import time
 
 import httpx
 
-from . import config
+from . import android_bridge, config, pxlog
 
-REPO = (config.env("PEAKCUT_UPDATE_REPO") or "haziqahmedqasmi/peakcut").strip().strip("/")
-BRANCH = (config.env("PEAKCUT_UPDATE_BRANCH") or "main").strip()
+REPO = (config.env("PEAKCUT_UPDATE_REPO") or "omsn1528/Peak-Android").strip().strip("/")
 ON = config.env("PEAKCUT_UPDATE_CHECK", "1") != "0" and bool(re.fullmatch(r"[\w.\-]+/[\w.\-]+", REPO))
-EVERY = 60
-UA = {"User-Agent": "PeakCut-update-check"}
-_state = {"checked": 0.0, "result": None, "seen": "", "notes": None}
+EVERY = 900
+UA = {
+    "User-Agent": "PeakExe-Android-Updater",
+    "Accept": "application/json,application/vnd.github+json",
+    "Cache-Control": "no-cache",
+    "Pragma": "no-cache",
+}
+_state = {"checked": 0.0, "result": None}
 _lock = threading.Lock()
 _started = False
 
 
-def current() -> str:
-    """The commit this folder is on now, or "" when it was not installed with git (a downloaded zip, for example)."""
-    g = config.ROOT / ".git"
-    try:
-        if g.is_file():                      # a worktree or submodule: .git points somewhere else
-            g = (config.ROOT / g.read_text(encoding="utf-8").split(":", 1)[1].strip()).resolve()
-        head = (g / "HEAD").read_text(encoding="utf-8").strip()
-        if not head.startswith("ref:"):
-            return head if re.fullmatch(r"[0-9a-f]{40}", head) else ""
-        ref = head.split(":", 1)[1].strip()
-        places = [g]
-        if (g / "commondir").is_file():      # a worktree keeps its branches in the main repository's folder
-            places.append((g / (g / "commondir").read_text(encoding="utf-8").strip()).resolve())
-        for d in places:
-            f = d / ref
-            if f.is_file():
-                return f.read_text(encoding="utf-8").strip()
-            packed = d / "packed-refs"
-            if packed.is_file():
-                for line in packed.read_text(encoding="utf-8").splitlines():
-                    parts = line.split()
-                    if len(parts) == 2 and parts[1] == ref:
-                        return parts[0]
-    except (OSError, IndexError):
-        pass
-    return ""
+def _ver_tuple(v: str) -> tuple[int, ...]:
+    nums = [int(x) for x in re.findall(r"\d+", str(v or ""))[:4]]
+    return tuple(nums or [0])
 
 
-RUNNING = current()       # the code in memory: what PeakCut is actually running until it is restarted
+def _norm_sha(s: str) -> str:
+    return re.sub(r"[^a-f0-9]", "", str(s or "").lower())
 
 
-def newest() -> str:
-    """The commit the project is on right now, from the address git itself asks. "" if it cannot be told."""
-    r = httpx.get(f"https://github.com/{REPO}.git/info/refs", params={"service": "git-upload-pack"}, headers=UA, timeout=15)
+def current_version() -> str:
+    app = android_bridge.app_update_info()
+    if app.get("versionName"):
+        return str(app["versionName"]).split("-")[0].strip().lstrip("vV")
+    raw = str(getattr(pxlog, "APP_VERSION", "1.2.0")).split("-")[0].strip().lstrip("vV")
+    return raw or "1.2.0"
+
+
+def _local_meta() -> dict:
+    app = android_bridge.app_update_info()
+    return {
+        "current": current_version(),
+        "current_code": int(app.get("versionCode") or 0),
+        "installed_build_date": str(app.get("buildDate") or ""),
+        "installed_cert": _norm_sha(app.get("certSha256") or ""),
+        "can_install": bool(app.get("canInstall", True)),
+    }
+
+
+def _check_manifest(here: dict, now: float) -> dict | None:
+    url = f"https://github.com/{REPO}/releases/download/latest/latest-update.json?ts={int(now)}"
+    r = httpx.get(url, headers=UA, timeout=12, follow_redirects=True)
+    if r.status_code == 404:
+        return None
     if r.status_code != 200:
-        return ""                            # a private repository, or GitHub is having a moment
-    m = re.search(rb"([0-9a-f]{40}) refs/heads/" + re.escape(BRANCH).encode() + rb"[\x00\n]", r.content)
-    return m.group(1).decode() if m else ""
+        raise RuntimeError(f"manifest HTTP {r.status_code}")
+    d = r.json() if isinstance(r.json(), dict) else {}
+    if not d:
+        return None
+    remote_code = int(d.get("versionCode") or 0)
+    latest_ver = str(d.get("versionName") or "").strip().lstrip("vV")
+    cur_code = here["current_code"]
+    has_newer = (remote_code > cur_code) if (remote_code > 0 and cur_code > 0) else (_ver_tuple(latest_ver) > _ver_tuple(here["current"]))
+    if not has_newer:
+        return {
+            **here,
+            "has_update": False,
+            "latest": latest_ver or here["current"],
+            "versionCode": remote_code or cur_code,
+            "buildDate": str(d.get("buildDate") or here["installed_build_date"]),
+            "tag": str(d.get("tag") or "latest"),
+            "checked_at": int(now),
+        }
+    signed_cert = _norm_sha(d.get("signedCertSha256") or "")
+    debug_cert = _norm_sha(d.get("debugCertSha256") or "")
+    inst_cert = here["installed_cert"]
+    signed_url = str(d.get("signedApkUrl") or "").strip()
+    debug_url = str(d.get("debugApkUrl") or "").strip()
+
+    track = "signed"
+    sig_ok = True
+    if inst_cert and debug_cert and inst_cert == debug_cert and debug_url:
+        track = "debug"
+    elif inst_cert and signed_cert and inst_cert == signed_cert and signed_url:
+        track = "signed"
+    elif not signed_url and debug_url:
+        track = "debug"
+        sig_ok = (not inst_cert or not debug_cert or inst_cert == debug_cert)
+    elif inst_cert and signed_cert and inst_cert != signed_cert:
+        sig_ok = False
+
+    if track == "debug" and debug_url:
+        apk_url = debug_url
+        apk_name = str(d.get("debugApkName") or f"PeakExe-v{latest_ver}-debug.apk")
+        apk_size = int(d.get("debugApkSize") or 0)
+        apk_sha = _norm_sha(d.get("debugApkSha256") or "")
+        rem_cert = debug_cert
+    else:
+        apk_url = signed_url or debug_url
+        apk_name = str(d.get("signedApkName") or f"PeakExe-v{latest_ver}-{remote_code}.apk")
+        apk_size = int(d.get("signedApkSize") or 0)
+        apk_sha = _norm_sha(d.get("signedApkSha256") or "")
+        rem_cert = signed_cert
+
+    raw_notes = d.get("changelog")
+    if isinstance(raw_notes, list):
+        notes = [str(x).strip()[:160] for x in raw_notes if str(x).strip()]
+    else:
+        notes = [re.sub(r"^[-*#\s]+", "", ln).strip()[:160] for ln in str(raw_notes or "").splitlines() if ln.strip()]
+    return {
+        **here,
+        "has_update": bool(apk_url),
+        "latest": latest_ver or here["current"],
+        "versionCode": remote_code,
+        "buildDate": str(d.get("buildDate") or ""),
+        "tag": str(d.get("tag") or "latest"),
+        "title": f"Update available · v{latest_ver or here['current']}",
+        "notes": notes[:10],
+        "body": "\n".join(f"• {n}" for n in notes[:10]),
+        "apk_url": apk_url,
+        "apk_name": apk_name,
+        "apk_size": apk_size,
+        "apk_sha256": apk_sha,
+        "signedCertSha256": signed_cert,
+        "debugCertSha256": debug_cert,
+        "remote_cert": rem_cert,
+        "track": track,
+        "signatureCompatible": sig_ok,
+        "url": f"https://github.com/{REPO}/releases/tag/{d.get('tag') or 'latest'}",
+        "checked_at": int(now),
+    }
 
 
-def _what_changed(here: str):
-    """(how many commits newer, their first lines, newest first), or None if GitHub's API will not say right now."""
-    r = httpx.get(f"https://api.github.com/repos/{REPO}/compare/{here}...{BRANCH}", timeout=20,
-                  headers={"Accept": "application/vnd.github+json", **UA})
+def _check_release_api(here: dict, now: float) -> dict | None:
+    r = httpx.get(f"https://api.github.com/repos/{REPO}/releases/latest", headers=UA, timeout=12, follow_redirects=True)
     if r.status_code != 200:
         return None
-    d = r.json()
-    notes = []
-    for c in reversed(d.get("commits") or []):
-        msg = str((c.get("commit") or {}).get("message") or "").strip().splitlines()
-        notes.append({"sha": str(c.get("sha") or "")[:7], "title": (msg[0] if msg else "")[:140],
-                      "date": str(((c.get("commit") or {}).get("committer") or {}).get("date") or "")[:10]})
-    return int(d.get("ahead_by") or 0), notes[:20]
+    d = r.json() if isinstance(r.json(), dict) else {}
+    tag = str(d.get("tag_name") or "").strip()
+    latest_ver = tag.lstrip("vV")
+    if not latest_ver or _ver_tuple(latest_ver) <= _ver_tuple(here["current"]):
+        return {**here, "has_update": False, "latest": latest_ver or here["current"], "tag": tag or f"v{here['current']}", "checked_at": int(now)}
+    assets = d.get("assets") or []
+    apk = (
+        next((a for a in assets if str(a.get("name", "")).lower().endswith("release-signed.apk")), None)
+        or next((a for a in assets if str(a.get("name", "")).lower().endswith(".apk")), None)
+    )
+    raw_body = str(d.get("body") or "").strip()
+    notes = [re.sub(r"^[-*#\s]+", "", ln).strip()[:160] for ln in raw_body.splitlines() if ln.strip()]
+    return {
+        **here,
+        "has_update": bool(apk),
+        "latest": latest_ver,
+        "versionCode": 0,
+        "buildDate": str(d.get("published_at") or "")[:10],
+        "tag": tag,
+        "title": str(d.get("name") or f"PeakExe {tag}")[:100],
+        "body": raw_body[:3000],
+        "notes": notes[:10],
+        "apk_url": str((apk or {}).get("browser_download_url") or ""),
+        "apk_name": str((apk or {}).get("name") or f"PeakExe-{tag}.apk"),
+        "apk_size": int((apk or {}).get("size") or 0),
+        "apk_sha256": "",
+        "track": "signed" if apk and "signed" in str(apk.get("name", "")).lower() else "debug",
+        "signatureCompatible": True,
+        "url": str(d.get("html_url") or f"https://github.com/{REPO}/releases/latest"),
+        "published_at": str(d.get("published_at") or "")[:10],
+        "checked_at": int(now),
+    }
 
 
 def check(force: bool = False):
-    """Look once. Returns what the dashboard should say, or None when this copy is up to date (or it cannot be told)."""
     if not ON:
         return None
     with _lock:
         now = time.time()
-        if not force and now - _state["checked"] < EVERY:
+        if not force and now - _state["checked"] < EVERY and _state["result"] is not None:
             return _state["result"]
         _state["checked"] = now
-        here, on_disk = RUNNING, current()
+        here = _local_meta()
+        res = None
         try:
-            top = newest() if here else ""
-        except Exception:  # noqa: BLE001 - offline: what was known stays, and it is asked again in a minute
-            return _state["result"]
-        if not top or top == here:
-            _state.update(result=None, seen=top)
-            return None
-        if top != _state["seen"] or _state["notes"] is None:      # a commit not seen before: ask what it brought, once
-            _state["seen"] = top
+            res = _check_manifest(here, now)
+        except Exception:  # noqa: BLE001
+            res = None
+        if res is None:
             try:
-                _state["notes"] = _what_changed(here)
+                res = _check_release_api(here, now)
             except Exception:  # noqa: BLE001
-                _state["notes"] = None
-        got = _state["notes"]
-        if got and got[0] == 0:
-            _state["result"] = None          # this copy has its own newer commits: nothing to fetch
-            return None
-        _state["result"] = {"current": here[:7], "latest": top[:7], "behind": got[0] if got else None,
-                            "notes": got[1] if got else [], "url": f"https://github.com/{REPO}/commits/{BRANCH}",
-                            # the new files are already in the folder (git pull was run): only a restart is left
-                            "restart": on_disk == top}
+                res = None
+        if res is not None:
+            _state["result"] = res
         return _state["result"]
 
 
 def latest():
-    """For the pages: what the last look found. Never waits on GitHub."""
-    return _state["result"] if ON else None
+    if not ON:
+        return None
+    res = _state["result"]
+    return res if (res and res.get("has_update")) else None
 
 
 def start():
-    """Look every minute, in the background, for as long as PeakCut runs."""
     global _started
     if not ON or _started:
         return
     _started = True
 
     def loop():
+        time.sleep(8)
         while True:
             try:
-                check()
+                check(force=False)
             except Exception:  # noqa: BLE001
                 pass
             time.sleep(EVERY)
-    threading.Thread(target=loop, daemon=True).start()
+    threading.Thread(target=loop, daemon=True, name="updates").start()

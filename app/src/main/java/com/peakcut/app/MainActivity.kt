@@ -11,6 +11,9 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
+import org.json.JSONObject
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.URLUtil
@@ -28,6 +31,8 @@ import androidx.core.content.FileProvider
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
 class MainActivity : AppCompatActivity() {
@@ -37,6 +42,18 @@ class MainActivity : AppCompatActivity() {
     private var pendingShareVideo: Uri? = null
     @Volatile
     private var waitingForServer = false
+    private var pendingUpdateApk: File? = null
+    @Volatile
+    private var updatingApk = false
+    private val apkDownloadCancelled = AtomicBoolean(false)
+
+    private val installPermLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val apk = pendingUpdateApk
+        if (apk != null && apk.exists() && canRequestPackageInstalls()) {
+            pendingUpdateApk = null
+            launchApkInstaller(apk)
+        }
+    }
 
     private val filePicker = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         fileCallback?.onReceiveValue(uris.toTypedArray())
@@ -64,6 +81,231 @@ class MainActivity : AppCompatActivity() {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                 } catch (_: Exception) {
                     Toast.makeText(this@MainActivity, "Could not open browser.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun isIgnoringBatteryOptimizations(): Boolean {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            return pm.isIgnoringBatteryOptimizations(packageName)
+        }
+
+        @JavascriptInterface
+        fun requestIgnoreBatteryOptimizations() {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+            runOnUiThread {
+                try {
+                    val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                        data = Uri.parse("package:$packageName")
+                    }
+                    startActivity(intent)
+                } catch (_: Exception) {
+                    openAppBatterySettings()
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun openAppBatterySettings() {
+            runOnUiThread {
+                try {
+                    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.parse("package:$packageName")
+                    }
+                    startActivity(intent)
+                } catch (_: Exception) {
+                    try {
+                        startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                    } catch (_: Exception) {}
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun canRequestPackageInstalls(): Boolean {
+            return this@MainActivity.canRequestPackageInstalls()
+        }
+
+        @JavascriptInterface
+        fun getAppVersionInfo(): String {
+            return try {
+                val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    PackageManager.GET_SIGNING_CERTIFICATES
+                } else {
+                    @Suppress("DEPRECATION")
+                    PackageManager.GET_SIGNATURES
+                }
+                val info = packageManager.getPackageInfo(packageName, flags)
+                val vCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else {
+                    @Suppress("DEPRECATION")
+                    info.versionCode.toLong()
+                }
+                val buildDate = try { getString(R.string.build_date) } catch (_: Exception) { "" }
+                JSONObject().apply {
+                    put("versionCode", vCode)
+                    put("versionName", info.versionName ?: "")
+                    put("buildDate", buildDate)
+                    put("certSha256", getInstalledCertSha256())
+                    put("canInstall", this@MainActivity.canRequestPackageInstalls())
+                }.toString()
+            } catch (_: Exception) {
+                "{}"
+            }
+        }
+
+        @JavascriptInterface
+        fun cancelApkUpdate() {
+            apkDownloadCancelled.set(true)
+        }
+
+        @JavascriptInterface
+        fun openInstallPermissionSettings() {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+            runOnUiThread {
+                try {
+                    val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
+                        data = Uri.parse("package:$packageName")
+                    }
+                    installPermLauncher.launch(intent)
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Open Settings -> Install unknown apps -> Allow PeakExe", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun downloadAndInstallApk(apkUrl: String, fileName: String) {
+            downloadAndInstallApk(apkUrl, fileName, "")
+        }
+
+        @JavascriptInterface
+        fun downloadAndInstallApk(apkUrl: String, fileName: String, expectedSha256: String) {
+            if (!apkUrl.startsWith("https://")) {
+                emitUpdateProgress("error", 0, 0, 0, "Invalid update download URL.")
+                return
+            }
+            if (updatingApk) return
+            updatingApk = true
+            apkDownloadCancelled.set(false)
+            emitUpdateProgress("starting", 0, 0, 0, "Connecting to GitHub...")
+            thread(name = "PeakExeUpdater", isDaemon = true) {
+                var tmpFile: File? = null
+                try {
+                    val updatesDir = File(cacheDir, "updates").apply { mkdirs() }
+                    updatesDir.listFiles()?.forEach { f ->
+                        if (f.name.endsWith(".apk") || f.name.endsWith(".tmp") || f.name.endsWith(".part")) f.delete()
+                    }
+                    val safeName = if (fileName.endsWith(".apk")) fileName.replace(Regex("[^A-Za-z0-9._-]"), "_") else "PeakExe-update.apk"
+                    val outFile = File(updatesDir, safeName)
+                    tmpFile = File(updatesDir, "download.tmp")
+
+                    var currentUrl = apkUrl
+                    var conn: HttpURLConnection? = null
+                    var hops = 0
+                    while (hops < 6) {
+                        if (apkDownloadCancelled.get()) throw InterruptedException("Cancelled")
+                        val c = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                            instanceFollowRedirects = false
+                            useCaches = false
+                            connectTimeout = 15000
+                            readTimeout = 45000
+                            setRequestProperty("Cache-Control", "no-cache")
+                            setRequestProperty("User-Agent", "PeakExe-Android-Updater")
+                            setRequestProperty("Accept", "application/octet-stream,application/vnd.android.package-archive,*/*")
+                        }
+                        val code = c.responseCode
+                        if (code in listOf(301, 302, 303, 307, 308)) {
+                            val loc = c.getHeaderField("Location") ?: break
+                            c.disconnect()
+                            currentUrl = URL(URL(currentUrl), loc).toString()
+                            hops++
+                            continue
+                        }
+                        conn = c
+                        break
+                    }
+                    val activeConn = conn ?: throw RuntimeException("Too many redirects")
+                    val code = activeConn.responseCode
+                    if (code !in 200..299) {
+                        activeConn.disconnect()
+                        throw RuntimeException("Download failed (HTTP $code)")
+                    }
+                    val total = activeConn.contentLengthLong.coerceAtLeast(0L)
+                    var downloaded = 0L
+                    var lastReport = 0L
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    val magic = ByteArray(4)
+                    var magicCount = 0
+                    activeConn.inputStream.use { inp ->
+                        tmpFile!!.outputStream().use { out ->
+                            val buf = ByteArray(32 * 1024)
+                            while (true) {
+                                if (apkDownloadCancelled.get()) {
+                                    throw InterruptedException("Cancelled")
+                                }
+                                val n = inp.read(buf)
+                                if (n <= 0) break
+                                if (magicCount < 4) {
+                                    val copyLen = minOf(4 - magicCount, n)
+                                    System.arraycopy(buf, 0, magic, magicCount, copyLen)
+                                    magicCount += copyLen
+                                }
+                                digest.update(buf, 0, n)
+                                out.write(buf, 0, n)
+                                downloaded += n
+                                val now = System.currentTimeMillis()
+                                if (now - lastReport >= 80L || (total > 0 && downloaded >= total)) {
+                                    lastReport = now
+                                    val pct = if (total > 0) ((downloaded * 100L) / total).toInt().coerceIn(0, 100) else -1
+                                    emitUpdateProgress("downloading", pct, downloaded, total, "")
+                                }
+                            }
+                        }
+                    }
+                    activeConn.disconnect()
+                    if (apkDownloadCancelled.get()) throw InterruptedException("Cancelled")
+                    if (downloaded < 50 * 1024) {
+                        throw RuntimeException("Downloaded APK is too small or incomplete ($downloaded bytes).")
+                    }
+                    if (magicCount < 4 || magic[0] != 0x50.toByte() || magic[1] != 0x4B.toByte() || magic[2] != 0x03.toByte() || magic[3] != 0x04.toByte()) {
+                        throw RuntimeException("Downloaded file is not a valid APK package.")
+                    }
+                    val gotSha = digest.digest().joinToString("") { "%02x".format(it) }
+                    val wantSha = expectedSha256.trim().lowercase().replace(Regex("[^a-f0-9]"), "")
+                    if (wantSha.length == 64 && gotSha != wantSha) {
+                        throw RuntimeException("APK security checksum mismatch. Please retry.")
+                    }
+                    if (outFile.exists()) outFile.delete()
+                    if (!tmpFile!!.renameTo(outFile)) {
+                        tmpFile!!.copyTo(outFile, overwrite = true)
+                        tmpFile!!.delete()
+                    }
+                    emitUpdateProgress("ready", 100, downloaded, if (total > 0) total else downloaded, "Opening installer...")
+                    runOnUiThread {
+                        if (canRequestPackageInstalls()) {
+                            pendingUpdateApk = null
+                            launchApkInstaller(outFile)
+                        } else {
+                            pendingUpdateApk = outFile
+                            emitUpdateProgress("needs_permission", 100, downloaded, if (total > 0) total else downloaded, "Allow 'Install unknown apps' to finish.")
+                            Toast.makeText(
+                                this@MainActivity,
+                                "Allow 'Install unknown apps' for PeakExe to install the update",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            openInstallPermissionSettings()
+                        }
+                    }
+                } catch (_: InterruptedException) {
+                    tmpFile?.delete()
+                    emitUpdateProgress("cancelled", 0, 0, 0, "Download cancelled.")
+                } catch (e: Exception) {
+                    tmpFile?.delete()
+                    emitUpdateProgress("error", 0, 0, 0, e.message ?: e.javaClass.simpleName)
+                } finally {
+                    updatingApk = false
                 }
             }
         }
@@ -225,6 +467,18 @@ class MainActivity : AppCompatActivity() {
             "utf-8",
             null
         )
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val pending = pendingUpdateApk
+        if (pending != null && pending.exists() && canRequestPackageInstalls()) {
+            pendingUpdateApk = null
+            launchApkInstaller(pending)
+        }
+        if (this::webView.isInitialized) {
+            webView.evaluateJavascript("window.__peakexeResumed && window.__peakexeResumed();", null)
+        }
     }
 
     override fun onDestroy() {
@@ -429,6 +683,61 @@ class MainActivity : AppCompatActivity() {
                 }
             } finally {
                 waitingForServer = false
+            }
+        }
+    }
+
+    private fun canRequestPackageInstalls(): Boolean {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()
+    }
+
+    private fun getInstalledCertSha256(): String {
+        return try {
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageManager.GET_SIGNING_CERTIFICATES
+            } else {
+                @Suppress("DEPRECATION")
+                PackageManager.GET_SIGNATURES
+            }
+            val info = packageManager.getPackageInfo(packageName, flags)
+            val sigBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val si = info.signingInfo
+                val sigs = si?.apkContentsSigners ?: si?.signingCertificateHistory
+                sigs?.firstOrNull()?.toByteArray()
+            } else {
+                @Suppress("DEPRECATION")
+                info.signatures?.firstOrNull()?.toByteArray()
+            } ?: return ""
+            val md = MessageDigest.getInstance("SHA-256")
+            md.digest(sigBytes).joinToString("") { "%02x".format(it) }
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    private fun launchApkInstaller(apkFile: File) {
+        try {
+            val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", apkFile)
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(installIntent)
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "Could not launch APK installer: ${e.message ?: e.javaClass.simpleName}",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    private fun emitUpdateProgress(state: String, pct: Int, downloaded: Long, total: Long, message: String = "") {
+        val safeMsg = JSONObject.quote(message)
+        val js = "window.__peakexeUpdateProgress && window.__peakexeUpdateProgress({state:'$state',pct:$pct,downloaded:$downloaded,total:$total,message:$safeMsg});"
+        runOnUiThread {
+            if (this::webView.isInitialized && !isFinishing && !isDestroyed) {
+                webView.evaluateJavascript(js, null)
             }
         }
     }

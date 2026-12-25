@@ -26,7 +26,7 @@ from pathlib import Path
 
 from . import config
 
-APP_VERSION = os.environ.get("PEAKEXE_VERSION", "1.1.0-android")
+APP_VERSION = os.environ.get("PEAKEXE_VERSION", "1.2.0-android")
 RETENTION_DAYS = 7
 MAX_QUEUE = 1024
 HIGH_WATER = 800

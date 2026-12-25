@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.BitmapFactory
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -32,6 +33,7 @@ class PeakCutService : Service() {
     }
 
     private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
     @Volatile
     private var started = false
     private var alertSeq = 200
@@ -49,12 +51,26 @@ class PeakCutService : Service() {
             setReferenceCounted(false)
             acquire(60 * 60 * 1000L)
         }
+        try {
+            val wm = applicationContext.getSystemService(WIFI_SERVICE) as WifiManager
+            val wifiMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+            } else {
+                @Suppress("DEPRECATION")
+                WifiManager.WIFI_MODE_FULL_HIGH_PERF
+            }
+            wifiLock = wm.createWifiLock(wifiMode, "PeakExe::WifiLock").apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        } catch (_: Exception) {}
         bootPythonServer()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        renewWakeLock()
         if (!started) bootPythonServer()
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -65,6 +81,7 @@ class PeakCutService : Service() {
 
     override fun onDestroy() {
         wakeLock?.let { if (it.isHeld) it.release() }
+        wifiLock?.let { try { if (it.isHeld) it.release() } catch (_: Exception) {} }
         instance = null
         super.onDestroy()
     }
@@ -74,6 +91,9 @@ class PeakCutService : Service() {
     private fun renewWakeLock() {
         try {
             wakeLock?.acquire(60 * 60 * 1000L)
+        } catch (_: Exception) {}
+        try {
+            if (wifiLock?.isHeld == false) wifiLock?.acquire()
         } catch (_: Exception) {}
     }
 
@@ -120,9 +140,9 @@ class PeakCutService : Service() {
     private fun bootPythonServer() {
         if (started) return
         started = true
+        File(filesDir, "boot_error.txt").delete()
         thread(name = "PeakExeServer", isDaemon = true) {
             try {
-                File(filesDir, "boot_error.txt").delete()
                 val verStamp = File(filesDir, ".assets_ver")
                 val pkgInfo = packageManager.getPackageInfo(packageName, 0)
                 val targetVer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -133,9 +153,11 @@ class PeakCutService : Service() {
                 }
                 val fontsDir = File(filesDir, "fonts")
                 val webDir = File(filesDir, "web")
-                if (!verStamp.exists() || verStamp.readText() != targetVer || !File(webDir, "index.html").exists()) {
+                val libDir = File(filesDir, "library")
+                if (!verStamp.exists() || verStamp.readText() != targetVer || !File(webDir, "index.html").exists() || !File(libDir, "library.json").exists()) {
                     copyAssetDir("fonts", fontsDir)
                     copyAssetDir("web", webDir)
+                    copyAssetDir("library", libDir)
                     verStamp.writeText(targetVer)
                 }
                 FFmpegBridge.registerFonts(applicationContext, fontsDir.absolutePath)

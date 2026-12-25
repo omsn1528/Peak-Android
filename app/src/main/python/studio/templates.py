@@ -1,9 +1,4 @@
-"""Templates: how a clip looks. One template holds one choice of each thing: the caption style, font, colours, size
-and place, whether the heading shows and where, and the video layout.
-
-Ready-made templates (BUILTIN) can't be changed, only copied. Each account keeps its own list next to them, in
-users/<user>/templates.json, plus which template is its default. A clip keeps a copy of its template's look (`look`),
-so changing or deleting a template later never changes clips already made."""
+"""Templates: how a clip looks (23 built-in styles + Auto AI style + custom templates)."""
 import copy
 import json
 import re
@@ -13,35 +8,60 @@ from pathlib import Path
 
 from . import config, ctx
 
-# The fonts a caption can use: the name the renderer knows it by -> the file in studio/fonts
-FONTS = {"Poppins ExtraBold": "Poppins-ExtraBold.ttf", "Poppins Black": "Poppins-Black.ttf", "Anton": "Anton-Regular.ttf",
-         "Archivo Black": "ArchivoBlack-Regular.ttf", "Bebas Neue": "BebasNeue-Regular.ttf", "Bangers": "Bangers-Regular.ttf",
-         "Luckiest Guy": "LuckiestGuy-Regular.ttf", "Lilita One": "LilitaOne-Regular.ttf", "Titan One": "TitanOne-Regular.ttf",
-         "Permanent Marker": "PermanentMarker-Regular.ttf", "Righteous": "Righteous-Regular.ttf"}
-# how the word being said stands out: grows in its colour, sits in a box of that colour, the said words fill with it, or nothing
+FONTS = {
+    "Poppins ExtraBold": "Poppins-ExtraBold.ttf",
+    "Poppins Black": "Poppins-Black.ttf",
+    "Anton": "Anton-Regular.ttf",
+    "Archivo Black": "ArchivoBlack-Regular.ttf",
+    "Bebas Neue": "BebasNeue-Regular.ttf",
+    "Bangers": "Bangers-Regular.ttf",
+    "Luckiest Guy": "LuckiestGuy-Regular.ttf",
+    "Lilita One": "LilitaOne-Regular.ttf",
+    "Titan One": "TitanOne-Regular.ttf",
+    "Permanent Marker": "PermanentMarker-Regular.ttf",
+    "Righteous": "Righteous-Regular.ttf",
+    "Kanit ExtraBold": "Kanit-ExtraBold.ttf",
+    "Barlow Condensed ExtraBold": "BarlowCondensed-ExtraBold.ttf",
+    "Paytone One": "PaytoneOne-Regular.ttf",
+    "Bungee": "Bungee-Regular.ttf",
+    "Rubik Mono One": "RubikMonoOne-Regular.ttf",
+    "Black Ops One": "BlackOpsOne-Regular.ttf",
+    "Press Start 2P": "PressStart2P-Regular.ttf",
+    "Pacifico": "Pacifico-Regular.ttf",
+    "Russo One": "RussoOne-Regular.ttf",
+}
 ANIMS = {"pop": "Pop", "box": "Box", "fill": "Fill", "none": "Plain"}
-LAYOUTS = ("blur", "zoom", "crop", "left", "right", "fit", "split", "gameplay")
+HOOK_IN = ("none", "fade", "pop", "zoom", "down", "up", "bounce", "words")
+HOOK_OUT = ("none", "fade", "pop", "zoom", "up", "down")
+HOOK_SPEEDS = ("quick", "normal", "slow")
+ALIGNS = ("center", "left", "right")
+LAYOUTS = ("blur", "zoom", "crop", "left", "right", "fit", "split", "gameplay", "podcast", "track")
 MAX_OWN = 30
 
-_CAP = {"show": True, "anim": "pop", "font": "Poppins ExtraBold", "color": "FFFFFF", "hi": "FFF000", "key": "FFFFFF", "outline": 7,
-        "shadow": False, "size": 132, "per": 3, "upper": True, "pop": 112, "y": None, "bg": False, "bgc": "000000"}
-# the heading: its font, text colour, and the rounded box behind it (on or off, and its colour)
+_CAP = {
+    "show": True, "anim": "pop", "font": "Poppins ExtraBold", "color": "FFFFFF", "hi": "FFF000", "key": "FFFFFF",
+    "outline": 7, "shadow": False, "size": 132, "per": 3, "upper": True, "pop": 112, "y": None, "bg": False, "bgc": "000000",
+}
 _HOOK = {"show": True, "y": None, "font": "Poppins ExtraBold", "color": "0E1014", "bg": True, "bgc": "FFFFFF"}
 
 
-def _look(cap=None, layout="blur", hook=None, cam=None):
-    return {"cap": {**_CAP, **(cap or {})}, "hook": {**_HOOK, **(hook or {})}, "layout": layout, "cam": cam,
+def _look(cap=None, layout="blur", hook=None, cam=None, fill=None):
+    return {"cap": {**_CAP, **(cap or {})}, "hook": {**_HOOK, **(hook or {})}, "layout": layout, "cam": cam, "fill": fill,
             "cam_src": None, "game_src": None}
 
 
-# the three caption styles from before templates, exactly as they were drawn (render.STYLES had them)
-LEGACY = {"bounce": {},
-          "hype": {"font": "Anton", "size": 152, "hi": "FF3C3C", "key": "FFD700", "per": 2, "pop": 114},
-          "clean": {"size": 100, "hi": "FFD76B", "outline": 5, "upper": False, "per": 4, "pop": 106}}
+LEGACY = {
+    "bounce": {},
+    "hype": {"font": "Anton", "size": 152, "hi": "FF3C3C", "key": "FFD700", "per": 2, "pop": 114},
+    "clean": {"size": 100, "hi": "FFD76B", "outline": 5, "upper": False, "per": 4, "pop": 106},
+}
 LEGACY_NAMES = {"bounce": "Bounce", "hype": "Hype", "clean": "Clean"}
-LAYOUT_NAMES = {"blur": "Full + blur", "zoom": "Zoomed in", "crop": "Fill the screen", "left": "Fill, keep the left side",
-                "right": "Fill, keep the right side", "fit": "Full frame on black", "split": "Split screen (two people)",
-                "gameplay": "Gameplay + facecam in the corner"}
+LAYOUT_NAMES = {
+    "blur": "Full + blur", "zoom": "Zoomed in", "crop": "Fill the screen",
+    "left": "Fill, keep the left side", "right": "Fill, keep the right side", "fit": "Full frame on black",
+    "split": "Split screen (two people)", "gameplay": "Gameplay + facecam on the left",
+    "podcast": "Podcast split (two speakers)", "track": "Follow the speaker",
+}
 
 BUILTIN = [
     {"id": "b-bounce", "name": "Bounce", "look": _look(LEGACY["bounce"])},
@@ -55,8 +75,83 @@ BUILTIN = [
     {"id": "b-minimal", "name": "Minimal", "look": _look({"anim": "none", "size": 80, "outline": 0, "shadow": True,
                                                           "upper": False, "per": 5, "y": 76}, hook={"show": False})},
     {"id": "b-full", "name": "Full screen", "look": _look(LEGACY["hype"], layout="crop")},
+    {"id": "b-podcast", "name": "Podcast split", "look": _look(LEGACY["bounce"], layout="podcast")},
+    {"id": "b-standup", "name": "Stand-up", "look": _look(LEGACY["bounce"], layout="track", hook={"bg": False, "color": "FFFFFF", "font": "Bebas Neue", "size": 148,
+                                                                                                 "outline": 6, "upper": True, "in": "zoom"})},
     {"id": "b-cam", "name": "Cam on top", "look": _look(LEGACY["bounce"], layout="crop", cam={"x": 0, "y": 0, "w": 100, "h": 40})},
+    {"id": "b-news", "name": "Breaking", "look": _look({"font": "Poppins ExtraBold", "size": 96, "hi": "FFE600", "outline": 0, "per": 3,
+                                                        "pop": 108, "bg": True, "bgc": "E11D48", "y": 72},
+                                                       hook={"y": 20, "bgc": "0E1014", "color": "FFFFFF", "upper": True,
+                                                             "size": 100, "r": 4, "in": "down"}, fill="FFFFFF")},
+    {"id": "b-sticker", "name": "Sticker", "look": _look({"font": "Luckiest Guy", "size": 128, "hi": "FFE600", "key": "FF8B33",
+                                                          "outline": 10, "per": 2, "pop": 114},
+                                                         hook={"bgc": "FFE600", "color": "0E1014", "font": "Poppins ExtraBold", "rot": -5,
+                                                               "size": 106, "r": 10, "in": "pop", "y": 20})},
+    {"id": "b-gamer", "name": "Gamer", "look": _look({"font": "Bangers", "size": 140, "hi": "22D3EE", "key": "A3E635", "outline": 11,
+                                                      "per": 2, "pop": 116, "shadow": True},
+                                                     hook={"bgc": "7C3AED", "color": "FFFFFF", "font": "Poppins ExtraBold", "size": 116, "rot": 3,
+                                                           "r": 14, "in": "bounce", "y": 20})},
+    {"id": "b-cinema", "name": "Cinematic", "look": _look({"anim": "none", "font": "Bebas Neue", "size": 104, "outline": 4, "shadow": True,
+                                                           "per": 4, "y": 80}, layout="crop",
+                                                          hook={"bg": False, "color": "FFFFFF", "font": "Bebas Neue", "size": 146,
+                                                                "outline": 4, "upper": True, "y": 17, "out": "fade", "after": 4, "speed": "slow"})},
+    {"id": "b-talk", "name": "Talk show", "look": _look({"anim": "fill", "font": "Poppins ExtraBold", "size": 92, "hi": "7DD3FC",
+                                                         "outline": 6, "shadow": True, "upper": False, "per": 4, "y": 68},
+                                                        hook={"y": 17, "size": 104, "r": 14, "in": "up", "bgc": "0F172A", "color": "7DD3FC"}, layout="zoom")},
+    {"id": "b-marker", "name": "Marker", "look": _look({"font": "Permanent Marker", "size": 116, "hi": "FF6B6B", "key": "FFE600",
+                                                        "outline": 8, "upper": False, "per": 3, "pop": 110},
+                                                       hook={"font": "Permanent Marker", "rot": 4, "size": 98, "r": 6, "in": "pop", "y": 20}, fill="F4EBDD")},
+    {"id": "b-redbox", "name": "Red box", "look": _look({"anim": "box", "font": "Poppins ExtraBold", "size": 104, "hi": "E11D48",
+                                                         "outline": 0, "shadow": True, "per": 2, "y": 70},
+                                                        hook={"y": 20, "bgc": "E11D48", "color": "FFFFFF", "size": 100, "r": 8, "in": "down"})},
+    {"id": "b-karaoke", "name": "Karaoke", "look": _look({"anim": "fill", "font": "Lilita One", "size": 128, "hi": "FFC300",
+                                                          "outline": 10, "per": 3, "upper": False},
+                                                         hook={"bgc": "0E1014", "color": "FFFFFF", "font": "Poppins ExtraBold", "size": 106,
+                                                               "r": 60, "in": "zoom", "y": 17}, layout="zoom", fill="14213D")},
+    {"id": "b-docu", "name": "Documentary", "look": _look({"anim": "none", "font": "Poppins ExtraBold", "size": 82, "outline": 0,
+                                                           "upper": False, "per": 5, "bg": True, "bgc": "0E1014", "y": 84}, layout="zoom",
+                                                          hook={"bg": False, "color": "FFFFFF", "font": "Poppins ExtraBold", "size": 110,
+                                                                "outline": 7, "y": 17, "in": "words"}, fill="0E1014")},
+    {"id": "b-money", "name": "Money", "look": _look({"font": "Titan One", "size": 124, "hi": "22C55E", "key": "FFE600", "outline": 11,
+                                                      "per": 2, "pop": 116},
+                                                     hook={"bgc": "22C55E", "color": "0E1014", "font": "Poppins ExtraBold", "size": 104,
+                                                           "rot": -4, "r": 18, "in": "bounce", "y": 17}, layout="zoom")},
+    {"id": "b-neon", "name": "Neon", "look": _look({"font": "Righteous", "size": 118, "hi": "FF4FD8", "key": "39FF88", "outline": 5,
+                                                    "shadow": True, "per": 3, "pop": 112},
+                                                   hook={"bgc": "111827", "color": "39FF88", "font": "Poppins ExtraBold", "size": 104, "r": 20,
+                                                         "in": "fade", "y": 17}, layout="zoom")},
+    {"id": "b-viral", "name": "Viral", "look": _look({"font": "Bangers", "size": 168, "hi": "FFFFFF", "key": "FFFFFF", "outline": 12,
+                                                      "per": 1, "pop": 108, "y": 80},
+                                                     hook={"bgc": "FFFFFF", "color": "0E1014", "font": "Poppins ExtraBold", "size": 84,
+                                                           "r": 4, "in": "none", "y": 13}, layout="crop")},
 ]
+
+ABOUT = {
+    "b-bounce": "classic bouncy captions, everyday clips",
+    "b-hype": "loud hype, sports, gaming, motivation",
+    "b-clean": "calm clean subtitles, education, serious talk",
+    "b-box": "pink word box, punchy opinions",
+    "b-fill": "playful green fill, music, fun",
+    "b-word": "one huge word at a time, fast funny moments",
+    "b-minimal": "small, quiet, no heading, cinematic or storytelling",
+    "b-full": "full screen face, one person talking to the camera",
+    "b-podcast": "two people talking, podcast or interview",
+    "b-standup": "one person moving on a stage: stand-up, a talk",
+    "b-cam": "streamer cam on top",
+    "b-news": "news, facts, serious talk",
+    "b-sticker": "funny moments, memes",
+    "b-gamer": "gaming, streams, reactions",
+    "b-cinema": "cinematic, travel, storytelling",
+    "b-talk": "podcast, interview, talking",
+    "b-marker": "creative, vlogs, casual",
+    "b-redbox": "bold opinions, debates",
+    "b-karaoke": "music, singing, fun",
+    "b-docu": "documentary, education, history",
+    "b-money": "business, money, hustle",
+    "b-neon": "tech, night, nightlife",
+    "b-viral": "streamer moments, reposts, reactions",
+}
+AUTO_ID = "auto"
 DEFAULT_ID = "b-bounce"
 _BY_ID = {t["id"]: t for t in BUILTIN}
 
@@ -77,7 +172,6 @@ def _num(v, lo, hi, d):
 
 
 def _pct(v):
-    """A place on the screen, as a share of its height (5 to 95), or None for the layout's own place."""
     if v in (None, "", "auto"):
         return None
     try:
@@ -87,38 +181,68 @@ def _pct(v):
 
 
 def clean_look(raw) -> dict:
-    """A look, tidied: every value known and in range. Anything missing or broken takes the Bounce value."""
     raw = raw if isinstance(raw, dict) else {}
     c = raw.get("cap") if isinstance(raw.get("cap"), dict) else {}
     h = raw.get("hook") if isinstance(raw.get("hook"), dict) else {}
-    cap = {"show": bool(c.get("show", True)), "anim": c.get("anim") if c.get("anim") in ANIMS else _CAP["anim"],
-           "font": c.get("font") if c.get("font") in FONTS else _CAP["font"],
-           "color": _hex(c.get("color"), _CAP["color"]), "hi": _hex(c.get("hi"), _CAP["hi"]),
-           "key": _hex(c.get("key"), _hex(c.get("color"), _CAP["key"])),
-           "outline": _num(c.get("outline"), 0, 14, _CAP["outline"]), "shadow": bool(c.get("shadow")),
-           "size": _num(c.get("size"), 60, 200, _CAP["size"]), "per": _num(c.get("per"), 1, 5, _CAP["per"]),
-           "upper": bool(c.get("upper", _CAP["upper"])),
-           "pop": _num(c.get("pop"), 100, 120, _CAP["pop"]), "y": _pct(c.get("y")),
-           "bg": bool(c.get("bg")), "bgc": _hex(c.get("bgc"), _CAP["bgc"])}
-    hook = {"show": bool(h.get("show", True)), "y": _pct(h.get("y")),
-            "font": h.get("font") if h.get("font") in FONTS else _HOOK["font"], "color": _hex(h.get("color"), _HOOK["color"]),
-            "bg": bool(h.get("bg", True)), "bgc": _hex(h.get("bgc"), _HOOK["bgc"])}
-    hook["outline"] = _num(h.get("outline"), 0, 14, 0 if hook["bg"] else 6)     # a black edge round the letters
-    hook["size"] = _num(h.get("size"), 60, 160, 96)                                # 96: the classic heading's size
+    cap = {
+        "show": bool(c.get("show", True)),
+        "anim": c.get("anim") if c.get("anim") in ANIMS else _CAP["anim"],
+        "font": c.get("font") if c.get("font") in FONTS else _CAP["font"],
+        "color": _hex(c.get("color"), _CAP["color"]),
+        "hi": _hex(c.get("hi"), _CAP["hi"]),
+        "key": _hex(c.get("key"), _hex(c.get("color"), _CAP["key"])),
+        "outline": _num(c.get("outline"), 0, 14, _CAP["outline"]),
+        "shadow": bool(c.get("shadow")),
+        "size": _num(c.get("size"), 60, 200, _CAP["size"]),
+        "per": _num(c.get("per"), 1, 5, _CAP["per"]),
+        "upper": bool(c.get("upper", _CAP["upper"])),
+        "pop": _num(c.get("pop"), 100, 120, _CAP["pop"]),
+        "y": _pct(c.get("y")),
+        "bg": bool(c.get("bg")),
+        "bgc": _hex(c.get("bgc"), _CAP["bgc"]),
+    }
+    hook = {
+        "show": bool(h.get("show", True)),
+        "y": _pct(h.get("y")),
+        "font": h.get("font") if h.get("font") in FONTS else _HOOK["font"],
+        "color": _hex(h.get("color"), _HOOK["color"]),
+        "bg": bool(h.get("bg", True)),
+        "bgc": _hex(h.get("bgc"), _HOOK["bgc"]),
+    }
+    hook["outline"] = _num(h.get("outline"), 0, 14, 0 if hook["bg"] else 6)
+    hook["size"] = _num(h.get("size"), 60, 160, 96)
     hook["upper"] = bool(h.get("upper"))
+    hook["in"] = h.get("in") if h.get("in") in HOOK_IN else "fade"
+    hook["out"] = h.get("out") if h.get("out") in HOOK_OUT else "none"
+    hook["after"] = _num(h.get("after"), 2, 15, 4)
+    hook["speed"] = h.get("speed") if h.get("speed") in HOOK_SPEEDS else "quick"
+    hook["align"] = h.get("align") if h.get("align") in ALIGNS else "center"
+    hook["rot"] = _num(h.get("rot"), -10, 10, 0)
+    hook["r"] = None if h.get("r") in (None, "") else _num(h.get("r"), 0, 60, 26)
     from . import facecam
-    # drawn by hand on the video (shares of its frame): where the cam is in the stream (None: found by AI), and the
-    # part of the video to show (None: all of it)
     cs = raw.get("cam_style") if isinstance(raw.get("cam_style"), dict) else {}
-    # the cam's look: rounded corners (radius as % of the box's shorter side: 50 is fully round), and a border
     cam_style = {"r": _num(cs.get("r"), 0, 50, 0), "bw": _num(cs.get("bw"), 0, 24, 0), "bc": _hex(cs.get("bc"), "FFFFFF")}
-    return {"cap": cap, "hook": hook, "cam": _cam(raw.get("cam")), "cam_style": cam_style, "cam_src": facecam.clean(raw.get("cam_src")),
-            "game_src": facecam.clean(raw.get("game_src")),
-            "layout": raw.get("layout") if raw.get("layout") in LAYOUTS else "blur"}
+    layout = raw.get("layout") if raw.get("layout") in LAYOUTS else "blur"
+    cam = None if layout in ("podcast", "track") else _cam(raw.get("cam"))
+    fill = _hex(raw.get("fill"), "") if raw.get("fill") and layout in ("blur", "zoom") else None
+    return {
+        "cap": cap,
+        "hook": hook,
+        "cam": cam,
+        "cam_style": cam_style,
+        "fill": fill or None,
+        "cam_src": facecam.clean(raw.get("cam_src")),
+        "game_src": facecam.clean(raw.get("game_src")),
+        "layout": layout,
+    }
+
+
+def hook_moves(look) -> bool:
+    h = (look or {}).get("hook") or {}
+    return h.get("in", "fade") not in ("fade", "none") or h.get("out", "none") != "none"
 
 
 def _cam(v):
-    """Where the streamer's camera goes in the clip: {"x", "y", "w", "h"} as shares of the 9:16 frame (0-100), or None."""
     if not isinstance(v, dict):
         return None
     try:
@@ -130,7 +254,6 @@ def _cam(v):
 
 
 def legacy(style="bounce", layout="blur") -> dict:
-    """The look of a clip made before templates, from its caption style and layout."""
     return _look(LEGACY.get(style, LEGACY["bounce"]), layout if layout in LAYOUTS else "blur")
 
 
@@ -171,20 +294,25 @@ def _write(data: dict):
 
 
 def all_templates() -> dict:
-    """Everything the Templates page and the pickers need: ready-made ones first, then the account's own."""
-    from . import render                 # (render uses this module, so it is fetched here)
+    from . import render
     d = _read()
-    hq = lambda t: dict(t, hq=render.needed_height(t["look"]) > 1080)                         # noqa: E731
-    return {"builtin": [hq(dict(t, builtin=True)) for t in copy.deepcopy(BUILTIN)], "own": [hq(t) for t in d["list"]],
-            "default": default_id(d), "fonts": dict(FONTS), "anims": ANIMS, "layouts": LAYOUT_NAMES,
-            # how big each font's letters are for its caption size, so the browser preview matches the clip
-            "em": {n: round(render._Font.get(n).em(1), 4) for n in FONTS},
-            "hk": {n: round(render.hook_scale(n), 4) for n in FONTS},
-            "sample_cam": _sample_cam_quiet(), "sample_v": sample_v()}
+    hq = lambda t: dict(t, hq=render.needed_height(t["look"]) > 1080)  # noqa: E731
+    return {
+        "builtin": [hq(dict(t, builtin=True)) for t in copy.deepcopy(BUILTIN)],
+        "own": [hq(t) for t in d["list"]],
+        "default": default_id(d),
+        "fonts": dict(FONTS),
+        "anims": ANIMS,
+        "layouts": LAYOUT_NAMES,
+        "em": {n: round(render._Font.get(n).em(1), 4) for n in FONTS},
+        "hk": {n: round(render.hook_scale(n), 4) for n in FONTS},
+        "sample_cam": _sample_cam_quiet(),
+        "sample_v": sample_v(),
+    }
 
 
 def _sample_cam_quiet():
-    f = config.user_dir(ctx.uid()) / "style-sample-cam.json"      # only what's already known: never slows the page
+    f = config.user_dir(ctx.uid()) / "style-sample-cam.json"
     try:
         return json.loads(f.read_text(encoding="utf-8")).get("cam") if f.is_file() else None
     except Exception:  # noqa: BLE001
@@ -198,7 +326,6 @@ def default_id(d=None) -> str:
 
 
 def get(tid):
-    """A template by id (ready-made or the account's own), or None."""
     if tid in _BY_ID:
         return copy.deepcopy(_BY_ID[tid])
     if not tid or ctx.uid_or_none() is None:
@@ -207,7 +334,6 @@ def get(tid):
 
 
 def pick(tid=None, creator=None):
-    """(template id, look) for new clips: the one asked for, else the streamer's, else the account's default."""
     for t in (tid, (creator or {}).get("template")):
         got = get(t) if t else None
         if got:
@@ -263,8 +389,6 @@ def set_default(tid: str):
 
 
 def for_legacy(style, layout) -> str:
-    """The template that draws clips the way a streamer's old caption style and layout did: a ready-made one when
-    there is one, otherwise one made for it in the account's list (once; the same look is reused)."""
     style = style if style in LEGACY else "bounce"
     layout = layout if layout in LAYOUTS else "blur"
     if layout == "blur":
@@ -285,18 +409,14 @@ SAMPLE_SECONDS = 10
 
 
 def _job_sources(j) -> list:
-    """The files of one video or recording the previews can be cut from: the whole video, else its clips' footage,
-    else the pieces of its recording (longest first)."""
     out = [j.get("source_path")] + [c.get("src") for c in reversed(j.get("clips") or []) if c.get("status") == "done"]
     buf = Path(j.get("dir") or "") / "buffer"
-    # a recording still going: only its finished clips (the pieces being written now come out broken)
     if j.get("dir") and buf.is_dir() and j.get("status") != "live":
         out += [str(p) for p in sorted(buf.glob("*.ts"), key=lambda p: -p.stat().st_size)[:4]]
     return [x for x in out if x and Path(x).is_file()]
 
 
 def sample_videos() -> list:
-    """The account's videos and recordings that previews can play, newest first."""
     from . import creators, jobs
     picked = _picked()
     out = []
@@ -304,17 +424,22 @@ def sample_videos() -> list:
         if not _job_sources(j):
             continue
         c = creators.get(j["creator"]) if j.get("creator") else None
-        out.append({"id": j["id"], "title": j.get("title") or (j.get("source") or {}).get("name") or "Video", "kind": j.get("kind"),
-                    "streamer": c["name"] if c else "", "created": j.get("created"), "picked": j["id"] == picked,
-                    "live": j.get("status") == "live",        # recording right now (a past stream is just a recording)
-                    "thumb": j.get("thumbUrl") or (f"/media/{j['id']}/thumb.jpg" if j.get("thumb") else f"/api/templates/videos/{j['id']}/thumb.jpg")})
+        out.append({
+            "id": j["id"],
+            "title": j.get("title") or (j.get("source") or {}).get("name") or "Video",
+            "kind": j.get("kind"),
+            "streamer": c["name"] if c else "",
+            "created": j.get("created"),
+            "picked": j["id"] == picked,
+            "live": j.get("status") == "live",
+            "thumb": j.get("thumbUrl") or (f"/media/{j['id']}/thumb.jpg" if j.get("thumb") else f"/api/templates/videos/{j['id']}/thumb.jpg"),
+        })
         if len(out) >= 40:
             break
     return out
 
 
 def video_thumb(job_id: str):
-    """A picture of a video or recording for the list (made once from its footage), or None."""
     from . import jobs, media
     j = next((x for x in jobs.list_jobs() if x["id"] == job_id), None)
     if not j:
@@ -338,7 +463,6 @@ def _picked() -> str:
 
 
 def pick_sample(job_id: str):
-    """Previews play this video or recording from now on (made again now)."""
     from . import jobs
     j = next((x for x in jobs.list_jobs() if x["id"] == job_id), None)
     if not j or not _job_sources(j):
@@ -352,18 +476,15 @@ def pick_sample(job_id: str):
 
 
 def sample_v() -> int:
-    """Changes when the preview video does (so pages fetch the new one)."""
     f = config.user_dir(ctx.uid()) / "style-sample.mp4"
     return int(f.stat().st_mtime) if f.is_file() else 0
 
 
 def _make_default_sample_images(jpg: Path, blur: Path):
-    """Generate rich warm gradient preview images locally using Pillow so styles always have visuals."""
     from PIL import Image, ImageDraw, ImageFilter
     w, h = 640, 360
     im = Image.new("RGB", (w, h))
     px = im.load()
-    # Warm cinematic gradient + glowing focal orbs
     for y in range(h):
         ty = y / max(1, h - 1)
         for x in range(w):
@@ -382,8 +503,6 @@ def _make_default_sample_images(jpg: Path, blur: Path):
 
 
 def sample() -> tuple:
-    """(video, picture) the style previews play: ten silent seconds of the video the account picked for it, else its
-    newest video, so people see their styles on their own footage; or warm gradient colours when they have none yet."""
     from . import jobs, media
     d = config.user_dir(ctx.uid())
     d.mkdir(parents=True, exist_ok=True)
@@ -432,7 +551,6 @@ def sample() -> tuple:
     else:
         _make_default_sample_images(jpg, blur)
         if not make(["-loop", "1", "-t", str(SAMPLE_SECONDS), "-i", str(jpg)]):
-            # Fallback empty placeholder file if encoder failed, jpg/blur still valid
             mp4.write_bytes(b"")
         else:
             tmp.replace(mp4)
@@ -442,7 +560,6 @@ def sample() -> tuple:
 
 
 def sample_cam():
-    """Where the streamer's cam is in the preview video (so previews show the real cam in a style's cam box), or None."""
     from . import facecam
     d = config.user_dir(ctx.uid())
     f, mp4 = d / "style-sample-cam.json", d / "style-sample.mp4"
@@ -454,7 +571,7 @@ def sample_cam():
     if not mp4.is_file():
         return None
     src = (d / "style-sample.txt").read_text(encoding="utf-8") if (d / "style-sample.txt").is_file() else ""
-    try:      # looked for in the full video it was cut from: the preview itself is too small to read well
+    try:
         cam = facecam.find([src if src != "colours" and Path(src).is_file() else mp4], 12)
     except Exception:  # noqa: BLE001
         cam = None

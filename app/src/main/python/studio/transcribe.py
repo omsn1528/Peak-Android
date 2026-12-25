@@ -1,8 +1,4 @@
-"""Cloud word-level speech-to-text for Android (accurate, fast, zero 480 MB local model).
-
-Primary:  Groq Whisper (`whisper-large-v3-turbo`) with `timestamp_granularities[]=word`.
-Fallback: Gemini Audio (`generateContent`) using compressed OGG + 30s chunks + RMS voice-activity alignment.
-"""
+"""Cloud word-level speech-to-text for Android with multi-island voiced-energy alignment."""
 import base64
 import io
 import json
@@ -40,7 +36,6 @@ def _wav_bytes(samples) -> bytes:
 
 
 def _compress_for_gemini(wav_data: bytes) -> tuple[bytes, str]:
-    """Compress WAV -> 24kbps OGG/Opus via FFmpegBridge when on Android."""
     if not android_bridge.is_android():
         return wav_data, "audio/wav"
     try:
@@ -91,46 +86,212 @@ def _clean_words(items: list, offset_s: float, chunk_dur: float) -> list[dict]:
     return out
 
 
-def _align_to_speech(words: list[dict], samples, offset_s: float, chunk_dur: float) -> list[dict]:
-    """Align LLM-guessed word timestamps to actual 50ms speech energy boundaries to eliminate caption lag."""
-    if not words:
-        return []
-    n_samples = len(samples)
-    hop = 800  # 50ms at 16kHz
+def _speech_mask(samples, dur: float) -> tuple[list[bool], list[tuple[float, float]]]:
+    """Build a 20ms (50 Hz) active-speech boolean mask and merged speech islands from 16 kHz PCM."""
+    n_samples = len(samples) if samples is not None else 0
+    hop = 320  # 20ms at 16 kHz
     n_frames = n_samples // hop
-    if n_frames < 4:
-        return [dict(w, s=round(w["s"] + offset_s, 3), e=round(w["e"] + offset_s, 3)) for w in words]
-
+    if n_frames < 5:
+        return [], []
     rms = []
     for i in range(n_frames):
         base = i * hop
-        sq = sum(samples[base + j] * samples[base + j] for j in range(0, hop, 4)) * 4.0
+        sq = sum(samples[base + j] * samples[base + j] for j in range(0, hop, 2)) * 2.0
         rms.append(math.sqrt(sq / hop))
-    sorted_rms = sorted(rms)
-    noise = sorted_rms[max(0, int(len(sorted_rms) * 0.2))]
-    thresh = max(180.0, noise * 2.4)
+    smooth = []
+    for i in range(n_frames):
+        lo, hi = max(0, i - 1), min(n_frames, i + 2)
+        smooth.append(sum(rms[lo:hi]) / (hi - lo))
+    srted = sorted(smooth)
+    noise = srted[max(0, int(len(srted) * 0.15))]
+    body = srted[max(0, int(len(srted) * 0.65))]
+    peak = srted[max(0, int(len(srted) * 0.90))]
+    if peak < 100.0:
+        return [], []
+    # Cap ref_speech against spike outliers so a single shout doesn't mask normal conversational speech
+    ref_speech = max(body, min(peak, noise + (body - noise) * 2.2))
+    thresh = max(120.0, noise * 2.1, noise + (ref_speech - noise) * 0.25)
+    mask = [v >= thresh for v in smooth]
+    raw = []
+    in_seg, s0 = False, 0
+    for i, active in enumerate(mask):
+        if active and not in_seg:
+            in_seg, s0 = True, i
+        elif not active and in_seg:
+            in_seg = False
+            raw.append((max(0.0, s0 * 0.02 - 0.02), min(dur, i * 0.02 + 0.02)))
+    if in_seg:
+        raw.append((max(0.0, s0 * 0.02 - 0.02), min(dur, n_frames * 0.02)))
+    if not raw:
+        return mask, []
+    merged = [raw[0]]
+    for a, b in raw[1:]:
+        if a - merged[-1][1] <= 0.15:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], b))
+        else:
+            merged.append((a, b))
+    islands = [(a, b) for a, b in merged if (b - a) >= 0.08]
+    return mask, (islands or [(raw[0][0], raw[-1][1])])
 
-    voiced = [i for i, v in enumerate(rms) if v >= thresh]
-    if voiced:
-        v_start = voiced[0] * 0.05
-        v_end = min(chunk_dur, (voiced[-1] + 1) * 0.05)
-        w_start = words[0]["s"]
-        w_end = words[-1]["e"]
-        w_span = max(0.2, w_end - w_start)
-        v_span = max(0.2, v_end - v_start)
-        # Snap LLM transcript onto actual voiced audio [v_start, v_end] to prevent drift
-        if abs(w_start - v_start) > 0.15 or abs(w_end - v_end) > 0.20:
+
+def _speech_islands(samples, dur: float) -> list[tuple[float, float]]:
+    return _speech_mask(samples, dur)[1]
+
+
+def _best_lag(words: list[dict], mask: list[bool], dur: float, max_shift: float = 2.5) -> float:
+    """Find global shift `dt` (in seconds) that aligns words onto voiced 20ms PCM frames."""
+    n = len(mask)
+    if n < 10 or not words:
+        return 0.0
+    w_bins = [False] * n
+    for w in words:
+        i0 = max(0, int(w["s"] * 50))
+        i1 = min(n, max(i0 + 1, int(w["e"] * 50)))
+        for idx in range(i0, i1):
+            w_bins[idx] = True
+    w_idx = [i for i, v in enumerate(w_bins) if v]
+    if len(w_idx) < 3:
+        return 0.0
+    m_int = [1 if v else -1 for v in mask]
+    base_score = sum(m_int[i] for i in w_idx)
+    best_lag_bins, best_score = 0, base_score
+    max_b = min(n - 1, int(max_shift * 50))
+    for lag in range(-max_b, max_b + 1):
+        sc = 0
+        for i in w_idx:
+            j = i + lag
+            if 0 <= j < n:
+                sc += m_int[j]
+            else:
+                sc -= 2
+        # Slight regularization against huge jumps unless clearly better
+        adj = sc - 0.03 * abs(lag)
+        if adj > best_score:
+            best_score, best_lag_bins = adj, lag
+    if best_score - base_score < max(3.0, len(w_idx) * 0.12):
+        return 0.0
+    return best_lag_bins * 0.02
+
+
+def _place_in_islands(words: list[dict], islands: list[tuple[float, float]]) -> list[dict]:
+    """Distribute words proportionally across detected voiced speech islands so pauses stay empty and speech stays synced."""
+    total_speech = sum(max(0.05, b - a) for a, b in islands)
+    if total_speech <= 0.1 or not words:
+        return words
+    weights = [max(2.0, len(w["w"]) + 1.0) for w in words]
+    total_w = sum(weights)
+
+    def map_pos(frac: float) -> float:
+        target = max(0.0, min(total_speech, frac * total_speech))
+        acc = 0.0
+        for a, b in islands:
+            span = max(0.05, b - a)
+            if acc + span >= target - 1e-6:
+                return a + (target - acc)
+            acc += span
+        return islands[-1][1]
+
+    out, acc_w = [], 0.0
+    for idx, w in enumerate(words):
+        t0 = map_pos(acc_w / total_w)
+        acc_w += weights[idx]
+        t1 = max(t0 + 0.06, map_pos(acc_w / total_w))
+        out.append({"w": w["w"], "s": t0, "e": t1})
+    return out
+
+
+def _snap_window(words: list[dict], samples, dur: float) -> list[dict]:
+    """Align words within one local audio window (<=16s) onto voiced 20ms PCM speech islands."""
+    if not words:
+        return []
+    mask, islands = _speech_mask(samples, dur)
+    if not islands:
+        return words
+    lag = _best_lag(words, mask, dur)
+    if abs(lag) >= 0.06:
+        words = [
+            {
+                "w": w["w"],
+                "s": max(0.0, min(dur - 0.06, w["s"] + lag)),
+                "e": max(0.06, min(dur, w["e"] + lag)),
+            }
+            for w in words
+        ]
+    n_mask = len(mask)
+    v_start, v_end = islands[0][0], islands[-1][1]
+    w_start, w_end = words[0]["s"], words[-1]["e"]
+    hits = sum(1 for w in words if any(a - 0.10 <= w["s"] <= b + 0.06 for a, b in islands))
+    mid_hits = sum(1 for w in words if mask[min(n_mask - 1, max(0, int(((w["s"] + w["e"]) * 0.5) * 50)))]) if n_mask else hits
+    good_ratio = hits / max(1, len(words))
+    mid_ratio = mid_hits / max(1, len(words))
+    shift_err = max(abs(w_start - v_start), abs(w_end - v_end))
+    span_err = abs((w_end - w_start) - (v_end - v_start))
+    if shift_err > 0.14 or good_ratio < 0.85 or mid_ratio < 0.78 or (len(words) >= 4 and (v_end - v_start) > 0.4 and span_err > 0.25):
+        if good_ratio >= 0.85 and mid_ratio >= 0.80 and abs(w_start - v_start) <= 0.45 and abs(w_end - v_end) <= 0.45:
+            w_span = max(0.2, w_end - w_start)
+            v_span = max(0.2, v_end - v_start)
             scale = v_span / w_span
             aligned = []
             for w in words:
                 ns = max(0.0, v_start + (w["s"] - w_start) * scale)
-                ne = max(ns + 0.06, min(chunk_dur, v_start + (w["e"] - w_start) * scale))
-                aligned.append({"w": w["w"], "s": round(ns + offset_s, 3), "e": round(ne + offset_s, 3)})
+                ne = max(ns + 0.06, min(dur, v_start + (w["e"] - w_start) * scale))
+                aligned.append({"w": w["w"], "s": ns, "e": ne})
             return aligned
-    return [dict(w, s=round(w["s"] + offset_s, 3), e=round(w["e"] + offset_s, 3)) for w in words]
+        return _place_in_islands(words, islands)
+    return words
 
 
-def _transcribe_groq(wav_data: bytes, offset_s: float, chunk_dur: float, lang: str, key: str) -> list[dict]:
+def snap_words_to_audio(words: list[dict], samples, offset_s: float = 0.0, chunk_dur: float | None = None) -> list[dict]:
+    """Align word timestamps against 16 kHz PCM speech energy islands (windowed for long clips) to eliminate audio/subtitle lag."""
+    if not words:
+        return []
+    dur = chunk_dur if chunk_dur is not None else max(0.2, len(samples) / 16000.0)
+    if dur <= 16.0 or len(words) < 8 or samples is None or len(samples) < 1600:
+        snapped = _snap_window(words, samples, dur)
+        return [dict(w, s=round(w["s"] + offset_s, 3), e=round(w["e"] + offset_s, 3)) for w in snapped]
+    # Split long clips (~40-90s) into ~12s local windows on natural gaps so progressive drift cannot accumulate
+    win_start = 0.0
+    i = 0
+    out = []
+    n = len(words)
+    while i < n:
+        target_end = min(dur, win_start + 12.0)
+        if target_end >= dur - 2.0:
+            j = n
+            win_end = dur
+        else:
+            j = i
+            while j < n and words[j]["s"] < target_end:
+                j += 1
+            best_k, best_gap = j, -1.0
+            for k in range(max(i + 1, j - 4), min(n, j + 4)):
+                gap = words[k]["s"] - words[k - 1]["e"]
+                if gap > best_gap:
+                    best_gap, best_k = gap, k
+            j = best_k if best_k > i else min(n, i + 1)
+            win_end = min(dur, max(words[j - 1]["e"] + 0.12, (words[j - 1]["e"] + words[j]["s"]) * 0.5) if j < n else dur)
+        a_smp = max(0, int(win_start * 16000))
+        b_smp = min(len(samples), int(win_end * 16000))
+        sub_dur = max(0.2, (b_smp - a_smp) / 16000.0)
+        sub_words = [
+            {"w": w["w"], "s": max(0.0, min(sub_dur - 0.06, w["s"] - win_start)), "e": max(0.06, min(sub_dur, w["e"] - win_start))}
+            for w in words[i:j]
+        ]
+        snapped = _snap_window(sub_words, samples[a_smp:b_smp], sub_dur)
+        for w in snapped:
+            s_abs = max(out[-1]["e"] if out else 0.0, w["s"] + win_start)
+            e_abs = max(s_abs + 0.05, w["e"] + win_start)
+            out.append({"w": w["w"], "s": round(s_abs + offset_s, 3), "e": round(e_abs + offset_s, 3)})
+        i = j
+        win_start = win_end
+    return out
+
+
+def _align_to_speech(words: list[dict], samples, offset_s: float, chunk_dur: float) -> list[dict]:
+    return snap_words_to_audio(words, samples, offset_s=offset_s, chunk_dur=chunk_dur)
+
+
+def _transcribe_groq(samples, wav_data: bytes, offset_s: float, chunk_dur: float, lang: str, key: str) -> list[dict]:
     files = {"file": ("clip.wav", wav_data, "audio/wav")}
     data = [
         ("model", "whisper-large-v3-turbo"),
@@ -152,7 +313,7 @@ def _transcribe_groq(wav_data: bytes, offset_s: float, chunk_dur: float, lang: s
         pxlog.log("error", "stt", "groq_transcribe", "failed", api_provider="groq", http_status=r.status_code, error_msg=r.text[:300])
     r.raise_for_status()
     raw_words = _clean_words(r.json().get("words") or [], 0.0, chunk_dur)
-    return [dict(w, s=round(w["s"] + offset_s, 3), e=round(w["e"] + offset_s, 3)) for w in raw_words]
+    return snap_words_to_audio(raw_words, samples, offset_s=offset_s, chunk_dur=chunk_dur)
 
 
 def _transcribe_gemini(samples, wav_data: bytes, offset_s: float, chunk_dur: float, lang: str) -> list[dict]:
@@ -204,7 +365,7 @@ def _transcribe_gemini(samples, wav_data: bytes, offset_s: float, chunk_dur: flo
     except ValueError:
         items = ai._parse(txt)
     raw_words = _clean_words(items, 0.0, chunk_dur)
-    return _align_to_speech(raw_words, samples, offset_s, chunk_dur)
+    return snap_words_to_audio(raw_words, samples, offset_s=offset_s, chunk_dur=chunk_dur)
 
 
 def transcribe(audio, on_progress=None, lang: str = DEFAULT_LANG) -> list:
@@ -213,8 +374,8 @@ def transcribe(audio, on_progress=None, lang: str = DEFAULT_LANG) -> list:
     if total_samples < 1600:
         return []
     t0 = time.time()
-    chunk_samples = 10 * 16000  # 10s chunks prevent progressive timestamp drift across a 30-60s clip
     gkey = _groq_key()
+    chunk_samples = (24 if gkey else 10) * 16000
     words = []
     parts = max(1, (total_samples + chunk_samples - 1) // chunk_samples)
     for idx in range(parts):
@@ -226,7 +387,7 @@ def transcribe(audio, on_progress=None, lang: str = DEFAULT_LANG) -> list:
         dur = (b - a) / 16000.0
         if gkey:
             try:
-                words.extend(_transcribe_groq(wav_data, off, dur, lang, gkey))
+                words.extend(_transcribe_groq(chunk, wav_data, off, dur, lang, gkey))
             except Exception as e:
                 pxlog.log("warn", "stt", "groq_fallback_gemini", "fallback", error_msg=str(e)[:200])
                 words.extend(_transcribe_gemini(chunk, wav_data, off, dur, lang))
