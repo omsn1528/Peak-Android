@@ -75,10 +75,59 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun openTelegram(usernameOrUrl: String) {
+            runOnUiThread {
+                val user = usernameOrUrl.trim()
+                    .removePrefix("https://t.me/")
+                    .removePrefix("http://t.me/")
+                    .removePrefix("tg://resolve?domain=")
+                    .removePrefix("@")
+                    .substringBefore("?")
+                    .substringBefore("/")
+                val tgPackages = listOf(
+                    "org.telegram.messenger",
+                    "org.telegram.messenger.web",
+                    "org.thunder.kgram",
+                    "org.telegram.plus",
+                    "tw.nekomimi.nekogram"
+                )
+                val tgUri = Uri.parse("tg://resolve?domain=$user")
+                for (pkg in tgPackages) {
+                    try {
+                        val intent = Intent(Intent.ACTION_VIEW, tgUri).apply {
+                            setPackage(pkg)
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(intent)
+                        return@runOnUiThread
+                    } catch (_: Exception) {}
+                }
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, tgUri).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    })
+                    return@runOnUiThread
+                } catch (_: Exception) {}
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/$user")).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    })
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Telegram app not found. Message @$user on Telegram.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun openExternalUrl(url: String) {
+            val trimmed = url.trim()
+            if (trimmed.startsWith("https://t.me/", ignoreCase = true) || trimmed.startsWith("tg://", ignoreCase = true)) {
+                openTelegram(trimmed)
+                return
+            }
             runOnUiThread {
                 try {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(trimmed)))
                 } catch (_: Exception) {
                     Toast.makeText(this@MainActivity, "Could not open browser.", Toast.LENGTH_SHORT).show()
                 }

@@ -49,7 +49,7 @@ def _ask_cam_shares(jpg_bytes: bytes) -> dict | None:
         "If there is NO webcam and NO visible person, return {\"found\": false}."
     )
     try:
-        txt, _, _ = ai.see(prompt, jpg_bytes, timeout=25)
+        txt, _, _ = ai.see(prompt, jpg_bytes, timeout=45)
         m = re.search(r"\{.*\}", txt or "", re.S)
         if not m:
             return None

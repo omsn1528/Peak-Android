@@ -40,15 +40,16 @@ _ROUTE_LAST = ""                    # the last route that worked: tried first ne
 
 def _routes() -> list:
     if android_bridge.is_android():
-        # Mobile networks & Android (no local node/deno JS runtime): prioritize app/embedded clients that avoid web JS challenges
+        # Mobile networks & Android (no local node/deno JS runtime): prioritize app/embedded clients that avoid web JS challenges and DRM-only streams
         out = [
-            ("android_vr", {"extractor_args": {"youtube": {"player_client": ["android_vr"]}}}),
-            ("android_vr_v4", {"source_address": "0.0.0.0", "extractor_args": {"youtube": {"player_client": ["android_vr"]}}}),
-            ("android_sdkless", {"extractor_args": {"youtube": {"player_client": ["android_sdkless", "android"]}}}),
-            ("ios", {"extractor_args": {"youtube": {"player_client": ["ios", "mediaconnect"]}}}),
+            ("android_vr", {"cookiefile": None, "extractor_args": {"youtube": {"player_client": ["android_vr"]}}}),
+            ("ios", {"cookiefile": None, "extractor_args": {"youtube": {"player_client": ["ios", "mediaconnect"]}}}),
             ("tv_embedded", {"extractor_args": {"youtube": {"player_client": ["tv_embedded", "tv"]}}}),
-            ("android_v4", {"source_address": "0.0.0.0", "extractor_args": {"youtube": {"player_client": ["android_sdkless", "ios"]}}}),
-            ("mweb", {"extractor_args": {"youtube": {"player_client": ["mweb", "web_safari"]}}}),
+            ("web_safari", {"extractor_args": {"youtube": {"player_client": ["web_safari"]}}}),
+            ("mweb", {"extractor_args": {"youtube": {"player_client": ["mweb"]}}}),
+            ("android_vr_v4", {"cookiefile": None, "source_address": "0.0.0.0", "extractor_args": {"youtube": {"player_client": ["android_vr"]}}}),
+            ("android_sdkless", {"extractor_args": {"youtube": {"player_client": ["android_sdkless", "android"]}}}),
+            ("android_v4", {"source_address": "0.0.0.0", "extractor_args": {"youtube": {"player_client": ["ios", "tv_embedded"]}}}),
             ("direct", {}),
         ]
     else:
@@ -62,10 +63,10 @@ def _routes() -> list:
         ]
     for n, p in enumerate(config.YT_PROXIES):
         out.append((f"via{n}", {"proxy": p}))
-        out.append((f"via{n}-apps", {"proxy": p, "extractor_args": {"youtube": {"player_client": ["android_vr", "android_sdkless", "tv_embedded"]}}}))
+        out.append((f"via{n}-apps", {"proxy": p, "extractor_args": {"youtube": {"player_client": ["android_vr", "ios", "tv_embedded"]}}}))
     if android_bridge.is_android() and config.YT_COOKIES.is_file():
-        # Some app clients skip/reject cookiefile; keep a cookie-free app route as final fallback
-        out.append(("android_vr_nocookie", {"cookiefile": None, "extractor_args": {"youtube": {"player_client": ["android_vr"]}}}))
+        # Cookie-free fallback in case saved cookies cause a client mismatch
+        out.append(("tv_nocookie", {"cookiefile": None, "extractor_args": {"youtube": {"player_client": ["tv_embedded", "web_safari"]}}}))
     if _ROUTE_LAST:
         out.sort(key=lambda r: r[0] != _ROUTE_LAST)
     return out
@@ -94,8 +95,9 @@ def _yt(url, work):
         except Exception as e:  # noqa: BLE001
             last_err = e
             msg = str(e)
-            if _NO_PICTURE.search(msg):
+            if _NO_PICTURE.search(msg) or _DRM_PROTECTED.search(msg):
                 missing = missing or e
+                pxlog.log("warn", "download", f"yt_route_{name}", "retry_next", error_msg=msg[:160])
                 continue
             if _BOT_CHECK.search(msg) or _DATA_REFUSED.search(msg) or _RELOAD_OR_CHALLENGE.search(msg) or (extra.get("proxy") and _PROXY_DOWN.search(msg)):
                 _ROUTE_REFUSED[name] = time.time() + YT_PAUSE
@@ -117,6 +119,7 @@ def _yt(url, work):
 _PROXY_DOWN = re.compile(r"Unable to connect to proxy|ProxyError|Tunnel connection failed|Connection refused", re.I)
 YT_BLOCKED = ("YouTube isn't letting Peak Exe download this video right now. Try again in a moment, upload the video file, or add YouTube cookies in Settings → YouTube.")
 _NO_PICTURE = re.compile(r"Requested format is not available|Only images are available|No video formats found", re.I)
+_DRM_PROTECTED = re.compile(r"DRM protected|drm_protected", re.I)
 _BOT_CHECK = re.compile(r"not a bot|confirm you.?re not|sign in to confirm(?! your age)", re.I)
 _RELOAD_OR_CHALLENGE = re.compile(
     r"page needs to be reloaded|reload the page|UNPLAYABLE|Signature extraction|nsig extraction|n-sig|challenge|Unable to extract player",
@@ -215,7 +218,6 @@ def _ydl(opts):
         "retry_sleep": 2,
         "continuedl": True,
         "buffersize": 1024 * 64,
-        "http_chunk_size": 10485760,
         "concurrent_fragment_downloads": 2,
     }
     if not android_bridge.is_android():

@@ -530,6 +530,8 @@ def _gemini(model, prompt, schema, timeout=None, temperature=0.4, images=None, a
         plain = {"contents": [{"role": "user", "parts": media + [{"text": _wrapped(prompt, schema)}]}]}
         r = httpx.post(url, json=plain, headers=headers, timeout=timeout or 120)
         used_plain = True
+    if r.status_code == 404 and _gem(model) != "gemini-2.5-flash" and ("no longer available" in r.text.lower() or "not found" in r.text.lower()):
+        return _gemini("gemini-2.5-flash", prompt, schema, timeout, temperature, images=images, audio=audio, thinking=thinking)
     if r.status_code != 200:
         _fail(r, model)
     data = r.json()

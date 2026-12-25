@@ -15,8 +15,8 @@ android {
         applicationId = "com.peakcut.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = ciVersionCode ?: 3
-        versionName = "1.2.0"
+        versionCode = ciVersionCode ?: 4
+        versionName = "1.2.1"
         resValue("string", "build_date", ciBuildDate.ifEmpty { "local" })
 
         ndk {

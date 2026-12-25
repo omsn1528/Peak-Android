@@ -156,6 +156,7 @@ DEFAULT_ID = "b-bounce"
 _BY_ID = {t["id"]: t for t in BUILTIN}
 
 _lock = threading.RLock()
+_sample_lock = threading.Lock()
 _mem: dict = {}
 
 
@@ -321,8 +322,8 @@ def _sample_cam_quiet():
 
 def default_id(d=None) -> str:
     d = d or _read()
-    ids = {t["id"] for t in d["list"]} | set(_BY_ID)
-    return d["default"] if d["default"] in ids else DEFAULT_ID
+    ids = {t["id"] for t in d["list"]} | set(_BY_ID) | {AUTO_ID}
+    return d["default"] if d["default"] in ids else AUTO_ID
 
 
 def get(tid):
@@ -341,6 +342,8 @@ def pick(tid=None, creator=None):
     if ctx.uid_or_none() is None:
         return DEFAULT_ID, clean_look(_BY_ID[DEFAULT_ID]["look"])
     d = default_id()
+    if d == AUTO_ID:
+        return DEFAULT_ID, clean_look(_BY_ID[DEFAULT_ID]["look"])
     return d, clean_look(get(d)["look"])
 
 
@@ -381,7 +384,7 @@ def drop(tid: str):
 
 
 def set_default(tid: str):
-    if not get(tid):
+    if tid != AUTO_ID and not get(tid):
         raise KeyError("No such template")
     d = _read()
     d["default"] = tid
@@ -521,42 +524,47 @@ def sample() -> tuple:
         if (was == "colours" and not cands) or (was != "colours" and Path(was).is_file()):
             return mp4, jpg
     tmp = d / "style-sample.tmp.mp4"
+    with _sample_lock:
+        if mp4.is_file() and mp4.stat().st_size > 1000 and jpg.is_file() and blur.is_file() and made.is_file():
+            was = made.read_text(encoding="utf-8")
+            if (was == "colours" and not cands) or (was != "colours" and Path(was).is_file()):
+                return mp4, jpg
 
-    def make(inp):
-        try:
-            media.run(["ffmpeg", "-y", "-v", "error", *inp, "-an", "-vf", "scale=640:360:force_original_aspect_ratio=increase,crop=640:360,fps=24",
-                       "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(tmp)],
-                      timeout=120)
-        except Exception:
-            return False
-        return tmp.is_file() and tmp.stat().st_size > 1000
+        def make(inp):
+            try:
+                media.run(["ffmpeg", "-y", "-v", "error", *inp, "-an", "-vf", "scale=640:360:force_original_aspect_ratio=increase,crop=640:360,fps=24",
+                           "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(tmp)],
+                          timeout=120)
+            except Exception:
+                return False
+            return tmp.is_file() and tmp.stat().st_size > 1000
 
-    ok, key = False, "colours"
-    for src in cands:
-        try:
-            dur = float((media.probe(Path(src)) or {}).get("duration") or 0)
-        except Exception:
-            continue
-        if dur < 3:
-            continue
-        start = max(0.0, min(dur * 0.3, dur - SAMPLE_SECONDS - 1)) if dur > SAMPLE_SECONDS + 2 else 0.0
-        if make(["-ss", f"{start:.1f}", "-t", str(SAMPLE_SECONDS), "-i", src]):
-            ok, key = True, src
-            break
-    if ok:
-        tmp.replace(mp4)
-        media.run(["ffmpeg", "-y", "-v", "error", "-ss", "0", "-i", str(mp4), "-frames:v", "1", "-q:v", "4", str(jpg)], timeout=60)
-        media.run(["ffmpeg", "-y", "-v", "error", "-i", str(jpg), "-vf", "scale=96:54,boxblur=6:2,eq=brightness=-0.14:saturation=1.15,scale=320:180",
-                   "-q:v", "5", str(blur)], timeout=60)
-    else:
-        _make_default_sample_images(jpg, blur)
-        if not make(["-loop", "1", "-t", str(SAMPLE_SECONDS), "-i", str(jpg)]):
-            mp4.write_bytes(b"")
-        else:
+        ok, key = False, "colours"
+        for src in cands:
+            try:
+                dur = float((media.probe(Path(src)) or {}).get("duration") or 0)
+            except Exception:
+                continue
+            if dur < 3:
+                continue
+            start = max(0.0, min(dur * 0.3, dur - SAMPLE_SECONDS - 1)) if dur > SAMPLE_SECONDS + 2 else 0.0
+            if make(["-ss", f"{start:.1f}", "-t", str(SAMPLE_SECONDS), "-i", src]):
+                ok, key = True, src
+                break
+        if ok:
             tmp.replace(mp4)
-    made.write_text(key, encoding="utf-8")
-    (d / "style-sample-cam.json").unlink(missing_ok=True)
-    return mp4, jpg
+            media.run(["ffmpeg", "-y", "-v", "error", "-ss", "0", "-i", str(mp4), "-frames:v", "1", "-q:v", "4", str(jpg)], timeout=60)
+            media.run(["ffmpeg", "-y", "-v", "error", "-i", str(jpg), "-vf", "scale=96:54,boxblur=6:2,eq=brightness=-0.14:saturation=1.15,scale=320:180",
+                       "-q:v", "5", str(blur)], timeout=60)
+        else:
+            _make_default_sample_images(jpg, blur)
+            if not make(["-loop", "1", "-t", str(SAMPLE_SECONDS), "-i", str(jpg)]):
+                mp4.write_bytes(b"")
+            else:
+                tmp.replace(mp4)
+        made.write_text(key, encoding="utf-8")
+        (d / "style-sample-cam.json").unlink(missing_ok=True)
+        return mp4, jpg
 
 
 def sample_cam():

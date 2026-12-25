@@ -1,4 +1,4 @@
-/* GradientASCII from React Bits (reactbits.dev), from the handoff file: the same shaders and render loop,
+/* GradientASCII from React Bits (reactbits.dev): WebGL shaders and render loop,
    ported from React to plain JS. Usage: GradientASCII(hostElement, props) -> returns a stop() function. */
 (function () {
 const MAX_COLORS = 8;

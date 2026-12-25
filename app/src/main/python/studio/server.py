@@ -705,7 +705,7 @@ def status(request: Request):
     from . import updates
     me_ = _me(request)
     return {"user": auth.public(me_), "update": updates.latest() if getattr(me_, "is_admin", True) else None,
-            "android_ver": getattr(pxlog, "APP_VERSION", "1.2.0-android"), "app_version": updates.current_version(),
+            "android_ver": getattr(pxlog, "APP_VERSION", "1.2.1-android"), "app_version": updates.current_version(),
             "accounts": config.ACCOUNTS, "disk_full": load.disk_full(), "no_ffmpeg": bool(_tools.missing()),
             "links": {"repo": config.REPO_URL, "follow": config.FOLLOW_URL}, "ai": usage.brief(),
             "unread": notices.unread(), "tour": not accounts.settings()["tour_done"], "ask_rating": _ask_rating(),

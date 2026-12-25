@@ -2,6 +2,26 @@
 
 All notable changes to **PeakExe for Android** are documented in this file.
 
+## [1.2.1] - 2026-12-25
+
+### Fixed
+- **YouTube `"This video is DRM protected"` & 403 route failures (`PX-030633-2FE7`, `PX-972921-3DC5`, `PX-902116-46FD`):**
+  - Updated `studio/media.py` so `DRM protected` responses on one YouTube client route (`android_sdkless`, etc.) fall through to the remaining routes (`android_vr`, `ios`, `tv_embedded`, `web_safari`, `mweb`, `direct`, `tv_nocookie`) instead of aborting immediately.
+  - Reordered Android YouTube routes and removed `http_chunk_size` range chunking to reduce HTTP 403 refusals on `android_vr`.
+- **Direct Telegram app redirect (`openTelegram`):**
+  - Added `PeakExeAndroid.openTelegram()` in `MainActivity.kt` (and `https://t.me/...` interception in `openExternalUrl()`) to launch the Telegram app directly via `tg://resolve?domain=om_n_15` instead of opening a browser URL that may fail to load.
+- **Clip Studio lag & resume fixes:**
+  - Memoized `stuGroups()` word grouping, skipped redundant DOM/overlay/filter work in `stuWire()` when paused and unchanged, avoided re-applying identical CSS `filter`/background strings, and resumed `stuWire()` on `visibilitychange`.
+- **Additional log fixes from device diagnostics:**
+  - Added a `threading.Lock()` around `templates.sample()` in `studio/templates.py` to prevent concurrent `style-sample.tmp.mp4` `FileNotFoundError` (`PX-550108-3978`).
+  - Increased `facecam.py` AI vision timeout from 25s to 45s (`PX-360963-6705`) and added automatic `gemini-2.5-flash` fallback in `studio/ai.py` when a deprecated Gemini model returns HTTP 404 (`PX-772066-B326`).
+
+### Changed
+- **Default Style set to Auto (`auto`):**
+  - Updated `studio/templates.py` (`default_id`, `pick`, `set_default`) and `index.html` so **Auto Style** is the fixed default for new jobs (while still allowing users to pick any other style).
+- **Public-ready cleanup:**
+  - Removed internal comment wording and verified zero personal keys, local paths, or sensitive data in the repository.
+
 ## [1.2.0] - 2026-12-25
 
 ### Fixed
