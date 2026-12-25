@@ -1,0 +1,122 @@
+name: Android Build & Release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Python 3.11 (Chaquopy)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Decode & verify signing keystore (if configured)
+        id: sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            python3 - <<'PY'
+          import base64, os, re, sys
+          raw = os.environ["KEYSTORE_BASE64"]
+          lines = [ln.strip() for ln in raw.replace("\ufeff", "").splitlines() if ln.strip() and not ln.strip().startswith("-----")]
+          cleaned = re.sub(r"\s+", "", "".join(lines)).replace("-", "+").replace("_", "/")
+          rem = len(cleaned) % 4
+          if rem in (2, 3):
+              cleaned += "=" * (4 - rem)
+          elif rem == 1:
+              print("::error::KEYSTORE_BASE64 is truncated or invalid.", file=sys.stderr)
+              sys.exit(1)
+          data = base64.b64decode(cleaned, validate=True)
+          out = os.path.join(os.environ["RUNNER_TEMP"], "release.keystore")
+          with open(out, "wb") as f:
+              f.write(data)
+          PY
+            KS="${{ runner.temp }}/release.keystore"
+            keytool -list -keystore "$KS" -alias "$KEY_ALIAS" -storepass "$KEYSTORE_PASSWORD" >/dev/null
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build APK
+        env:
+          KEYSTORE_FILE: ${{ steps.sign.outputs.signed == 'true' && format('{0}/release.keystore', runner.temp) || '' }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
+            ./gradlew assembleRelease --no-daemon
+          else
+            ./gradlew assembleDebug --no-daemon
+          fi
+
+      - name: Verify signed APK & checksums
+        id: apk
+        run: |
+          mkdir -p release-artifacts
+          if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
+            APK="app/build/outputs/apk/release/app-release.apk"
+            SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+            BUILD_TOOLS=$(ls -d "$SDK_DIR/build-tools/"* | sort -V | tail -n 1)
+            "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+            OUT="release-artifacts/PeakExe-release-signed.apk"
+          else
+            APK="app/build/outputs/apk/debug/app-debug.apk"
+            OUT="release-artifacts/PeakExe-debug.apk"
+          fi
+          cp "$APK" "$OUT"
+          (cd release-artifacts && sha256sum * > SHA256SUMS.txt)
+          echo "name=$(basename "$OUT")" >> "$GITHUB_OUTPUT"
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "${{ runner.temp }}/release.keystore"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.name }}
+          path: release-artifacts/*
+
+      - name: Create GitHub Release (on tag)
+        if: startsWith(github.ref, 'refs/tags/v') && steps.sign.outputs.signed == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          make_latest: true
+          files: release-artifacts/*
+          generate_release_notes: true

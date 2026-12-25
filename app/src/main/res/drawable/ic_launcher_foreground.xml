@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- PeakCut play + cut badge -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M38,31 L77,54 L38,77 Z" />
+    <path
+        android:fillColor="#FF5A1F"
+        android:pathData="M49,47 L60,54 L49,61 Z" />
+</vector>

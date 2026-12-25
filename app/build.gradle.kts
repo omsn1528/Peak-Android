@@ -1,0 +1,87 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("com.chaquo.python")
+}
+
+android {
+    namespace = "com.peakcut.app"
+    compileSdk = 34
+
+    defaultConfig {
+        applicationId = "com.peakcut.app"
+        minSdk = 26
+        targetSdk = 34
+        versionCode = 2
+        versionName = "1.1.0"
+
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
+    }
+
+    signingConfigs {
+        create("release") {
+            val ksPath = System.getenv("KEYSTORE_FILE")
+            if (!ksPath.isNullOrBlank()) {
+                storeFile = file(ksPath)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            val ksPath = System.getenv("KEYSTORE_FILE")
+            if (!ksPath.isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+            isMinifyEnabled = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        version = "3.11"
+        pip {
+            install("fastapi==0.99.1")
+            install("pydantic==1.10.17")
+            install("uvicorn==0.30.6")
+            install("httpx==0.28.1")
+            install("yt-dlp==2026.10.26")
+            install("pillow")
+            install("sqlalchemy")
+            install("python-multipart==0.0.12")
+            install("tzdata")
+        }
+    }
+}
+
+dependencies {
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.webkit:webkit:1.11.0")
+    val localFfmpegAar = file("libs/ffmpeg-kit-full-gpl-8.1.9.aar")
+    if (localFfmpegAar.exists()) {
+        implementation(files("libs/ffmpeg-kit-full-gpl-8.1.9.aar"))
+        implementation("com.arthenica:smart-exception-java:0.2.1")
+    } else {
+        implementation("dev.ffmpegkit-maintained:ffmpeg-kit-full-gpl:8.1.9")
+    }
+}

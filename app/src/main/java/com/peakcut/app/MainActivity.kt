@@ -1,0 +1,401 @@
+package com.peakcut.app
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.webkit.JavascriptInterface
+import android.webkit.URLUtil
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.concurrent.thread
+
+class MainActivity : AppCompatActivity() {
+    private lateinit var webView: WebView
+    private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingShareUrl: String? = null
+    private var pendingShareVideo: Uri? = null
+
+    private val filePicker = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        fileCallback?.onReceiveValue(uris.toTypedArray())
+        fileCallback = null
+    }
+
+    inner class AndroidAppBridge {
+        @JavascriptInterface
+        fun copyText(text: String) {
+            runOnUiThread {
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("PeakExe", text))
+            }
+        }
+
+        @JavascriptInterface
+        fun getDeviceInfo(): String {
+            return "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}"
+        }
+
+        @JavascriptInterface
+        fun openExternalUrl(url: String) {
+            runOnUiThread {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Could not open browser.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun shareToInstagram(mediaUrl: String, captionText: String) {
+            runOnUiThread {
+                if (captionText.isNotBlank()) {
+                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("Instagram Caption", captionText))
+                }
+                Toast.makeText(this@MainActivity, "Preparing Reel & copied caption…", Toast.LENGTH_SHORT).show()
+            }
+            thread(isDaemon = true) {
+                try {
+                    val fullUrl = if (mediaUrl.startsWith("http")) mediaUrl else "http://127.0.0.1:8765$mediaUrl"
+                    val shareDir = File(cacheDir, "share").apply { mkdirs() }
+                    val outFile = File(shareDir, "peakexe_reel_${System.currentTimeMillis()}.mp4")
+                    // Clean older temporary share files
+                    shareDir.listFiles()?.forEach { f ->
+                        if (System.currentTimeMillis() - f.lastModified() > 3600_000L) f.delete()
+                    }
+                    val conn = URL(fullUrl).openConnection() as HttpURLConnection
+                    conn.connectTimeout = 10000
+                    conn.readTimeout = 60000
+                    if (conn.responseCode !in 200..299) {
+                        throw RuntimeException("HTTP ${conn.responseCode}")
+                    }
+                    conn.inputStream.use { inp ->
+                        outFile.outputStream().use { out -> inp.copyTo(out) }
+                    }
+                    val uri = FileProvider.getUriForFile(
+                        this@MainActivity,
+                        "${packageName}.fileprovider",
+                        outFile
+                    )
+                    runOnUiThread {
+                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "video/mp4"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            if (captionText.isNotBlank()) putExtra(Intent.EXTRA_TEXT, captionText)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        try {
+                            packageManager.getPackageInfo("com.instagram.android", 0)
+                            val igIntent = Intent(sendIntent).apply { setPackage("com.instagram.android") }
+                            startActivity(igIntent)
+                        } catch (_: Exception) {
+                            startActivity(Intent.createChooser(sendIntent, "Share Reel to Instagram"))
+                        }
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Share failed: ${e.message ?: e.javaClass.simpleName}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        requestAppPermissions()
+        startPeakCutService()
+        extractShareIntent(intent)
+
+        webView = WebView(this).apply {
+            clearCache(false)
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.allowFileAccess = true
+            settings.mediaPlaybackRequiresUserGesture = false
+            addJavascriptInterface(AndroidAppBridge(), "PeakExeAndroid")
+
+            setDownloadListener { url, _, contentDisposition, mimeType, _ ->
+                handleWebDownload(url, contentDisposition, mimeType)
+            }
+
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                    val u = request?.url?.toString() ?: return false
+                    if (u.startsWith("http://127.0.0.1:8765") && !u.contains("/oauth/")) return false
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)))
+                    } catch (_: Exception) {}
+                    return true
+                }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    pendingShareUrl?.let { shared ->
+                        pendingShareUrl = null
+                        val escaped = shared.replace("\\", "\\\\").replace("'", "\\'")
+                        view?.evaluateJavascript(
+                            "window.__peakcutShare && window.__peakcutShare('$escaped');",
+                            null
+                        )
+                    }
+                    if (url != null && url.startsWith("http://127.0.0.1:8765")) {
+                        pendingShareVideo?.let { uri ->
+                            pendingShareVideo = null
+                            uploadSharedVideo(uri)
+                        }
+                    }
+                }
+            }
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(
+                    webView: WebView?,
+                    filePathCallback: ValueCallback<Array<Uri>>?,
+                    fileChooserParams: FileChooserParams?
+                ): Boolean {
+                    fileCallback?.onReceiveValue(null)
+                    fileCallback = filePathCallback
+                    val accepts = fileChooserParams?.acceptTypes?.joinToString(",") ?: ""
+                    val mime = if (accepts.contains("audio") && !accepts.contains("video")) "audio/*" else "video/*"
+                    filePicker.launch(mime)
+                    return true
+                }
+            }
+        }
+        setContentView(webView)
+        webView.loadDataWithBaseURL(
+            null,
+            "<html><body style='margin:0;display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;background:#faf8f5;color:#111111'><div style='text-align:center;padding:24px'><h2 style='margin:0 0 6px'>Peak Exe</h2><p style='margin:0;color:#666666;font-size:14px'>Starting engine\u2026</p></div></body></html>",
+            "text/html",
+            "utf-8",
+            null
+        )
+        waitAndLoad()
+    }
+
+    private fun handleWebDownload(url: String, contentDisposition: String?, mimeType: String?) {
+        Toast.makeText(this, "Saving download\u2026", Toast.LENGTH_SHORT).show()
+        thread(isDaemon = true) {
+            try {
+                val conn = URL(url).openConnection() as HttpURLConnection
+                conn.connectTimeout = 10000
+                conn.readTimeout = 60000
+                val code = conn.responseCode
+                if (code !in 200..299) {
+                    throw RuntimeException("Server returned HTTP $code")
+                }
+                val cd = conn.getHeaderField("Content-Disposition") ?: contentDisposition
+                val mime = (conn.contentType ?: mimeType ?: "application/octet-stream").substringBefore(';').trim()
+                val guessed = URLUtil.guessFileName(url, cd, mime)
+                val savedAt = conn.inputStream.use { inp ->
+                    GallerySaver.saveDownloadStream(applicationContext, inp, guessed, mime)
+                }
+                runOnUiThread {
+                    Toast.makeText(this, "Saved to $savedAt", Toast.LENGTH_LONG).show()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    Toast.makeText(
+                        this,
+                        "Download failed: ${e.message ?: e.javaClass.simpleName}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.data?.scheme == "peakexe" && intent.data?.host == "oauth") {
+            val q = (intent.data?.encodedQuery ?: "").replace("\\", "\\\\").replace("'", "\\'")
+            if (this::webView.isInitialized) {
+                webView.evaluateJavascript("window.__peakexeOAuthDone && window.__peakexeOAuthDone('$q');", null)
+            }
+            return
+        }
+        extractShareIntent(intent)
+        pendingShareUrl?.let { shared ->
+            pendingShareUrl = null
+            if (this::webView.isInitialized) {
+                val escaped = shared.replace("\\", "\\\\").replace("'", "\\'")
+                webView.evaluateJavascript("window.__peakcutShare && window.__peakcutShare('$escaped');", null)
+            }
+        }
+        pendingShareVideo?.let { uri ->
+            pendingShareVideo = null
+            uploadSharedVideo(uri)
+        }
+    }
+
+    override fun onBackPressed() {
+        if (this::webView.isInitialized && webView.canGoBack()) webView.goBack()
+        else super.onBackPressed()
+    }
+
+    private fun extractShareIntent(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND) return
+        val type = intent.type ?: ""
+        if (type == "text/plain") {
+            val txt = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
+            val m = Regex("https?://\\S+").find(txt)
+            if (m != null) pendingShareUrl = m.value
+        } else if (type.startsWith("video/")) {
+            val uri = sharedStreamUri(intent) ?: return
+            pendingShareVideo = uri
+        }
+    }
+
+    private fun sharedStreamUri(intent: Intent): Uri? {
+        @Suppress("DEPRECATION")
+        intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)?.let { return it }
+        val clip = intent.clipData ?: return null
+        for (i in 0 until clip.itemCount) {
+            clip.getItemAt(i).uri?.let { return it }
+        }
+        return null
+    }
+
+    /** Copies a video shared from another app and adds it to the local server as a new job. */
+    private fun uploadSharedVideo(uri: Uri) {
+        Toast.makeText(this, "Adding shared video\u2026", Toast.LENGTH_SHORT).show()
+        thread(isDaemon = true) {
+            var file: File? = null
+            try {
+                val mime = contentResolver.getType(uri) ?: "video/mp4"
+                val ext = when (mime) {
+                    "video/quicktime" -> ".mov"
+                    "video/webm" -> ".webm"
+                    "video/x-matroska" -> ".mkv"
+                    else -> ".mp4"
+                }
+                val dir = File(cacheDir, "shared").apply { mkdirs() }
+                dir.listFiles()?.forEach { f ->
+                    if (System.currentTimeMillis() - f.lastModified() > 3600_000L) f.delete()
+                }
+                val out = File(dir, "shared_${System.currentTimeMillis()}$ext")
+                file = out
+                contentResolver.openInputStream(uri)?.use { inp ->
+                    out.outputStream().use { o -> inp.copyTo(o) }
+                } ?: throw RuntimeException("Could not read the shared video")
+                val boundary = "----PeakExe${System.currentTimeMillis()}"
+                val conn = URL("http://127.0.0.1:8765/api/upload").openConnection() as HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.doOutput = true
+                conn.connectTimeout = 10000
+                conn.readTimeout = 300000
+                conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+                conn.setChunkedStreamingMode(256 * 1024)
+                conn.outputStream.use { o ->
+                    fun field(name: String, value: String) {
+                        o.write("--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n".toByteArray())
+                    }
+                    field("options", "{}")
+                    field("creator", "")
+                    o.write("--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"${out.name}\"\r\nContent-Type: $mime\r\n\r\n".toByteArray())
+                    out.inputStream().use { it.copyTo(o) }
+                    o.write("\r\n--$boundary--\r\n".toByteArray())
+                }
+                val code = conn.responseCode
+                if (code !in 200..299) {
+                    val detail = conn.errorStream?.bufferedReader()?.use { it.readText() }?.take(200) ?: ""
+                    throw RuntimeException("HTTP $code $detail")
+                }
+                out.delete()
+                runOnUiThread {
+                    Toast.makeText(this, "Shared video added.", Toast.LENGTH_SHORT).show()
+                    if (this::webView.isInitialized) webView.loadUrl("http://127.0.0.1:8765/app")
+                }
+            } catch (e: Exception) {
+                file?.delete()
+                runOnUiThread {
+                    Toast.makeText(
+                        this,
+                        "Could not add shared video: ${e.message ?: e.javaClass.simpleName}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
+
+    private fun waitAndLoad() {
+        val errFile = java.io.File(filesDir, "boot_error.txt")
+        errFile.delete()
+        thread(isDaemon = true) {
+            repeat(360) {
+                if (errFile.exists()) {
+                    val msg = errFile.readText().take(1200).replace("<", "&lt;").replace("\n", "<br>")
+                    runOnUiThread {
+                        webView.loadDataWithBaseURL(
+                            null,
+                            "<html><body style='font-family:monospace;padding:16px;background:#fff;color:#b91c1c'><h3>PeakExe Startup Error</h3><div style='font-size:12px'>$msg</div></body></html>",
+                            "text/html", "utf-8", null
+                        )
+                    }
+                    return@thread
+                }
+                try {
+                    val conn = URL("http://127.0.0.1:8765/healthz").openConnection() as HttpURLConnection
+                    conn.connectTimeout = 500
+                    conn.readTimeout = 500
+                    if (conn.responseCode == 200) {
+                        runOnUiThread { webView.loadUrl("http://127.0.0.1:8765/app") }
+                        return@thread
+                    }
+                } catch (_: Exception) {}
+                Thread.sleep(250)
+            }
+            runOnUiThread {
+                webView.loadDataWithBaseURL(
+                    null,
+                    "<html><body style='font-family:sans-serif;padding:24px;background:#fff;color:#111'><h3>PeakExe took too long to start</h3><p>Close and reopen the app, or check notification status.</p></body></html>",
+                    "text/html", "utf-8", null
+                )
+            }
+        }
+    }
+
+    private fun startPeakCutService() {
+        val svc = Intent(this, PeakCutService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(svc)
+        else startService(svc)
+    }
+
+    private fun requestAppPermissions() {
+        val need = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                need += Manifest.permission.POST_NOTIFICATIONS
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VIDEO) != PackageManager.PERMISSION_GRANTED)
+                need += Manifest.permission.READ_MEDIA_VIDEO
+        } else if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED)
+                need += Manifest.permission.WRITE_EXTERNAL_STORAGE
+        }
+        if (need.isNotEmpty()) requestPermissions(need.toTypedArray(), 1)
+    }
+}

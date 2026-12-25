@@ -1,0 +1,645 @@
+"""Getting video in: link download, probing, audio extraction, loudness."""
+import array
+import json
+import math
+import re
+import subprocess
+import time
+import wave
+from pathlib import Path
+
+from . import android_bridge, config, pxlog
+
+_SECTION_LOCK = __import__("threading").Lock()
+_JOB_DL_LOCKS: dict[str, object] = {}
+
+
+def _dl_lock(job_dir: Path):
+    import threading
+    key = str(job_dir)
+    with _SECTION_LOCK:
+        lk = _JOB_DL_LOCKS.get(key)
+        if lk is None:
+            lk = _JOB_DL_LOCKS[key] = threading.Lock()
+        return lk
+
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+# ---------------------------------------------------------------- when YouTube refuses this server
+# YouTube sometimes refuses a server's downloads altogether ("sign in to confirm you're not a bot"). It is a
+# refusal of one way of asking from one address, not of the video. So YouTube is asked in several ways, in order:
+# straight from this machine; from this machine as another YouTube app (YouTube often still answers those); then
+# through each address in PEAKCUT_YT_PROXIES, if you set any (optional: proxies of your own, comma-separated). A way
+# that was refused is skipped for a few minutes. Only when every way is refused is the link turned away, with a
+# clear message. Saved YouTube cookies (Settings, Connected apps) are sent on every way.
+YT_PAUSE = 30
+_yt_refused_until = 0.0
+_ROUTE_REFUSED: dict = {}           # route name -> refused until
+_ROUTE_LAST = ""                    # the last route that worked: tried first next time
+
+
+def _routes() -> list:
+    out = [
+        ("android", {"extractor_args": {"youtube": {"player_client": ["android", "android_vr"]}}}),
+        ("ios_tv", {"extractor_args": {"youtube": {"player_client": ["ios", "tv"]}}}),
+        ("mweb", {"extractor_args": {"youtube": {"player_client": ["mweb", "web_safari"]}}}),
+        ("direct", {}),
+    ]
+    for n, p in enumerate(config.YT_PROXIES):
+        out.append((f"via{n}", {"proxy": p}))
+        out.append((f"via{n}-apps", {"proxy": p, "extractor_args": {"youtube": {"player_client": ["android", "android_vr", "tv"]}}}))
+    if _ROUTE_LAST:
+        out.sort(key=lambda r: r[0] != _ROUTE_LAST)
+    return out
+
+
+def _yt(url, work):
+    """work(extra yt-dlp options) for a link. For YouTube, every route is tried in turn until one is not refused."""
+    global _yt_refused_until, _ROUTE_LAST
+    if not is_youtube(url):
+        return work({})
+    check_youtube(url)
+    now = time.time()
+    tried, missing = 0, None
+    for name, extra in _routes():
+        if _ROUTE_REFUSED.get(name, 0) > now:
+            continue
+        tried += 1
+        try:
+            try:
+                got = work(extra)
+            except Exception as e:  # noqa: BLE001 - one refused download is often a hiccup: once more, on fresh links
+                if not _DATA_REFUSED.search(str(e)) or _BOT_CHECK.search(str(e)):
+                    raise
+                time.sleep(3)
+                got = work(extra)
+        except Exception as e:  # noqa: BLE001
+            if _NO_PICTURE.search(str(e)):
+                missing = missing or e
+                continue
+            if _BOT_CHECK.search(str(e)) or _DATA_REFUSED.search(str(e)) or (extra.get("proxy") and _PROXY_DOWN.search(str(e))):
+                _ROUTE_REFUSED[name] = time.time() + YT_PAUSE
+                continue
+            raise
+        _ROUTE_LAST = name
+        return got
+    if missing:
+        raise missing
+    # every way is refused right now: turn YouTube links away for a little while instead of each one waiting to fail
+    _yt_refused_until = time.time() + (YT_PAUSE if tried else 60)
+    raise YouTubeBlocked(YT_BLOCKED)
+
+
+_PROXY_DOWN = re.compile(r"Unable to connect to proxy|ProxyError|Tunnel connection failed|Connection refused", re.I)
+YT_BLOCKED = ("YouTube isn't letting Peak Exe download this video right now. Try again in a moment, upload the video file, or add YouTube cookies in Settings → YouTube.")
+_NO_PICTURE = re.compile(r"Requested format is not available|Only images are available|No video formats found", re.I)
+_BOT_CHECK = re.compile(r"not a bot|confirm you.?re not|sign in to confirm(?! your age)", re.I)
+# YouTube can also hand over the page and then refuse the video itself ("unable to download video data:
+# HTTP Error 403: Forbidden"): that is a refusal too, so the next way is tried
+_DATA_REFUSED = re.compile(r"HTTP Error 403|403: Forbidden|ffmpeg exited with code 8", re.I)   # a stretch of a video comes through ffmpeg, which reports the same refusal this way
+
+
+class YouTubeBlocked(RuntimeError):
+    pass
+
+
+def is_youtube(url: str) -> bool:
+    from urllib.parse import urlparse
+    host = (urlparse((url or "").strip()).hostname or "").lower()
+    return host in ("youtube.com", "youtu.be") or host.endswith((".youtube.com", ".youtu.be"))
+
+
+def youtube_paused() -> bool:
+    return time.time() < _yt_refused_until
+
+
+def check_youtube(url: str):
+    """Raise YouTubeBlocked straight away if YouTube is refusing this server right now."""
+    if is_youtube(url) and youtube_paused():
+        raise YouTubeBlocked(YT_BLOCKED)
+
+
+def note_refusal(url: str, err) -> bool:
+    """Is this error YouTube refusing the server? (The routes in _yt are already tried by then.)"""
+    return bool(is_youtube(url) and (_BOT_CHECK.search(str(err)) or _DATA_REFUSED.search(str(err))))
+
+
+def clear_refusal():
+    """Clear any active refusal cooldown so retries or new links run immediately."""
+    global _yt_refused_until
+    _yt_refused_until = 0.0
+    _ROUTE_REFUSED.clear()
+
+
+def site_allowed(url: str) -> bool:
+    """Links are fetched by the server, so only known video sites are accepted (never arbitrary addresses)."""
+    from urllib.parse import urlparse
+    try:
+        u = urlparse(url.strip())
+    except ValueError:
+        return False
+    host = (u.hostname or "").lower()
+    return u.scheme in ("http", "https") and any(host == s or host.endswith("." + s) for s in config.ALLOWED_SITES)
+
+
+def run(cmd, cwd=None, timeout=3600):
+    if android_bridge.is_android() and Path(str(cmd[0])).name == "ffmpeg":
+        rc, out = android_bridge.run_ffmpeg(cmd, cwd=cwd)
+        if rc != 0:
+            raise RuntimeError(f"ffmpeg failed: {out[-1500:]}")
+        return out
+    try:
+        p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", creationflags=NO_WINDOW, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"{Path(str(cmd[0])).name} took too long and was stopped.")
+    if p.returncode != 0:
+        raise RuntimeError(f"{Path(str(cmd[0])).name} failed: {p.stderr[-1500:]}")
+    return p.stdout
+
+
+class _Quiet:
+    def debug(self, m): pass
+    def info(self, m): pass
+    def warning(self, m): pass
+    def error(self, m): pass
+
+
+def cookie_opts() -> dict:
+    """The YouTube cookies an admin saved (Settings, Connected apps), if any. yt-dlp only sends them to YouTube."""
+    return {"cookiefile": str(config.YT_COOKIES)} if config.YT_COOKIES.is_file() else {}
+
+
+def _ydl(opts):
+    import yt_dlp
+    # a channel or playlist link is answered as "a list" straight away, never walked video by video
+    base = {
+        "noplaylist": True,
+        "quiet": True,
+        "no_warnings": True,
+        "logger": _Quiet(),
+        "extract_flat": "in_playlist",
+        "playlistend": 1,
+        "socket_timeout": 30,
+        "retries": 25,
+        "fragment_retries": 25,
+        "file_access_retries": 10,
+        "retry_sleep": 2,
+        "continuedl": True,
+        "buffersize": 1024 * 64,
+        "http_chunk_size": 10485760,
+        "concurrent_fragment_downloads": 2,
+        "js_runtimes": {"node": {}},
+        "remote_components": ["ejs:github"],
+    }
+    return yt_dlp.YoutubeDL({**base, **cookie_opts(), **opts})
+
+
+def _download_resilient(url: str, opts: dict, max_tries=3):
+    """Download with automatic resumption and retry if a transient SSL or network drop occurs."""
+    last_exc = None
+    for attempt in range(max_tries):
+        cur_opts = dict(opts)
+        if attempt > 0:
+            # Fall back to single-threaded sequential download to eliminate TLS socket race conditions on Windows
+            cur_opts["concurrent_fragment_downloads"] = 1
+            cur_opts["socket_timeout"] = 45
+            time.sleep(2 * attempt)
+        try:
+            with _youtube_guard(url), _ydl(cur_opts) as ydl:
+                ydl.download([url])
+            return
+        except YouTubeBlocked:
+            raise
+        except Exception as e:
+            last_exc = e
+            err_msg = str(e)
+            if "sign in to confirm" in err_msg.lower() or "bot" in err_msg.lower():
+                raise
+    if last_exc:
+        raise last_exc
+
+
+def _video_format(height):
+    return f"bv*[height<={height}][vcodec^=avc1]+ba[ext=m4a]/bv*[height<={height}]+ba/bestvideo[height<={height}]+bestaudio/b[height<={height}]/bestvideo+bestaudio/best/b"
+
+
+def _biggest(job_dir: Path, stem: str) -> Path:
+    files = sorted((p for p in job_dir.glob(stem + ".*") if p.suffix not in (".part", ".ytdl")),
+                   key=lambda p: p.stat().st_size, reverse=True)
+    if not files:
+        raise RuntimeError("Download finished but no file was produced.")
+    return files[0]
+
+
+def info(url: str) -> dict:
+    """Title, channel and length, without downloading anything."""
+    def work(x):
+        with _ydl(x) as ydl:
+            return ydl.extract_info(url, download=False)
+    i = _yt(url, work)
+    return {"title": i.get("title") or "", "uploader": i.get("uploader") or i.get("channel") or "",
+            "duration": float(i.get("duration") or 0), "is_live": bool(i.get("is_live")),
+            "thumbnail": i.get("thumbnail") or "", "kind": i.get("_type") or "video"}
+
+
+def youtube_words(url: str):
+    """YouTube's own transcript of a video, word by word: ([{'w', 's', 'e'}, ...], language), or None if the video
+    has none. Only the transcript in the language that was spoken is used, never a translation."""
+    if not is_youtube(url):
+        return None
+    import json
+    def work(x):
+        with _ydl(x) as ydl:
+            i = ydl.extract_info(url, download=False)
+            auto = i.get("automatic_captions") or {}
+            # the track in the language that was spoken: never YouTube's translation of it into English
+            lang = str(i.get("language") or "").strip().lower()
+            base = lang.split("-")[0] if lang else ""
+            candidates = [f"{lang}-orig", lang, f"{base}-orig", base]
+            key = next((c for c in candidates if c and c in auto), None)
+            if not key:
+                key = next((k for k in auto if k.endswith("-orig")), None)
+            track = next((f for f in auto.get(key) or [] if f.get("ext") == "json3" and f.get("url")), None) if key else None
+            if not track:
+                return None
+            return ydl.urlopen(track["url"]).read(40_000_000), key
+    got = _yt(url, work)
+    if not got:
+        return None
+    raw, key = got
+    return _caption_words(json.loads(raw)), key.replace("-orig", "")
+
+
+def youtube_english_words(url: str):
+    """YouTube's English captions of a video spoken in another language: ones a person wrote if there are any,
+    otherwise YouTube's own translation of its transcript. Word list like youtube_words, or None."""
+    if not is_youtube(url):
+        return None
+    import json
+    def work(x):
+        with _ydl(x) as ydl:
+            i = ydl.extract_info(url, download=False)
+            tracks = []
+            for group in (i.get("subtitles") or {}, i.get("automatic_captions") or {}):
+                for k in ("en", "en-US", "en-GB"):
+                    tracks.append(next((f for f in group.get(k) or [] if f.get("ext") == "json3" and f.get("url")), None))
+            track = next((t for t in tracks if t), None)
+            return ydl.urlopen(track["url"]).read(40_000_000) if track else None
+    raw = _yt(url, work)
+    if not raw:
+        return None
+    words = _caption_words(json.loads(raw))
+    return words or None
+
+
+def _caption_words(data: dict) -> list:
+    out = []
+    for ev in data.get("events") or []:
+        segs = [x for x in ev.get("segs") or [] if (x.get("utf8") or "").strip()]
+        if not segs:
+            continue
+        t0, dur = float(ev.get("tStartMs") or 0), float(ev.get("dDurationMs") or 0)
+        timed = len(segs) > 1 or "tOffsetMs" in segs[0]
+        for x in segs:
+            parts = x["utf8"].split()
+            for n, w in enumerate(parts):
+                if re.fullmatch(r"[\[(].*[\])]", w) or w in ("[", "]", "__"):
+                    continue                      # [Music], [Applause], and words YouTube blanked out
+                # a line with no word timings: its words are spread evenly over the time the line was on screen
+                at = t0 + float(x.get("tOffsetMs") or 0) if timed else t0 + dur * n / max(1, len(parts))
+                out.append({"w": w, "s": round(at / 1000, 2)})
+    out.sort(key=lambda w: w["s"])
+    for n, w in enumerate(out):
+        nxt = out[n + 1]["s"] if n + 1 < len(out) else w["s"] + 0.4
+        w["e"] = round(max(w["s"] + 0.08, min(nxt, w["s"] + 0.6)), 2)
+    return out
+
+
+_PREVIEWS: dict = {}
+
+
+def _oembed(url: str) -> dict:
+    """YouTube's public oEmbed answer for a video: title, channel and picture, without asking its player. Empty if
+    it has none (a channel, a private video...)."""
+    import urllib.parse
+    import urllib.request
+    try:
+        q = "https://www.youtube.com/oembed?format=json&url=" + urllib.parse.quote(url, safe="")
+        with urllib.request.urlopen(urllib.request.Request(q, headers={"User-Agent": "Mozilla/5.0"}), timeout=8) as r:
+            d = json.loads(r.read(200_000))
+    except Exception:  # noqa: BLE001
+        return {}
+    if not d.get("title"):
+        return {}
+    return {"title": d["title"], "uploader": d.get("author_name") or "", "duration": 0.0, "kind": "video",
+            "is_live": "/live/" in urllib.parse.urlparse(url).path, "thumbnail": d.get("thumbnail_url") or ""}
+
+
+def preview(url: str, deep: bool = True) -> dict:
+    """What the user will get from a link, checked before any work starts. The thumbnail comes back inline
+    (the page may only load images from this site). Cached, so retyping a link costs nothing. A YouTube link is
+    looked up through oEmbed, never YouTube's player; with deep=False nothing else is ever asked."""
+    url = url.strip()
+    if url in _PREVIEWS:
+        return _PREVIEWS[url]
+    i = _oembed(url) if is_youtube(url) else {}
+    if not i:
+        if is_youtube(url) and not deep:
+            raise ValueError("Couldn't open that video. Check the link is public and complete.")
+        i = info(url)
+    if i["kind"] != "video" or not i["title"]:
+        raise ValueError("That link is a channel or playlist, not a single video.")
+    thumb = ""
+    t = i.get("thumbnail") or ""
+    if t.startswith("https://"):
+        import base64
+        import urllib.request
+        try:
+            req = urllib.request.Request(t, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=6) as r:
+                ctype = (r.headers.get("Content-Type") or "").split(";")[0].strip()
+                data = r.read(600_000 + 1)
+            if ctype in ("image/jpeg", "image/png", "image/webp") and len(data) <= 600_000:
+                thumb = f"data:{ctype};base64," + base64.b64encode(data).decode()
+        except Exception:
+            thumb = ""
+    out = {"title": i["title"][:200], "uploader": i["uploader"][:120], "duration": i["duration"],
+           "is_live": i["is_live"], "thumb": thumb}
+    if len(_PREVIEWS) > 300:
+        _PREVIEWS.pop(next(iter(_PREVIEWS)))
+    _PREVIEWS[url] = out
+    return out
+
+
+def save_thumb(job_dir: Path, url: str = "", video: Path = None) -> bool:
+    """A small picture for the video list: the link's own thumbnail, or a frame from an uploaded file."""
+    import base64
+    out = Path(job_dir) / "clips" / "thumb.jpg"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if url:
+            p = _PREVIEWS.get(url.strip()) or preview(url)
+            if not p.get("thumb"):
+                return False
+            out.write_bytes(base64.b64decode(p["thumb"].split(",", 1)[1]))
+            return True
+        if video:
+            d = probe(video).get("duration") or 0
+            run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{min(3.0, d / 3):.2f}", "-i", str(video),
+                 "-frames:v", "1", "-vf", "scale=480:-2", "-q:v", "4", str(out)])
+            return out.is_file()
+    except Exception:
+        return False
+    return False
+
+
+def _extract_streams(url: str, height: int = 720) -> tuple[str, str]:
+    """Return direct (video_url, audio_url) for a URL without downloading, or ("", "") on failure."""
+    h = min(int(height or 720), 1080)
+    fmt = f"bv*[height<={h}][vcodec^=avc1]+ba[ext=m4a]/bv*[height<={h}]+ba/b[height<={h}]/b"
+    def work(x):
+        with _ydl({"format": fmt, **x}) as ydl:
+            return ydl.extract_info(url, download=False)
+    info_d = _yt(url, work)
+    reqs = info_d.get("requested_formats") or []
+    if len(reqs) >= 2:
+        return reqs[0].get("url") or "", reqs[1].get("url") or ""
+    if info_d.get("url"):
+        return info_d["url"], ""
+    return "", ""
+
+
+def download_audio_range(url: str, job_dir: Path, start: float = 0.0, end: float | None = None, on_progress=None) -> tuple[Path, float]:
+    """Download only [start, end] of audio on Android when range is specified. Returns (path, actual_start_offset)."""
+    job_dir.mkdir(parents=True, exist_ok=True)
+    if android_bridge.is_android() and (end is not None or start > 0):
+        try:
+            def work_a(x):
+                with _ydl({"format": "ba[ext=m4a]/ba", **x}) as ydl:
+                    return ydl.extract_info(url, download=False)
+            info_d = _yt(url, work_a)
+            a_url = info_d.get("url") or ""
+            if a_url:
+                out = job_dir / "audio_src.m4a"
+                ss = max(0.0, float(start or 0.0))
+                cmd = ["ffmpeg", "-y", "-v", "error", "-ss", f"{ss:.2f}"]
+                if end is not None and float(end) > ss:
+                    cmd += ["-t", f"{float(end) - ss:.2f}"]
+                cmd += ["-i", a_url, "-vn", "-c:a", "aac", "-b:a", "96k", str(out)]
+                run(cmd, timeout=300)
+                if out.is_file() and out.stat().st_size > 2000:
+                    pxlog.log("info", "download", "audio_range", "ok", context={"start": ss, "end": end})
+                    return out, ss
+        except Exception as e:
+            pxlog.log("warn", "download", "audio_range_fallback", "fallback", error_msg=str(e)[:200])
+    return download_audio(url, job_dir, on_progress), 0.0
+
+
+def download_audio(url: str, job_dir: Path, on_progress=None) -> Path:
+    """Audio only: a few seconds even for long videos, and all the AI needs to pick clips."""
+    def hook(d):
+        total = d.get("total_bytes") or d.get("total_bytes_estimate")
+        if on_progress and d.get("status") == "downloading" and total:
+            on_progress(d.get("downloaded_bytes", 0) / total)
+
+    def work(x):
+        with _ydl({"format": "ba[ext=m4a]/ba/worst", "outtmpl": str(job_dir / "audio_src.%(ext)s"),
+                   "progress_hooks": [hook], **x}) as ydl:
+            ydl.download([url])
+    _yt(url, work)
+    return _biggest(job_dir, "audio_src")
+
+
+def download(url: str, job_dir: Path, height=720) -> Path:
+    """The whole video. On Android, merges video+audio via FFmpegBridge (yt-dlp has no CLI ffmpeg)."""
+    t0 = time.time()
+    job_dir.mkdir(parents=True, exist_ok=True)
+    if android_bridge.is_android():
+        h = min(int(height or 720), 1080)
+        for old in job_dir.glob("source_*.*"):
+            old.unlink(missing_ok=True)
+        out = job_dir / "source.mp4"
+        try:
+            def work_va(x):
+                with _ydl({"format": f"bv*[height<={h}][vcodec^=avc1]/bv*[height<={h}]/bv*",
+                           "outtmpl": str(job_dir / "source_v.%(ext)s"), **x}) as ydl:
+                    ydl.download([url])
+                with _ydl({"format": "ba[ext=m4a]/ba",
+                           "outtmpl": str(job_dir / "source_a.%(ext)s"), **x}) as ydl:
+                    ydl.download([url])
+            _yt(url, work_va)
+            vf = _biggest(job_dir, "source_v")
+            af = _biggest(job_dir, "source_a")
+            try:
+                run(["ffmpeg", "-y", "-v", "error", "-i", str(vf), "-i", str(af),
+                     "-c", "copy", "-movflags", "+faststart", str(out)])
+            except Exception:
+                run(["ffmpeg", "-y", "-v", "error", "-i", str(vf), "-i", str(af),
+                     "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
+                     "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(out)])
+            finally:
+                vf.unlink(missing_ok=True)
+                af.unlink(missing_ok=True)
+            pxlog.log("info", "download", "video_full", "ok",
+                      duration_ms=int((time.time() - t0) * 1000), context={"height": h, "mode": "split_merge"})
+            return out
+        except Exception as e:
+            for old in job_dir.glob("source_*.*"):
+                old.unlink(missing_ok=True)
+            # Fallback to single pre-muxed progressive stream
+            try:
+                def work_single(x):
+                    with _ydl({"format": f"b[height<={h}][ext=mp4]/b[ext=mp4]/b",
+                               "outtmpl": str(job_dir / "source.%(ext)s"), **x}) as ydl:
+                        ydl.download([url])
+                _yt(url, work_single)
+                got = _biggest(job_dir, "source")
+                pxlog.log("info", "download", "video_full", "ok",
+                          duration_ms=int((time.time() - t0) * 1000), context={"height": h, "mode": "single"})
+                return got
+            except Exception as e2:
+                pxlog.log_exc("download", "video_full", e2, context={"first_err": str(e)[:200]})
+                raise
+    def work(x):
+        with _ydl({"format": _video_format(height), "merge_output_format": "mp4",
+                   "outtmpl": str(job_dir / "source.%(ext)s"), **x}) as ydl:
+            ydl.download([url])
+    _yt(url, work)
+    return _biggest(job_dir, "source")
+
+
+def download_section(url: str, out_dir: Path, stem: str, start: float, end: float, height=720, exact=False) -> Path:
+    """Just one stretch of the video. On Android, tries direct HTTP seek via FFmpegBridge first (saves GBs of data),
+    falling back to downloading source once at chosen quality if direct stream seek is refused."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    if android_bridge.is_android():
+        job_dir = out_dir.parent
+        piece = out_dir / f"{stem}.mp4"
+        ss = max(0.0, float(start))
+        dur = max(1.0, float(end) - ss)
+        h = min(int(height or 720), 1080)
+        existing = next((p for p in job_dir.glob("source.*")
+                         if p.suffix not in (".part", ".ytdl") and p.is_file() and p.stat().st_size > 10000), None)
+        if not existing:
+            # 1) Try direct stream seek (downloads only ~5-15 MB for a 45s clip instead of 1.6 GB!)
+            try:
+                v_url, a_url = _extract_streams(url, h)
+                if v_url:
+                    if a_url:
+                        cmd = ["ffmpeg", "-y", "-v", "error", "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", v_url,
+                               "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", a_url,
+                               "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(piece)]
+                    else:
+                        cmd = ["ffmpeg", "-y", "-v", "error", "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", v_url,
+                               "-c", "copy", "-movflags", "+faststart", str(piece)]
+                    run(cmd, timeout=180)
+                    if piece.is_file() and piece.stat().st_size > 10000:
+                        pxlog.log("info", "download", "section_direct", "ok", context={"height": h, "dur": round(dur, 1)})
+                        return piece
+            except Exception as e:
+                pxlog.log("warn", "download", "section_direct_fallback", "fallback", error_msg=str(e)[:200])
+                piece.unlink(missing_ok=True)
+            # 2) Fallback: download full video once at chosen quality under per-job lock
+            with _dl_lock(job_dir):
+                existing = next((p for p in job_dir.glob("source.*")
+                                 if p.suffix not in (".part", ".ytdl") and p.is_file() and p.stat().st_size > 10000), None)
+                if not existing:
+                    existing = download(url, job_dir, height=h)
+        try:
+            run(["ffmpeg", "-y", "-v", "error", "-ss", f"{ss:.2f}",
+                 "-t", f"{dur:.2f}", "-i", str(existing), "-c", "copy",
+                 "-avoid_negative_ts", "make_zero", str(piece)])
+        except Exception:
+            run(["ffmpeg", "-y", "-v", "error", "-ss", f"{ss:.2f}",
+                 "-t", f"{dur:.2f}", "-i", str(existing),
+                 "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
+                 "-c:a", "aac", "-b:a", "128k", str(piece)])
+        if not piece.is_file() or piece.stat().st_size < 1000:
+            raise RuntimeError("Could not trim clip segment from video.")
+        return piece
+    from yt_dlp.utils import download_range_func
+    opts = {"format": _video_format(height), "merge_output_format": "mp4", "outtmpl": str(out_dir / (stem + ".%(ext)s")),
+            "download_ranges": download_range_func(None, [(max(0.0, start), end)])}
+    if exact:
+        opts["force_keyframes_at_cuts"] = True
+    def work(x):
+        with _ydl({**opts, **x}) as ydl:
+            ydl.download([url])
+    _yt(url, work)
+    return _biggest(out_dir, stem)
+
+
+def find_offset(full, part, expected: float, search=20.0) -> float:
+    """Where in the full audio (seconds) a downloaded piece really begins, by matching its 100 Hz energy envelope."""
+    n = min(len(part), 30 * 16000)
+    a0 = max(0, int((expected - search) * 16000))
+    hay = full[a0: int((expected + search) * 16000) + n]
+    if n < 16000 or len(hay) < n:
+        return expected
+    step = 160  # 100 Hz envelope
+    h_env = [sum(abs(hay[i + j]) for j in range(0, step, 8)) for i in range(0, len(hay) - step, step)]
+    n_env = [sum(abs(part[i + j]) for j in range(0, step, 8)) for i in range(0, n - step, step)]
+    if not n_env or len(h_env) < len(n_env) or (sum(n_env) / len(n_env)) < 400:
+        return expected
+    best_i, best_c = 0, -1
+    m = len(n_env)
+    for i in range(len(h_env) - m + 1):
+        c = sum(h_env[i + k] * n_env[k] for k in range(0, m, 2))
+        if c > best_c:
+            best_c, best_i = c, i
+    return (a0 + best_i * step) / 16000
+
+
+def probe(path: Path) -> dict:
+    if android_bridge.is_android():
+        info = android_bridge.probe(str(path))
+        w, h, dur = info["width"], info["height"], info["duration"]
+        if w < 16 or h < 16 or w * h > 3840 * 2160:
+            raise RuntimeError("This video's resolution isn't supported (4K is the largest).")
+        return {"width": w, "height": h, "duration": dur}
+    out = run(["ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams", str(path)])
+    data = json.loads(out)
+    v = next((s for s in data["streams"] if s["codec_type"] == "video"), None)
+    if not v:
+        raise RuntimeError("This file has no video track.")
+    if not any(s["codec_type"] == "audio" for s in data["streams"]):
+        raise RuntimeError("This file has no audio track, so there is nothing to transcribe.")
+    w, h = int(v["width"]), int(v["height"])
+    if w * h > 3840 * 2160 or w < 16 or h < 16:
+        raise RuntimeError("This video's resolution isn't supported (4K is the largest).")
+    rot = str((v.get("side_data_list") or [{}])[0].get("rotation", "0"))
+    if rot.lstrip("-") in ("90", "270"):
+        w, h = h, w
+    return {"width": w, "height": h, "duration": float(data["format"]["duration"])}
+
+
+def extract_audio(src: Path, wav: Path):
+    # first_pts=0 pads any gap before the audio starts, so second 0 of the wav is second 0 of the file
+    # -t: never more audio than the longest video allowed, whatever the file claims about itself
+    run(["ffmpeg", "-y", "-v", "error", "-i", str(src), "-vn", "-ac", "1", "-ar", "16000", "-t", str(int(config.MAX_VIDEO_HOURS * 3600) + 60),
+         "-af", "aresample=async=1:first_pts=0", "-c:a", "pcm_s16le", str(wav)])
+
+
+def load_audio(wav: Path):
+    with wave.open(str(wav), "rb") as w:
+        assert w.getframerate() == 16000
+        raw = w.readframes(w.getnframes())
+    arr = array.array("h")
+    arr.frombytes(raw)
+    return arr
+
+
+def loudness_per_second(audio) -> list[float]:
+    """RMS level in dB for each second of audio (pure Python, zero numpy)."""
+    n = len(audio) // 16000
+    if n == 0:
+        return [0.0]
+    out = []
+    inv = 1.0 / (32768.0 * 32768.0 * 16000.0)
+    for sec in range(n):
+        base = sec * 16000
+        # Stride by 4 (4 kHz RMS) for 4x speed on mobile CPU with <0.1 dB difference
+        sq = sum(audio[i] * audio[i] for i in range(base, base + 16000, 4)) * 4.0
+        out.append(10.0 * math.log10(sq * inv + 1e-10))
+    return out

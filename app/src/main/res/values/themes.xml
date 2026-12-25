@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.PeakCut" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

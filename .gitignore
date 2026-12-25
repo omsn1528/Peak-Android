@@ -1,0 +1,13 @@
+*.iml
+.gradle/
+.idea/
+local.properties
+build/
+app/build/
+**/__pycache__/
+*.pyc
+*.jks
+*.keystore
+app/libs/*.aar
+peakexe-diagnostics/
+peakexe-diagnostics*.zip
