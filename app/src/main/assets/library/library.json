@@ -1,0 +1,398 @@
+{
+ "music": [
+  {
+   "id": "happy-clappy",
+   "name": "Happy clappy",
+   "mood": "Upbeat",
+   "file": "music/happy-clappy.mp3",
+   "dur": 17.5,
+   "by": "owlishmedia",
+   "source": "https://opengameart.org/content/happy-clappy-loop",
+   "license": "CC0"
+  },
+  {
+   "id": "8-bit-bossa",
+   "name": "8-bit bossa",
+   "mood": "Chill",
+   "file": "music/8-bit-bossa.mp3",
+   "dur": 59.6,
+   "by": "joth",
+   "source": "https://opengameart.org/content/bossa-nova",
+   "license": "CC0"
+  },
+  {
+   "id": "jazz-flute",
+   "name": "Jazz flute",
+   "mood": "Chill",
+   "file": "music/jazz-flute.mp3",
+   "dur": 74.5,
+   "by": "pro-sensory",
+   "source": "https://opengameart.org/content/jazz-flute",
+   "license": "CC0"
+  },
+  {
+   "id": "determined-to-fly",
+   "name": "Determined to fly",
+   "mood": "Epic",
+   "file": "music/determined-to-fly.mp3",
+   "dur": 70.4,
+   "by": "owlishmedia",
+   "source": "https://opengameart.org/content/determined-to-fly",
+   "license": "CC0"
+  },
+  {
+   "id": "adventure",
+   "name": "Adventure",
+   "mood": "Upbeat",
+   "file": "music/adventure.mp3",
+   "dur": 75.0,
+   "by": "scribe",
+   "source": "https://opengameart.org/content/adventure-time",
+   "license": "CC0"
+  },
+  {
+   "id": "awesomeness",
+   "name": "Awesomeness",
+   "mood": "Upbeat",
+   "file": "music/awesomeness.mp3",
+   "dur": 47.8,
+   "by": "mrpoly",
+   "source": "https://opengameart.org/content/menu-music",
+   "license": "CC0"
+  },
+  {
+   "id": "covert-operations",
+   "name": "Covert operations",
+   "mood": "Tense",
+   "file": "music/covert-operations.mp3",
+   "dur": 75.0,
+   "by": "artisticdude",
+   "source": "https://opengameart.org/content/covert-operations",
+   "license": "CC0"
+  },
+  {
+   "id": "unsolved",
+   "name": "Unsolved",
+   "mood": "Mystery",
+   "file": "music/unsolved.mp3",
+   "dur": 48.0,
+   "by": "isaiah658",
+   "source": "https://opengameart.org/content/unsolved-investigation",
+   "license": "CC0"
+  },
+  {
+   "id": "sunset-plains",
+   "name": "Sunset plains",
+   "mood": "Calm",
+   "file": "music/sunset-plains.mp3",
+   "dur": 75.0,
+   "by": "yoiyami",
+   "source": "https://opengameart.org/content/sunset-plains",
+   "license": "CC0"
+  },
+  {
+   "id": "mysterious-clock",
+   "name": "Mysterious clock",
+   "mood": "Mystery",
+   "file": "music/mysterious-clock.mp3",
+   "dur": 75.0,
+   "by": "owlishmedia",
+   "source": "https://opengameart.org/content/mysterious-clock",
+   "license": "CC0"
+  },
+  {
+   "id": "warped",
+   "name": "Warped",
+   "mood": "Energetic",
+   "file": "music/warped.mp3",
+   "dur": 75.0,
+   "by": "tricksntraps",
+   "source": "https://opengameart.org/content/free-music-pack",
+   "license": "CC0"
+  },
+  {
+   "id": "town-theme",
+   "name": "Town theme",
+   "mood": "Calm",
+   "file": "music/town-theme.mp3",
+   "dur": 75.0,
+   "by": "cynicmusic",
+   "source": "https://opengameart.org/content/town-theme-rpg",
+   "license": "CC0"
+  },
+  {
+   "id": "retro-sports",
+   "name": "Retro sports",
+   "mood": "Energetic",
+   "file": "music/retro-sports.mp3",
+   "dur": 60.0,
+   "by": "subspaceaudio",
+   "source": "https://opengameart.org/content/12-music-loops",
+   "license": "CC0"
+  },
+  {
+   "id": "super-action",
+   "name": "Super action",
+   "mood": "Energetic",
+   "file": "music/super-action.mp3",
+   "dur": 55.4,
+   "by": "subspaceaudio",
+   "source": "https://opengameart.org/content/12-music-loops",
+   "license": "CC0"
+  }
+ ],
+ "sounds": [
+  {
+   "id": "ding",
+   "name": "Ding",
+   "group": "Reactions",
+   "file": "sounds/ding.mp3",
+   "by": "Kenney (kenney.nl)",
+   "license": "CC0",
+   "dur": 0.56
+  },
+  {
+   "id": "bong",
+   "name": "Bong",
+   "group": "Reactions",
+   "file": "sounds/bong.mp3",
+   "by": "Kenney (kenney.nl)",
+   "license": "CC0",
+   "dur": 0.13
+  },
+  {
+   "id": "glass-ting",
+   "name": "Glass ting",
+   "group": "Reactions",
+   "file": "sounds/glass-ting.mp3",
+   "by": "Kenney (kenney.nl)",
+   "license": "CC0",
+   "dur": 0.13
+  },
+  {
+   "id": "wrong",
+   "name": "Wrong",
+   "group": "Reactions",
+   "file": "sounds/wrong.mp3",
+   "by": "Kenney (kenney.nl)",
+   "license": "CC0",
+   "dur": 0.52
+  },
+  {
+   "id": "huh",
+   "name": "Huh?",
+   "group": "Reactions",
+   "file": "sounds/huh.mp3",
+   "by": "Kenney (kenney.nl)",
+   "license": "CC0",
+   "dur": 0.34
+  },
+  {
+   "id": "glitch",
+   "name": "Glitch",
+   "group": "Transitions",
+   "file": "sounds/glitch.mp3",
+   "by": "Kenney (kenney.nl)",
+   "license": "CC0",
+   "dur": 0.03
+  },
+  {
+   "id": "scratch",
+   "name": "Scratch",
+   "group": "Transitions",
+   "file": "sounds/scratch.mp3",
+   "by": "Kenney (kenney.nl)",
+   "license": "CC0",
+   "dur": 0.12
+  },
+  {
+   "id": "drop",
+   "name": "Drop",
+   "group": "Pops and clicks",
+   "file": "sounds/drop.mp3",
+   "by": "Kenney (kenney.nl)",
+   "license": "CC0",
+   "dur": 0.2
+  },
+  {
+   "id": "pluck",
+   "name": "Pluck",
+   "group": "Pops and clicks",
+   "file": "sounds/pluck.mp3",
+   "by": "Kenney (kenney.nl)",
+   "license": "CC0",
+   "dur": 0.18
+  },
+  {
+   "id": "click",
+   "name": "Click",
+   "group": "Pops and clicks",
+   "file": "sounds/click.mp3",
+   "by": "Kenney (kenney.nl)",
+   "license": "CC0",
+   "dur": 0.02
+  },
+  {
+   "id": "toggle",
+   "name": "Toggle",
+   "group": "Pops and clicks",
+   "file": "sounds/toggle.mp3",
+   "by": "Kenney (kenney.nl)",
+   "license": "CC0",
+   "dur": 0.14
+  },
+  {
+   "id": "swoop-up",
+   "name": "Swoop up",
+   "group": "Transitions",
+   "file": "sounds/swoop-up.mp3",
+   "by": "Kenney (kenney.nl)",
+   "license": "CC0",
+   "dur": 0.39
+  },
+  {
+   "id": "swoop-down",
+   "name": "Swoop down",
+   "group": "Transitions",
+   "file": "sounds/swoop-down.mp3",
+   "by": "Kenney (kenney.nl)",
+   "license": "CC0",
+   "dur": 0.38
+  },
+  {
+   "id": "punch",
+   "name": "Punch",
+   "group": "Hits",
+   "file": "sounds/punch.mp3",
+   "by": "Kenney (kenney.nl)",
+   "license": "CC0",
+   "dur": 0.46
+  },
+  {
+   "id": "slap",
+   "name": "Slap",
+   "group": "Hits",
+   "file": "sounds/slap.mp3",
+   "by": "Kenney (kenney.nl)",
+   "license": "CC0",
+   "dur": 0.4
+  },
+  {
+   "id": "metal-clang",
+   "name": "Metal clang",
+   "group": "Hits",
+   "file": "sounds/metal-clang.mp3",
+   "by": "Kenney (kenney.nl)",
+   "license": "CC0",
+   "dur": 0.2
+  },
+  {
+   "id": "glass-smash",
+   "name": "Glass smash",
+   "group": "Hits",
+   "file": "sounds/glass-smash.mp3",
+   "by": "Kenney (kenney.nl)",
+   "license": "CC0",
+   "dur": 0.24
+  },
+  {
+   "id": "bell",
+   "name": "Bell",
+   "group": "Reactions",
+   "file": "sounds/bell.mp3",
+   "by": "Kenney (kenney.nl)",
+   "license": "CC0",
+   "dur": 1.74
+  },
+  {
+   "id": "thud",
+   "name": "Thud",
+   "group": "Hits",
+   "file": "sounds/thud.mp3",
+   "by": "Kenney (kenney.nl)",
+   "license": "CC0",
+   "dur": 0.31
+  },
+  {
+   "id": "plate-crash",
+   "name": "Plate crash",
+   "group": "Hits",
+   "file": "sounds/plate-crash.mp3",
+   "by": "Kenney (kenney.nl)",
+   "license": "CC0",
+   "dur": 0.35
+  },
+  {
+   "id": "boom",
+   "name": "Boom",
+   "group": "Hits",
+   "file": "sounds/boom.mp3",
+   "by": "PeakCut",
+   "license": "CC0",
+   "dur": 1.6
+  },
+  {
+   "id": "bass-drop",
+   "name": "Bass drop",
+   "group": "Hits",
+   "file": "sounds/bass-drop.mp3",
+   "by": "PeakCut",
+   "license": "CC0",
+   "dur": 2.2
+  },
+  {
+   "id": "whoosh",
+   "name": "Whoosh",
+   "group": "Transitions",
+   "file": "sounds/whoosh.mp3",
+   "by": "PeakCut",
+   "license": "CC0",
+   "dur": 0.9
+  },
+  {
+   "id": "riser",
+   "name": "Riser",
+   "group": "Transitions",
+   "file": "sounds/riser.mp3",
+   "by": "PeakCut",
+   "license": "CC0",
+   "dur": 2.5
+  },
+  {
+   "id": "pop",
+   "name": "Pop",
+   "group": "Pops and clicks",
+   "file": "sounds/pop.mp3",
+   "by": "PeakCut",
+   "license": "CC0",
+   "dur": 0.25
+  },
+  {
+   "id": "ding-ding",
+   "name": "Ding ding",
+   "group": "Reactions",
+   "file": "sounds/ding-ding.mp3",
+   "by": "PeakCut",
+   "license": "CC0",
+   "dur": 1.4
+  },
+  {
+   "id": "tick-tock",
+   "name": "Tick tock",
+   "group": "Reactions",
+   "file": "sounds/tick-tock.mp3",
+   "by": "PeakCut",
+   "license": "CC0",
+   "dur": 2.0
+  },
+  {
+   "id": "sad-trombone",
+   "name": "Sad horn",
+   "group": "Reactions",
+   "file": "sounds/sad-trombone.mp3",
+   "by": "PeakCut",
+   "license": "CC0",
+   "dur": 2.3
+  }
+ ]
+}
