@@ -1,5 +1,7 @@
 <resources>
     <style name="Theme.PeakCut" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">#FAF8F5</item>
+        <item name="android:colorBackground">#FAF8F5</item>
         <item name="android:statusBarColor">#FFFFFF</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>

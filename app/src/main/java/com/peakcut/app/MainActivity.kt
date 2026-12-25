@@ -7,13 +7,16 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -32,6 +35,8 @@ class MainActivity : AppCompatActivity() {
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var pendingShareUrl: String? = null
     private var pendingShareVideo: Uri? = null
+    @Volatile
+    private var waitingForServer = false
 
     private val filePicker = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         fileCallback?.onReceiveValue(uris.toTypedArray())
@@ -131,6 +136,7 @@ class MainActivity : AppCompatActivity() {
         extractShareIntent(intent)
 
         webView = WebView(this).apply {
+            setBackgroundColor(Color.parseColor("#FAF8F5"))
             clearCache(false)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -168,6 +174,28 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                 }
+
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    error: WebResourceError?
+                ) {
+                    val u = request?.url?.toString() ?: ""
+                    if (request?.isForMainFrame == true && u.startsWith("http://127.0.0.1:8765") && !isFinishing && !isDestroyed) {
+                        showBootScreen()
+                        waitAndLoad()
+                    }
+                }
+
+                override fun onRenderProcessGone(
+                    view: WebView?,
+                    detail: RenderProcessGoneDetail?
+                ): Boolean {
+                    if (!isFinishing && !isDestroyed) {
+                        recreate()
+                    }
+                    return true
+                }
             }
             webChromeClient = object : WebChromeClient() {
                 override fun onShowFileChooser(
@@ -185,6 +213,11 @@ class MainActivity : AppCompatActivity() {
             }
         }
         setContentView(webView)
+        showBootScreen()
+        waitAndLoad()
+    }
+
+    private fun showBootScreen() {
         webView.loadDataWithBaseURL(
             null,
             "<html><body style='margin:0;display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;background:#faf8f5;color:#111111'><div style='text-align:center;padding:24px'><h2 style='margin:0 0 6px'>Peak Exe</h2><p style='margin:0;color:#666666;font-size:14px'>Starting engine\u2026</p></div></body></html>",
@@ -192,7 +225,14 @@ class MainActivity : AppCompatActivity() {
             "utf-8",
             null
         )
-        waitAndLoad()
+    }
+
+    override fun onDestroy() {
+        if (this::webView.isInitialized) {
+            webView.stopLoading()
+            webView.destroy()
+        }
+        super.onDestroy()
     }
 
     private fun handleWebDownload(url: String, contentDisposition: String?, mimeType: String?) {
@@ -343,38 +383,52 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun waitAndLoad() {
+        if (waitingForServer) return
+        waitingForServer = true
         val errFile = java.io.File(filesDir, "boot_error.txt")
-        errFile.delete()
         thread(isDaemon = true) {
-            repeat(360) {
-                if (errFile.exists()) {
-                    val msg = errFile.readText().take(1200).replace("<", "&lt;").replace("\n", "<br>")
-                    runOnUiThread {
+            try {
+                repeat(360) {
+                    if (isFinishing || isDestroyed) return@thread
+                    if (errFile.exists()) {
+                        val msg = errFile.readText().take(1200).replace("<", "&lt;").replace("\n", "<br>")
+                        runOnUiThread {
+                            if (!isFinishing && !isDestroyed) {
+                                webView.loadDataWithBaseURL(
+                                    null,
+                                    "<html><body style='font-family:monospace;padding:16px;background:#fff;color:#b91c1c'><h3>PeakExe Startup Error</h3><div style='font-size:12px'>$msg</div></body></html>",
+                                    "text/html", "utf-8", null
+                                )
+                            }
+                        }
+                        return@thread
+                    }
+                    try {
+                        val conn = URL("http://127.0.0.1:8765/healthz").openConnection() as HttpURLConnection
+                        conn.connectTimeout = 500
+                        conn.readTimeout = 500
+                        if (conn.responseCode == 200) {
+                            runOnUiThread {
+                                if (!isFinishing && !isDestroyed) {
+                                    webView.loadUrl("http://127.0.0.1:8765/app")
+                                }
+                            }
+                            return@thread
+                        }
+                    } catch (_: Exception) {}
+                    Thread.sleep(250)
+                }
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
                         webView.loadDataWithBaseURL(
                             null,
-                            "<html><body style='font-family:monospace;padding:16px;background:#fff;color:#b91c1c'><h3>PeakExe Startup Error</h3><div style='font-size:12px'>$msg</div></body></html>",
+                            "<html><body style='font-family:sans-serif;padding:24px;background:#faf8f5;color:#111'><h3>PeakExe took too long to start</h3><p>Close and reopen the app, or check notification status.</p></body></html>",
                             "text/html", "utf-8", null
                         )
                     }
-                    return@thread
                 }
-                try {
-                    val conn = URL("http://127.0.0.1:8765/healthz").openConnection() as HttpURLConnection
-                    conn.connectTimeout = 500
-                    conn.readTimeout = 500
-                    if (conn.responseCode == 200) {
-                        runOnUiThread { webView.loadUrl("http://127.0.0.1:8765/app") }
-                        return@thread
-                    }
-                } catch (_: Exception) {}
-                Thread.sleep(250)
-            }
-            runOnUiThread {
-                webView.loadDataWithBaseURL(
-                    null,
-                    "<html><body style='font-family:sans-serif;padding:24px;background:#fff;color:#111'><h3>PeakExe took too long to start</h3><p>Close and reopen the app, or check notification status.</p></body></html>",
-                    "text/html", "utf-8", null
-                )
+            } finally {
+                waitingForServer = false
             }
         }
     }

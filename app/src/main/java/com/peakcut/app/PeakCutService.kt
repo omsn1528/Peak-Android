@@ -6,11 +6,13 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
 import java.io.File
@@ -38,7 +40,10 @@ class PeakCutService : Service() {
         super.onCreate()
         instance = this
         createChannels()
-        startForeground(NOTIF_ID, buildBgNotification("Starting PeakExe engine\u2026"))
+        val fgType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+        } else 0
+        ServiceCompat.startForeground(this, NOTIF_ID, buildBgNotification("Starting PeakExe engine\u2026"), fgType)
         val pm = getSystemService(POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PeakExe::ClipLock").apply {
             setReferenceCounted(false)
@@ -48,6 +53,7 @@ class PeakCutService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!started) bootPythonServer()
         return START_NOT_STICKY
     }
 
@@ -116,9 +122,23 @@ class PeakCutService : Service() {
         started = true
         thread(name = "PeakExeServer", isDaemon = true) {
             try {
-                copyAssetDir("fonts", File(filesDir, "fonts"))
-                copyAssetDir("web", File(filesDir, "web"))
-                FFmpegBridge.registerFonts(applicationContext, File(filesDir, "fonts").absolutePath)
+                File(filesDir, "boot_error.txt").delete()
+                val verStamp = File(filesDir, ".assets_ver")
+                val pkgInfo = packageManager.getPackageInfo(packageName, 0)
+                val targetVer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    "${pkgInfo.longVersionCode}:${pkgInfo.versionName}"
+                } else {
+                    @Suppress("DEPRECATION")
+                    "${pkgInfo.versionCode}:${pkgInfo.versionName}"
+                }
+                val fontsDir = File(filesDir, "fonts")
+                val webDir = File(filesDir, "web")
+                if (!verStamp.exists() || verStamp.readText() != targetVer || !File(webDir, "index.html").exists()) {
+                    copyAssetDir("fonts", fontsDir)
+                    copyAssetDir("web", webDir)
+                    verStamp.writeText(targetVer)
+                }
+                FFmpegBridge.registerFonts(applicationContext, fontsDir.absolutePath)
 
                 if (!Python.isStarted()) {
                     Python.start(AndroidPlatform(applicationContext))
@@ -134,6 +154,8 @@ class PeakCutService : Service() {
             } catch (t: Throwable) {
                 File(filesDir, "boot_error.txt").writeText(t.stackTraceToString())
                 updateStatus("PeakExe startup error: ${t.message ?: t.javaClass.simpleName}")
+            } finally {
+                started = false
             }
         }
     }
