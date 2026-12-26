@@ -33,6 +33,12 @@ def mediacodec_ok() -> bool:
     return _mc_ok
 
 
+def disable_mediacodec():
+    """Disable MediaCodec HW encoding for the rest of this session after a real encode failure."""
+    global _mc_ok
+    _mc_ok = False
+
+
 def run_ffmpeg(cmd: list, cwd=None) -> tuple[int, str]:
     """Execute an ffmpeg command list via FFmpegKit on Android."""
     from com.peakcut.app import FFmpegBridge

@@ -1152,14 +1152,19 @@ def _render_in(work: Path, src: Path, out_dir: Path, name: str, start, end, layo
         encoders.append(("qsv", ["nv12", "-c:v", "h264_qsv", "-global_quality", "23", "-preset", "fast"]))
     x264_preset = "ultrafast" if _effective_render_speed() == "fast" else "veryfast"
     encoders.append(("x264", ["yuv420p", "-c:v", "libx264", "-crf", "23", "-preset", x264_preset, "-maxrate", "3500k", "-bufsize", "7000k"]))
-    err, ok = None, False
+    err, ok, mc_failed = None, False, False
     for label, enc in encoders:
         if android_bridge.is_android():
             rc, out = android_bridge.run_ffmpeg(base + enc + [f"{name}.mp4"], cwd=work)
             if rc == 0:
                 ok = True
+                if mc_failed:
+                    android_bridge.disable_mediacodec()
                 break
             err = out[-1200:]
+            (work / f"{name}.mp4").unlink(missing_ok=True)
+            if label == "mediacodec":
+                mc_failed = True
             pxlog.log("warn", "render", f"encoder_{label}_failed", "fallback", error_code=f"FFMPEG_{rc}", error_msg=err[:400], context={"clip": name})
         else:
             p = subprocess.run(base + enc + [f"{name}.mp4"], cwd=work, capture_output=True, text=True,

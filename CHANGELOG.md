@@ -2,6 +2,14 @@
 
 All notable changes to **PeakExe for Android** are documented in this file.
 
+## [1.2.6] - 2026-12-26
+
+### Fixed
+- **FFmpegKit Error Reporting (`PX-146074-6E02`):** Added `scrubOutput()` and `summarizeError()` (with `allLogsAsString` / `failStackTrace` fallback) in `FFmpegBridge.kt` and boundary-safe `_scrub_urls()` in `media.py` so raw `googlevideo` query strings never hide the real FFmpeg/HTTP/MediaCodec error.
+- **MediaTek `h264_mediacodec` → `libx264` Fallback:** Added `disable_mediacodec()` across `android_bridge.py`, `media.py`, and `render.py` so if hardware encoding fails, partial files are deleted and `libx264` takes over cleanly for the rest of the session.
+
+---
+
 ## [1.2.5] - 2026-12-26
 
 ### Added

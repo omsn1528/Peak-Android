@@ -18,8 +18,39 @@ _SECTION_DIRECT_FAILED: set[str] = set()
 def _scrub_urls(text: str) -> str:
     """Redact signed URLs and query blobs from ffmpeg errors so diagnostics keep the real error reason."""
     s = re.sub(r"https?://\S+", "[url]", text or "")
-    s = re.sub(r"[A-Za-z0-9_\-]{32,}&(?:lsparams|lsig|expire|sig|signature)=\S*", "[signed-url]", s)
+    s = re.sub(
+        r"(?:^|\S*[&?\"'\s])(?:ui|spc|mime|vprv|rqh|svpuc|initcwndbps|lsparams|lsig|expire|bui|sig|signature|itag|clen|txp|pot)=\S*",
+        "[signed-url]",
+        s,
+    )
+    s = re.sub(r"(\[signed-url\]\s*)+", "[signed-url] ", s)
     return s.strip()
+
+
+_CODEC_ERR_TOKENS = (
+    "mediacodec",
+    "encoder",
+    "decoder",
+    "hwaccel",
+    "initialize",
+    "initializing",
+    "unsupported",
+    "invalid argument",
+    "color format",
+    "configure",
+    "codec",
+    "omx",
+    "c2.",
+    "not divisible",
+    "resource",
+    "conversion failed",
+    "error while opening",
+)
+
+
+def _is_codec_error(msg: str) -> bool:
+    low = (msg or "").lower()
+    return any(tok in low for tok in _CODEC_ERR_TOKENS)
 
 
 def _dl_lock(job_dir: Path):
@@ -638,7 +669,7 @@ def download_audio_range(url: str, job_dir: Path, start: float = 0.0, end: float
                     pxlog.log("info", "download", "audio_range", "ok", context={"start": ss, "end": end})
                     return out, ss
         except Exception as e:
-            pxlog.log("warn", "download", "audio_range_fallback", "fallback", error_msg=str(e)[:200])
+            pxlog.log("warn", "download", "audio_range_fallback", "fallback", error_msg=_scrub_urls(str(e))[:300])
     return download_audio(url, job_dir, on_progress), 0.0
 
 
@@ -764,7 +795,7 @@ def download(url: str, job_dir: Path, height=720) -> Path:
                           context={"height": h, "actual_height": actual_h, "mode": "single"})
                 return got
             except Exception as e2:
-                pxlog.log_exc("download", "video_full", e2, context={"first_err": str(e)[:200]})
+                pxlog.log_exc("download", "video_full", e2, context={"first_err": _scrub_urls(str(e))[:200]})
                 raise
     def work(x):
         with _ydl({"format": _video_format(height), "merge_output_format": "mp4",
@@ -796,30 +827,32 @@ def download_section(url: str, out_dir: Path, stem: str, start: float, end: floa
                 try:
                     v_url, a_url, v_hdrs, a_hdrs = _extract_streams(url, h)
                     if v_url:
-                        vcodec = ["-c:v", "h264_mediacodec", "-b:v", "4500k", "-pix_fmt", "yuv420p"] if android_bridge.mediacodec_ok() else ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p"]
+                        use_mc = android_bridge.mediacodec_ok()
+                        mc_vcodec = ["-c:v", "h264_mediacodec", "-b:v", "4500k", "-pix_fmt", "yuv420p"]
+                        sw_vcodec = ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p"]
+                        vcodec = mc_vcodec if use_mc else sw_vcodec
                         v_hls = ".m3u8" in v_url.lower()
+                        vf_str = "scale=trunc(iw/2)*2:trunc(ih/2)*2,setpts=PTS-STARTPTS"
                         if a_url:
                             a_hls = ".m3u8" in a_url.lower()
-                            cmd = ["ffmpeg", "-y", "-v", "error",
-                                   *_ffmpeg_headers_args(v_hdrs, is_hls=v_hls), "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", v_url,
-                                   *_ffmpeg_headers_args(a_hdrs or v_hdrs, is_hls=a_hls), "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", a_url,
-                                   "-map", "0:v:0", "-map", "1:a:0", "-vf", "setpts=PTS-STARTPTS", "-af", "asetpts=PTS-STARTPTS",
-                                   *vcodec, "-c:a", "aac", "-b:a", "128k", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(piece)]
+                            cmd_head = ["ffmpeg", "-y", "-v", "error",
+                                        *_ffmpeg_headers_args(v_hdrs, is_hls=v_hls), "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", v_url,
+                                        *_ffmpeg_headers_args(a_hdrs or v_hdrs, is_hls=a_hls), "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", a_url,
+                                        "-map", "0:v:0", "-map", "1:a:0", "-vf", vf_str, "-af", "asetpts=PTS-STARTPTS"]
                         else:
-                            cmd = ["ffmpeg", "-y", "-v", "error",
-                                   *_ffmpeg_headers_args(v_hdrs, is_hls=v_hls), "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", v_url,
-                                   "-vf", "setpts=PTS-STARTPTS", "-af", "asetpts=PTS-STARTPTS",
-                                   *vcodec, "-c:a", "aac", "-b:a", "128k", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(piece)]
+                            cmd_head = ["ffmpeg", "-y", "-v", "error",
+                                        *_ffmpeg_headers_args(v_hdrs, is_hls=v_hls), "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", v_url,
+                                        "-vf", vf_str, "-af", "asetpts=PTS-STARTPTS"]
+                        cmd_tail = ["-c:a", "aac", "-b:a", "128k", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(piece)]
                         try:
-                            run(cmd, timeout=90)
+                            run([*cmd_head, *vcodec, *cmd_tail], timeout=90)
                         except Exception as e_mc:
-                            mc_msg = str(e_mc).lower()
-                            is_codec_err = any(tok in mc_msg for tok in ("mediacodec", "encoder", "hwaccel", "initialize", "unsupported"))
-                            if vcodec[1] == "h264_mediacodec" and is_codec_err:
-                                sw = [x for x in cmd if x not in ("h264_mediacodec", "-b:v", "4500k")]
-                                idx = sw.index("-c:v") + 1
-                                sw[idx:idx] = ["libx264", "-preset", "ultrafast", "-crf", "20"]
-                                run(sw, timeout=90)
+                            if use_mc and _is_codec_error(str(e_mc)):
+                                piece.unlink(missing_ok=True)
+                                pxlog.log("warn", "download", "section_direct_mc_fallback", "fallback",
+                                          error_msg=_scrub_urls(str(e_mc))[:300])
+                                run([*cmd_head, *sw_vcodec, *cmd_tail], timeout=90)
+                                android_bridge.disable_mediacodec()
                             else:
                                 raise
                         if piece.is_file() and piece.stat().st_size > 10000:
@@ -828,7 +861,7 @@ def download_section(url: str, out_dir: Path, stem: str, start: float, end: floa
                 except Exception as e:
                     with _SECTION_LOCK:
                         _SECTION_DIRECT_FAILED.add(job_key)
-                    pxlog.log("warn", "download", "section_direct_fallback", "fallback", error_msg=_scrub_urls(str(e))[:200])
+                    pxlog.log("warn", "download", "section_direct_fallback", "fallback", error_msg=_scrub_urls(str(e))[:300])
                     piece.unlink(missing_ok=True)
             # 2) Fallback: download full video once at chosen quality under per-job lock
             with _dl_lock(job_dir):
@@ -836,22 +869,21 @@ def download_section(url: str, out_dir: Path, stem: str, start: float, end: floa
                                  if p.suffix not in (".part", ".ytdl") and p.is_file() and p.stat().st_size > 10000), None)
                 if not existing:
                     existing = download(url, job_dir, height=h)
-        trim_vcodec = (["-c:v", "h264_mediacodec", "-b:v", "4500k", "-pix_fmt", "yuv420p"]
-                       if android_bridge.mediacodec_ok()
-                       else ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p"])
-        trim_cmd = ["ffmpeg", "-y", "-v", "error", "-ss", f"{ss:.2f}",
-                    "-t", f"{dur:.2f}", "-i", str(existing),
-                    "-vf", "setpts=PTS-STARTPTS", "-af", "asetpts=PTS-STARTPTS",
-                    *trim_vcodec,
-                    "-c:a", "aac", "-b:a", "128k", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(piece)]
+        use_mc_trim = android_bridge.mediacodec_ok()
+        trim_mc_vcodec = ["-c:v", "h264_mediacodec", "-b:v", "4500k", "-pix_fmt", "yuv420p"]
+        trim_sw_vcodec = ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p"]
+        trim_head = ["ffmpeg", "-y", "-v", "error", "-ss", f"{ss:.2f}",
+                     "-t", f"{dur:.2f}", "-i", str(existing),
+                     "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2,setpts=PTS-STARTPTS", "-af", "asetpts=PTS-STARTPTS"]
+        trim_tail = ["-c:a", "aac", "-b:a", "128k", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(piece)]
         try:
-            run(trim_cmd)
-        except Exception:
-            if trim_vcodec[1] == "h264_mediacodec":
-                sw = [x for x in trim_cmd if x not in ("h264_mediacodec", "-b:v", "4500k")]
-                idx = sw.index("-c:v") + 1
-                sw[idx:idx] = ["libx264", "-preset", "ultrafast", "-crf", "20"]
-                run(sw)
+            run([*trim_head, *(trim_mc_vcodec if use_mc_trim else trim_sw_vcodec), *trim_tail])
+        except Exception as e_trim:
+            if use_mc_trim:
+                piece.unlink(missing_ok=True)
+                pxlog.log("warn", "download", "trim_mc_fallback", "fallback", error_msg=_scrub_urls(str(e_trim))[:300])
+                run([*trim_head, *trim_sw_vcodec, *trim_tail])
+                android_bridge.disable_mediacodec()
             else:
                 raise
         if not piece.is_file() or piece.stat().st_size < 1000:

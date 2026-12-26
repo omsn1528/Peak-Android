@@ -25,16 +25,62 @@ object FFmpegBridge {
         }
     }
 
+    private val URL_RE = Regex("""https?://\S+""")
+    private val SIGNED_BLOB_RE = Regex("""(?:^|\S*[&?"'\s])(?:ui|spc|mime|vprv|rqh|svpuc|initcwndbps|lsparams|lsig|expire|bui|sig|signature|itag|clen|txp|pot)=\S*""")
+    private val ERROR_LINE_RE = Regex(
+        """(?i)(error|failed|forbidden|denied|invalid|not found|unable|unsupported|cannot|couldn't|no such|timeout|timed out|\b403\b|\b404\b|\b500\b|\b503\b|mediacodec|encoder|decoder|broken pipe|\beof\b|corrupt|conversion|initializ|protocol|\btls\b|\bssl\b|certificate|server returned|resource|omx|c2\.|not divisible)"""
+    )
+
+    internal fun scrubOutput(text: String): String {
+        var s = URL_RE.replace(text, "[url]")
+        s = SIGNED_BLOB_RE.replace(s, "[signed-url]")
+        return s.replace(Regex("""(\[signed-url\]\s*)+"""), "[signed-url] ").trim()
+    }
+
+    internal fun summarizeError(raw: String, stackTrace: String? = null, maxLen: Int = 2000): String {
+        val scrubbed = scrubOutput(raw)
+        val lines = scrubbed.lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toList()
+        val dedup = ArrayList<String>(lines.size)
+        for (ln in lines) {
+            if (dedup.isEmpty() || dedup.last() != ln) {
+                dedup.add(ln)
+            }
+        }
+        val errLines = dedup.filter { ERROR_LINE_RE.containsMatchIn(it) && it != "[signed-url]" && it != "[url]" }
+        val chosen = if (errLines.isNotEmpty()) {
+            errLines.joinToString("\n")
+        } else if (dedup.isNotEmpty()) {
+            dedup.joinToString("\n")
+        } else {
+            ""
+        }
+        val result = when {
+            chosen.isNotBlank() -> if (chosen.length > maxLen) chosen.takeLast(maxLen) else chosen
+            !stackTrace.isNullOrBlank() -> scrubOutput(stackTrace).takeLast(minOf(800, maxLen))
+            else -> ""
+        }
+        return result
+    }
+
     @JvmStatic
     fun run(args: Array<String>): Map<String, Any> {
         val session = FFmpegKit.executeWithArguments(args)
         val rc = session.returnCode
         val ok = ReturnCode.isSuccess(rc)
-        val out = session.output ?: ""
+        val rawOut = session.output?.takeIf { it.isNotBlank() }
+            ?: if (!ok) (session.allLogsAsString ?: "") else ""
+        val out = if (ok) {
+            if (rawOut.length > 2000) rawOut.takeLast(2000) else rawOut
+        } else {
+            summarizeError(rawOut, session.failStackTrace)
+        }
         return mapOf(
             "ok" to ok,
             "code" to (rc?.value ?: -1),
-            "output" to if (out.length > 2000) out.takeLast(2000) else out
+            "output" to out
         )
     }
 
