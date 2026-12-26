@@ -1,3 +1,7 @@
+<p align="center">
+  <sub><b>PeakCut Unofficial Port</b></sub>
+</p>
+
 # PeakExe for Android
 
 <p align="center">
@@ -12,7 +16,14 @@
   </a>
   <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-0F8A57?style=for-the-badge&logo=android&logoColor=white" alt="Android 8.0+">
   <img src="https://img.shields.io/badge/Python-3.11%20%2B%20FastAPI-2A1A12?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.11 + FastAPI">
-  <img src="https://img.shields.io/badge/FFmpegKit-arm64--v8a-FF8B33?style=for-the-badge" alt="FFmpegKit arm64-v8a">
+  <img src="https://img.shields.io/badge/FFmpegKit-arm64--v8a%20%7C%20armeabi--v7a-FF8B33?style=for-the-badge" alt="FFmpegKit arm64-v8a and armeabi-v7a">
+</p>
+
+<p align="center">
+  <a href="https://t.me/om_n_15">
+    <img src="https://img.shields.io/badge/Report%20a%20Problem-Message%20on%20Telegram%20(@om__n__15)-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" alt="Report a Problem on Telegram">
+  </a><br>
+  <sub>Have an issue or bug? <a href="https://t.me/om_n_15"><b>Click here to open Telegram chat directly</b></a></sub>
 </p>
 
 ---
@@ -37,7 +48,7 @@
 ## Requirements
 
 - **OS:** Android 8.0+ (API 26 or higher)
-- **CPU Architecture:** **64-bit ARM (`arm64-v8a`)** *(32-bit `armeabi-v7a` devices are not supported by FFmpegKit 8.1.9 and will show "package appears to be invalid")*
+- **CPU Architecture:** **64-bit ARM (`arm64-v8a`)** *(recommended)* or **32-bit ARM (`armeabi-v7a`)** — download the matching APK from [Releases](https://github.com/omsn1528/Peak-Android/releases/latest)
 - **Memory & Storage:** 3 GB+ RAM recommended, ~250 MB free internal storage (87 MB APK + extracted Python/FFmpeg runtime)
 - **Permissions:** Allow **Install unknown apps** for your browser/file manager when sideloading, and set **Battery** to **Unrestricted** for background renders
 
