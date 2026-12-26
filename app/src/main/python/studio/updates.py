@@ -56,13 +56,26 @@ def current_version() -> str:
 
 def _local_meta() -> dict:
     app = android_bridge.app_update_info()
+    abi = str(app.get("abi") or "").strip().lower()
+    if not abi:
+        try:
+            import struct
+            abi = "arm64-v8a" if struct.calcsize("P") >= 8 else "armeabi-v7a"
+        except Exception:
+            abi = "arm64-v8a"
     return {
         "current": current_version(),
         "current_code": int(app.get("versionCode") or 0),
         "installed_build_date": str(app.get("buildDate") or ""),
         "installed_cert": _norm_sha(app.get("certSha256") or ""),
         "can_install": bool(app.get("canInstall", True)),
+        "abi": abi,
     }
+
+
+def _is_arm32(here: dict) -> bool:
+    abi = str(here.get("abi") or "").strip().lower()
+    return abi in ("armeabi-v7a", "armeabi", "arm32")
 
 
 def _check_manifest(here: dict, now: float) -> dict | None:
@@ -75,25 +88,46 @@ def _check_manifest(here: dict, now: float) -> dict | None:
     d = r.json() if isinstance(r.json(), dict) else {}
     if not d:
         return None
-    remote_code = int(d.get("versionCode") or 0)
-    latest_ver = str(d.get("versionName") or "").strip().lstrip("vV")
+    arm32 = _is_arm32(here)
     cur_code = here["current_code"]
-    has_newer = (remote_code > cur_code) if (remote_code > 0 and cur_code > 0) else (_ver_tuple(latest_ver) > _ver_tuple(here["current"]))
+    latest_ver = str(d.get("versionName") or "").strip().lstrip("vV")
+    if arm32:
+        remote_code = int(d.get("arm32VersionCode") or 0)
+        arm32_url = str(d.get("arm32ApkUrl") or "").strip()
+        # Do not falsely offer the 64-bit APK (or its higher CI build number) to a 32-bit install.
+        if not arm32_url or remote_code <= 0:
+            return {
+                **here,
+                "has_update": False,
+                "latest": latest_ver or here["current"],
+                "versionCode": cur_code,
+                "buildDate": str(d.get("arm32BuildDate") or d.get("buildDate") or here["installed_build_date"]),
+                "tag": str(d.get("tag") or "latest"),
+                "checked_at": int(now),
+            }
+        has_newer = (remote_code > cur_code) if cur_code > 0 else (_ver_tuple(latest_ver) > _ver_tuple(here["current"]))
+    else:
+        remote_code = int(d.get("versionCode") or 0)
+        has_newer = (remote_code > cur_code) if (remote_code > 0 and cur_code > 0) else (_ver_tuple(latest_ver) > _ver_tuple(here["current"]))
     if not has_newer:
         return {
             **here,
             "has_update": False,
             "latest": latest_ver or here["current"],
             "versionCode": remote_code or cur_code,
-            "buildDate": str(d.get("buildDate") or here["installed_build_date"]),
+            "buildDate": str((d.get("arm32BuildDate") if arm32 else None) or d.get("buildDate") or here["installed_build_date"]),
             "tag": str(d.get("tag") or "latest"),
             "checked_at": int(now),
         }
-    signed_cert = _norm_sha(d.get("signedCertSha256") or "")
+    signed_cert = _norm_sha((d.get("arm32CertSha256") if arm32 else None) or d.get("signedCertSha256") or "")
     debug_cert = _norm_sha(d.get("debugCertSha256") or "")
     inst_cert = here["installed_cert"]
-    signed_url = str(d.get("signedApkUrl") or "").strip()
-    debug_url = str(d.get("debugApkUrl") or "").strip()
+    if arm32:
+        signed_url = str(d.get("arm32ApkUrl") or "").strip()
+        debug_url = ""
+    else:
+        signed_url = str(d.get("signedApkUrl") or "").strip()
+        debug_url = str(d.get("debugApkUrl") or "").strip()
 
     track = "signed"
     sig_ok = True
@@ -113,6 +147,12 @@ def _check_manifest(here: dict, now: float) -> dict | None:
         apk_size = int(d.get("debugApkSize") or 0)
         apk_sha = _norm_sha(d.get("debugApkSha256") or "")
         rem_cert = debug_cert
+    elif arm32:
+        apk_url = signed_url
+        apk_name = str(d.get("arm32ApkName") or f"PeakExe-v{latest_ver}-b{remote_code}-armeabi-v7a.apk")
+        apk_size = int(d.get("arm32ApkSize") or 0)
+        apk_sha = _norm_sha(d.get("arm32ApkSha256") or "")
+        rem_cert = signed_cert
     else:
         apk_url = signed_url or debug_url
         apk_name = str(d.get("signedApkName") or f"PeakExe-v{latest_ver}-{remote_code}.apk")
@@ -159,10 +199,17 @@ def _check_release_api(here: dict, now: float) -> dict | None:
     if not latest_ver or _ver_tuple(latest_ver) <= _ver_tuple(here["current"]):
         return {**here, "has_update": False, "latest": latest_ver or here["current"], "tag": tag or f"v{here['current']}", "checked_at": int(now)}
     assets = d.get("assets") or []
-    apk = (
-        next((a for a in assets if str(a.get("name", "")).lower().endswith(".apk") and "debug" not in str(a.get("name", "")).lower()), None)
-        or next((a for a in assets if str(a.get("name", "")).lower().endswith(".apk")), None)
-    )
+    arm32 = _is_arm32(here)
+    if arm32:
+        apk = next(
+            (a for a in assets if str(a.get("name", "")).lower().endswith(".apk") and "armeabi-v7a" in str(a.get("name", "")).lower()),
+            None,
+        )
+    else:
+        apk = (
+            next((a for a in assets if str(a.get("name", "")).lower().endswith(".apk") and "armeabi-v7a" not in str(a.get("name", "")).lower() and "debug" not in str(a.get("name", "")).lower()), None)
+            or next((a for a in assets if str(a.get("name", "")).lower().endswith(".apk") and "armeabi-v7a" not in str(a.get("name", "")).lower()), None)
+        )
     raw_body = str(d.get("body") or "").strip()
     notes = [re.sub(r"^[-*#\s]+", "", ln).strip()[:160] for ln in raw_body.splitlines() if ln.strip()]
     return {

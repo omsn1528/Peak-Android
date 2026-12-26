@@ -510,9 +510,14 @@ def bug_report(job_id: str = "", error_id: str = "", fallback_msg: str = "", sta
     if not ev and job_id:
         errs = get_logs(limit=20, error_only=True, job_id=job_id)
         ev = errs[0] if errs else None
+    if not ev and job_id:
+        recent_job = get_logs(limit=5, job_id=job_id)
+        ev = recent_job[0] if recent_job else None
     if not ev:
         errs = get_logs(limit=5, error_only=True)
-        ev = errs[0] if errs and not fallback_msg else None
+        ev = errs[0] if errs else None
+
+    recent_all = get_logs(limit=5)
 
     if ev:
         eid = ev["id"]
@@ -521,7 +526,7 @@ def bug_report(job_id: str = "", error_id: str = "", fallback_msg: str = "", sta
         op = ev.get("operation") or "process"
         jid = ev.get("job_id") or job_id or "-"
         stg = ev.get("stage") or stage or "-"
-        ecode = ev.get("error_code") or "ERR_UNKNOWN"
+        ecode = ev.get("error_code") or ("APP_ERROR" if ev.get("level") not in ("error", "critical") else "ERR_UNKNOWN")
         emsg = ev.get("error_msg") or fallback_msg or "Unknown error"
         details = []
         if ev.get("duration_ms") is not None:
@@ -545,7 +550,11 @@ def bug_report(job_id: str = "", error_id: str = "", fallback_msg: str = "", sta
         stg = stage or "-"
         ecode = "APP_ERROR"
         emsg = redact(fallback_msg) or "Clip or operation failed"
-        tech = f"Queue stats: {get_stats().get('total_events', 0)} events recorded"
+        summary = " | ".join(
+            f"{e.get('level','?')}:{e.get('feature','')}/{e.get('operation','')}({e.get('stage','')})={e.get('error_code') or e.get('error_msg','')[:60]}"
+            for e in recent_all[:3]
+        )
+        tech = f"Queue stats: {get_stats().get('total_events', 0)} events recorded" + (f" ; Recent: {summary}" if summary else "")
 
     report = (
         "PEAKEXE – BUG REPORT\n\n"

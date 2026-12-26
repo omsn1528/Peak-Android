@@ -7164,6 +7164,35 @@ const setTabs = () => {
     ...(S.status.user?.is_admin ? [["feedback", "Send Feedback", "bug", "Help us improve PeakExe"]] : [])
   ];
 };
+function fillAiModelSelect(models) {
+  const pick = $("#ai_model_pick"); if (!pick) return;
+  const list = Array.isArray(models) ? models : [];
+  const cur = ($("#ai_model")?.value || "").split(",").map(s => s.trim()).filter(Boolean)[0] || "";
+  if (!list.length) {
+    pick.innerHTML = `<option value="">Tap Find models to load…</option>`;
+    return;
+  }
+  const hasCur = cur && list.includes(cur);
+  pick.innerHTML = `<option value="">${hasCur ? "Switch primary model…" : `Pick a model (${list.length})…`}</option>`
+    + list.map(m => `<option value="${esc(m)}" ${m === cur ? "selected" : ""}>${esc(m)}</option>`).join("");
+}
+async function loadAiModels(silent) {
+  const prov = $("#ai_provider")?.value || "";
+  const base = $("#ai_base")?.value || "";
+  const key = $("#ai_key")?.value || "";
+  try {
+    const r = await send("/api/ai/models", {provider: prov, base_url: base, key});
+    const list = Array.isArray(r.models) ? r.models : [];
+    S.aiModels = S.aiModels || {};
+    S.aiModels[prov] = list;
+    fillAiModelSelect(list);
+    if (!silent) toast(list.length ? `${list.length} models loaded. Pick one from the dropdown.` : "The service listed no models. Type the model yourself.", list.length ? "ok" : "");
+    return list;
+  } catch (err) {
+    if (!silent) throw err;
+    return [];
+  }
+}
 function aiHints() {
   const k = S.ai, sel = $("#ai_provider"); if (!k || !sel) return;
   const pv = k.providers.find(x => x.id === sel.value) || k.providers[0], same = pv.id === k.provider;
@@ -7172,6 +7201,7 @@ function aiHints() {
   $("#ai_model").placeholder = pv.example ? "For example " + pv.example : "The model id, exactly as the service names it";
   $("#ai_base").placeholder = pv.address || "http://127.0.0.1:1234/v1";
   $("#ai_basewrap").hidden = pv.id !== "custom" && !(same && k.base_url);
+  fillAiModelSelect((S.aiModels && S.aiModels[pv.id]) || []);
 }
 async function drawSettings() {
   const box = $("#sform"); if (!box) return;
@@ -7214,13 +7244,16 @@ async function drawSettings() {
             <label class="f" id="ai_basewrap">Address<input id="ai_base" value="${esc(k.base_url || "")}" spellcheck="false"><span class="hint">Where the service answers. Only needed for a custom service.</span></label>
           </div>
           <div class="row" style="margin-top:14px"><button class="btn primary" data-act="aisave">${ic("check")}Save &amp; Test Key</button>${k.ready ? `<button class="btn" data-act="aitest">Test again</button>` : ""}</div></section>
-        <section class="set-sec"><h2>Available Models</h2><p class="help">A fast, inexpensive model is best. Add a fallback after a comma.</p>
+        <section class="set-sec"><h2>Available Models</h2><p class="help">A fast, inexpensive model is best. Pick from the dropdown or add fallbacks separated by commas.</p>
           <div class="ai-form">
-            <label class="f">Model<span class="with"><input id="ai_model" list="ai_models" value="${esc(k.models.join(", "))}" spellcheck="false"><button class="btn" type="button" data-act="aimodels">Find models</button></span><datalist id="ai_models"></datalist></label>
+            <label class="f">Model list<span class="with"><select id="ai_model_pick" aria-label="Available AI models"><option value="">Tap Find models to load…</option></select><button class="btn" type="button" data-act="aimodels">Find models</button></span></label>
+            <label class="f">Selected model(s)<span class="with"><input id="ai_model" value="${esc(k.models.join(", "))}" spellcheck="false"><button class="btn" type="button" data-act="aifallback" title="Append the dropdown model as a fallback">+ Fallback</button></span></label>
           </div>
           <div class="ai-state" style="margin-top:14px;margin-bottom:0">${k.ready ? `<span class="pill ok">${ic("check")}AI is ready to use!</span><span class="sub">${esc(k.label)} · ${esc(k.models[0] || "")}</span>` : `<span class="pill warn">Not set up</span><span class="sub">Choose a provider, paste your key, and tap Save.</span>`}</div>
         </section>`;
       aiHints();
+      const pvCur = k.providers.find(x => x.id === k.provider);
+      if ((k.has_key || (pvCur && !pvCur.needs_key)) && !(S.aiModels && S.aiModels[k.provider]?.length)) loadAiModels(true);
     }
     if (tab === "speech") {
       const r = await api("/api/speech");
@@ -9806,7 +9839,14 @@ document.addEventListener("change", async e => {
     if (t.id === "o_captions") t.dataset.overridden = "true";
     syncCaptionStyle(t);
   }
-  if (t.id === "ai_provider") { $("#ai_models").innerHTML = ""; if (S.ai && t.value !== S.ai.provider) { $("#ai_model").value = ""; $("#ai_base").value = ""; } return aiHints(); }
+  if (t.id === "ai_provider") { if (S.ai && t.value !== S.ai.provider) { $("#ai_model").value = ""; $("#ai_base").value = ""; } return aiHints(); }
+  if (t.id === "ai_model_pick") {
+    const picked = t.value.trim(); if (!picked || !$("#ai_model")) return;
+    const parts = $("#ai_model").value.split(",").map(s => s.trim()).filter(Boolean);
+    const rest = parts.slice(1).filter(m => m !== picked);
+    $("#ai_model").value = [picked, ...rest].join(", ");
+    return;
+  }
   if (t.dataset.sel) {
     const k = t.dataset.sel;
     if (t.checked) sel().add(k); else sel().delete(k);
@@ -9840,12 +9880,19 @@ document.addEventListener("click", async e => {
       return go(d.v, d.t || d.tab); }
     if (a === "aimodels") {
       b.disabled = true;
-      try {
-        const r = await send("/api/ai/models", {provider: $("#ai_provider").value, base_url: $("#ai_base").value, key: $("#ai_key").value});
-        $("#ai_models").innerHTML = r.models.map(m => `<option value="${esc(m)}">`).join("");
-        toast(r.models.length ? `${r.models.length} models found. Click the model box to pick one.` : "The service listed no models. Type the model yourself.", r.models.length ? "ok" : "");
-        if (r.models.length) $("#ai_model").focus();
-      } finally { b.disabled = false; }
+      try { await loadAiModels(false); }
+      finally { b.disabled = false; }
+      return;
+    }
+    if (a === "aifallback") {
+      const picked = ($("#ai_model_pick")?.value || "").trim();
+      if (!picked) return toast("Pick a model from the dropdown first.", "");
+      const parts = ($("#ai_model")?.value || "").split(",").map(s => s.trim()).filter(Boolean);
+      if (!parts.includes(picked)) {
+        parts.push(picked);
+        $("#ai_model").value = parts.join(", ");
+        toast(`Added ${picked} as fallback.`, "ok");
+      } else toast(`${picked} is already in the list.`, "");
       return;
     }
     if (a === "aisave" || a === "aitest") {
@@ -9855,8 +9902,10 @@ document.addEventListener("click", async e => {
         let ok = null, why = "";
         try { ok = await send("/api/ai/test"); } catch (err) { why = err.message; }
         S.status = await api("/api/status"); drawShell(); await drawSettings();
-        if (ok) toast(`Saved. ${ok.model} answered, so the AI is ready.`, "ok");
-        else toast(`Saved, but the test failed. ${why}`, "bad");
+        if (ok) {
+          toast(`Saved. ${ok.model} answered, so the AI is ready.`, "ok");
+          loadAiModels(true);
+        } else toast(`Saved, but the test failed. ${why}`, "bad");
       } finally { b.disabled = false; }
       return;
     }

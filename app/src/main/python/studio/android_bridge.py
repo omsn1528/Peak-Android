@@ -176,12 +176,23 @@ def app_update_info() -> dict:
                 build_date = str(res.getString(rid) or "")
         except Exception:
             pass
+        abi = "arm64-v8a"
+        try:
+            from android.os import Process
+            abi = "arm64-v8a" if bool(Process.is64Bit()) else "armeabi-v7a"
+        except Exception:
+            try:
+                import struct
+                abi = "arm64-v8a" if struct.calcsize("P") >= 8 else "armeabi-v7a"
+            except Exception:
+                abi = "arm64-v8a"
         return {
             "versionCode": vcode,
             "versionName": vname,
             "buildDate": build_date,
             "certSha256": cert_hex,
             "canInstall": can_inst,
+            "abi": abi,
         }
     except Exception:
         return {}

@@ -89,13 +89,25 @@ def _yt(url, work):
                 got = work(extra)
             except Exception as e:  # noqa: BLE001 - one refused download is often a hiccup: once more, on fresh links
                 err_s = str(e)
-                if not _DATA_REFUSED.search(err_s) or _BOT_CHECK.search(err_s) or "403" in err_s:
+                if _OFFLINE_OR_DNS.search(err_s):
+                    time.sleep(2)
+                    try:
+                        got = work(extra)
+                    except Exception as e2:
+                        if _OFFLINE_OR_DNS.search(str(e2)):
+                            pxlog.log("warn", "download", f"yt_route_{name}", "offline_dns", error_msg=str(e2)[:160])
+                            raise RuntimeError(NET_OFFLINE) from e2
+                        raise
+                elif not _DATA_REFUSED.search(err_s) or _BOT_CHECK.search(err_s) or "403" in err_s:
                     raise
-                time.sleep(2)
-                got = work(extra)
+                else:
+                    time.sleep(2)
+                    got = work(extra)
         except Exception as e:  # noqa: BLE001
             last_err = e
             msg = str(e)
+            if msg == NET_OFFLINE or _OFFLINE_OR_DNS.search(msg):
+                raise RuntimeError(NET_OFFLINE) from e
             if _NO_PICTURE.search(msg) or _DRM_PROTECTED.search(msg):
                 missing = missing or e
                 pxlog.log("warn", "download", f"yt_route_{name}", "retry_next", error_msg=msg[:160])
@@ -119,6 +131,12 @@ def _yt(url, work):
 
 _PROXY_DOWN = re.compile(r"Unable to connect to proxy|ProxyError|Tunnel connection failed|Connection refused", re.I)
 YT_BLOCKED = ("YouTube isn't letting Peak Exe download this video right now. Try again in a moment, upload the video file, or add YouTube cookies in Settings → YouTube.")
+NET_OFFLINE = "Network/DNS unavailable — check your internet connection and tap Retry."
+_OFFLINE_OR_DNS = re.compile(
+    r"No address associated with hostname|Errno 7|NameResolutionError|Temporary failure in name resolution"
+    r"|Network is unreachable|ENETUNREACH|getaddrinfo failed",
+    re.I,
+)
 _NO_PICTURE = re.compile(r"Requested format is not available|Only images are available|No video formats found", re.I)
 _DRM_PROTECTED = re.compile(r"DRM protected|drm_protected", re.I)
 _BOT_CHECK = re.compile(r"not a bot|confirm you.?re not|sign in to confirm(?! your age)", re.I)
@@ -210,6 +228,7 @@ def cookie_opts() -> dict:
 def _ydl(opts):
     import yt_dlp
     # a channel or playlist link is answered as "a list" straight away, never walked video by video
+    is_and = android_bridge.is_android()
     base = {
         "noplaylist": True,
         "quiet": True,
@@ -217,30 +236,32 @@ def _ydl(opts):
         "logger": _Quiet(),
         "extract_flat": "in_playlist",
         "playlistend": 1,
-        "socket_timeout": 25,
-        "retries": 12,
-        "fragment_retries": 12,
-        "file_access_retries": 8,
+        "socket_timeout": 20 if is_and else 25,
+        "retries": 3 if is_and else 12,
+        "fragment_retries": 3 if is_and else 12,
+        "file_access_retries": 3 if is_and else 8,
         "retry_sleep": 2,
         "continuedl": True,
         "buffersize": 1024 * 64,
         "concurrent_fragment_downloads": 2,
     }
-    if not android_bridge.is_android():
+    if not is_and:
         base["remote_components"] = ["ejs:github"]
         base["js_runtimes"] = {"node": {}}
     return yt_dlp.YoutubeDL({**base, **cookie_opts(), **opts})
 
 
-def _download_resilient(url: str, opts: dict, max_tries=3):
+def _download_resilient(url: str, opts: dict, max_tries=None):
     """Download with automatic resumption and retry if a transient SSL or network drop occurs."""
+    is_and = android_bridge.is_android()
+    tries = max_tries if max_tries is not None else (2 if is_and else 3)
     last_exc = None
-    for attempt in range(max_tries):
+    for attempt in range(tries):
         cur_opts = dict(opts)
         if attempt > 0:
-            # Fall back to single-threaded sequential download to eliminate TLS socket race conditions on Windows
+            # Fall back to single-threaded sequential download to eliminate TLS socket race conditions
             cur_opts["concurrent_fragment_downloads"] = 1
-            cur_opts["socket_timeout"] = 45
+            cur_opts["socket_timeout"] = 25 if is_and else 45
             time.sleep(2 * attempt)
         try:
             with _youtube_guard(url), _ydl(cur_opts) as ydl:
@@ -251,7 +272,7 @@ def _download_resilient(url: str, opts: dict, max_tries=3):
         except Exception as e:
             last_exc = e
             err_msg = str(e)
-            if "sign in to confirm" in err_msg.lower() or "bot" in err_msg.lower():
+            if _OFFLINE_OR_DNS.search(err_msg) or "sign in to confirm" in err_msg.lower() or "bot" in err_msg.lower():
                 raise
     if last_exc:
         raise last_exc

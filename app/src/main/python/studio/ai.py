@@ -165,12 +165,20 @@ def list_models(provider_id=None, address=None, with_key=None) -> list:
     if not base:
         raise ValueError("Enter the service's address first.")
     how = PROVIDERS[p][2]
-    if how == "gemini":
-        r = httpx.get(base, params={"pageSize": 200}, headers={"x-goog-api-key": k}, timeout=20)
-    elif how == "anthropic":
-        r = httpx.get(f"{base}/models", params={"limit": 200}, headers={"x-api-key": k, "anthropic-version": "2023-06-01"}, timeout=20)
-    else:
-        r = httpx.get(f"{base}/models", headers={"Authorization": f"Bearer {k}"} if k else {}, timeout=20)
+    r = None
+    for attempt in (1, 2):
+        try:
+            with httpx.Client(http2=False, follow_redirects=True, timeout=15.0) as client:
+                if how == "gemini":
+                    r = client.get(base, params={"pageSize": 200}, headers={"x-goog-api-key": k})
+                elif how == "anthropic":
+                    r = client.get(f"{base}/models", params={"limit": 200}, headers={"x-api-key": k, "anthropic-version": "2023-06-01"})
+                else:
+                    r = client.get(f"{base}/models", headers={"Authorization": f"Bearer {k}"} if k else {})
+            break
+        except httpx.TransportError:
+            if attempt == 2:
+                raise
     if r.status_code != 200:
         raise AIError(f"HTTP {r.status_code} {r.text[:200].replace(k or chr(0), '<key>')}")
     data = r.json()

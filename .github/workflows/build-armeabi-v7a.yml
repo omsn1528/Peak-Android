@@ -119,6 +119,8 @@ jobs:
       - name: Build 32-bit APK (armeabi-v7a)
         id: build
         env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
           KEYSTORE_FILE: ${{ steps.sign.outputs.signed == 'true' && format('{0}/release.keystore', runner.temp) || '' }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -128,8 +130,31 @@ jobs:
           CI_VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
           CI_BUILD_DATE=$(date -u '+%d %b %Y')
           VERSION_NAME=$(grep -oE 'versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -n1 | cut -d'"' -f2)
+          mkdir -p /tmp/peak-upd
+          if gh release download latest -p latest-update.json -R "$REPO" --dir /tmp/peak-upd --clobber >/dev/null 2>&1; then
+            SYNCED=$(VERSION_NAME="$VERSION_NAME" python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          p = Path("/tmp/peak-upd/latest-update.json")
+          d = json.loads(p.read_text(encoding="utf-8"))
+          cur = os.environ.get("VERSION_NAME", "").strip().lstrip("vV")
+          rem = str(d.get("versionName") or "").strip().lstrip("vV")
+          code = int(d.get("versionCode") or 0)
+          bdate = str(d.get("buildDate") or "").strip()
+          if cur and rem == cur and code > 0:
+              print(f"{code}|{bdate}")
+          PY
+            )
+            if [ -n "$SYNCED" ]; then
+              CI_VERSION_CODE="${SYNCED%%|*}"
+              SYNCED_DATE="${SYNCED#*|}"
+              [ -n "$SYNCED_DATE" ] && CI_BUILD_DATE="$SYNCED_DATE"
+              echo "Synced versionCode=$CI_VERSION_CODE (buildDate=$CI_BUILD_DATE) from latest-update.json"
+            fi
+          fi
           echo "version_code=$CI_VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "build_date=$CI_BUILD_DATE" >> "$GITHUB_OUTPUT"
           if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
             ./gradlew assembleRelease -Parm32Build=true -PciVersionCode="$CI_VERSION_CODE" -PciBuildDate="$CI_BUILD_DATE" --no-daemon
           else
@@ -141,22 +166,37 @@ jobs:
         env:
           VER_CODE: ${{ steps.build.outputs.version_code }}
           VER_NAME: ${{ steps.build.outputs.version_name }}
+          BUILD_DATE: ${{ steps.build.outputs.build_date }}
           IS_SIGNED: ${{ steps.sign.outputs.signed }}
+          REPO: ${{ github.repository }}
         run: |
           mkdir -p release-artifacts
           SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           BUILD_TOOLS=$(ls -d "$SDK_DIR/build-tools/"* | sort -V | tail -n 1)
+          ARM32_CERT=""
           if [ "$IS_SIGNED" = "true" ]; then
             APK="app/build/outputs/apk/release/app-release.apk"
-            "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+            CERT_OUT=$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK")
+            echo "$CERT_OUT"
+            ARM32_CERT=$(echo "$CERT_OUT" | sed -n 's/.*SHA-256 digest:\s*//p' | head -n1 | tr -d ':\r\n ' | tr '[:upper:]' '[:lower:]')
             OUT="release-artifacts/PeakExe-v${VER_NAME}-b${VER_CODE}-armeabi-v7a.apk"
           else
             APK="app/build/outputs/apk/debug/app-debug.apk"
+            CERT_OUT=$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" || true)
+            ARM32_CERT=$(echo "$CERT_OUT" | sed -n 's/.*SHA-256 digest:\s*//p' | head -n1 | tr -d ':\r\n ' | tr '[:upper:]' '[:lower:]')
             OUT="release-artifacts/PeakExe-v${VER_NAME}-b${VER_CODE}-armeabi-v7a-debug.apk"
           fi
           cp "$APK" "$OUT"
+          ARM32_NAME=$(basename "$OUT")
+          ARM32_SIZE=$(stat -c%s "$OUT")
+          ARM32_SHA=$(sha256sum "$OUT" | awk '{print $1}')
+          ARM32_URL="https://github.com/${REPO}/releases/download/latest/${ARM32_NAME}"
           (cd release-artifacts && sha256sum * > SHA256SUMS-armeabi-v7a.txt)
-          echo "name=$(basename "$OUT")" >> "$GITHUB_OUTPUT"
+          echo "name=${ARM32_NAME}" >> "$GITHUB_OUTPUT"
+          echo "arm32_size=${ARM32_SIZE}" >> "$GITHUB_OUTPUT"
+          echo "arm32_sha=${ARM32_SHA}" >> "$GITHUB_OUTPUT"
+          echo "arm32_url=${ARM32_URL}" >> "$GITHUB_OUTPUT"
+          echo "arm32_cert=${ARM32_CERT}" >> "$GITHUB_OUTPUT"
 
       - name: Clean up temporary keystore
         if: always()
@@ -168,12 +208,38 @@ jobs:
           name: ${{ steps.apk.outputs.name }}
           path: release-artifacts/*
 
-      - name: Attach 32-bit APK to 'latest' release
+      - name: Attach 32-bit APK & manifest fields to 'latest' release
         if: steps.sign.outputs.signed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          VER_CODE: ${{ steps.build.outputs.version_code }}
+          VER_NAME: ${{ steps.build.outputs.version_name }}
+          BUILD_DATE: ${{ steps.build.outputs.build_date }}
+          ARM32_NAME: ${{ steps.apk.outputs.name }}
+          ARM32_SIZE: ${{ steps.apk.outputs.arm32_size }}
+          ARM32_SHA: ${{ steps.apk.outputs.arm32_sha }}
+          ARM32_URL: ${{ steps.apk.outputs.arm32_url }}
+          ARM32_CERT: ${{ steps.apk.outputs.arm32_cert }}
         run: |
           if gh release view latest -R "$REPO" >/dev/null 2>&1; then
-            gh release upload latest release-artifacts/PeakExe-*.apk release-artifacts/SHA256SUMS-armeabi-v7a.txt -R "$REPO" --clobber
+            mkdir -p /tmp/peak-upd
+            gh release download latest -p latest-update.json -R "$REPO" --dir /tmp/peak-upd --clobber >/dev/null 2>&1 || true
+            python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          p = Path("/tmp/peak-upd/latest-update.json")
+          d = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
+          d.update({
+              "arm32VersionCode": int(os.environ["VER_CODE"]),
+              "arm32BuildDate": os.environ["BUILD_DATE"],
+              "arm32ApkUrl": os.environ["ARM32_URL"],
+              "arm32ApkName": os.environ["ARM32_NAME"],
+              "arm32ApkSize": int(os.environ["ARM32_SIZE"]),
+              "arm32ApkSha256": os.environ["ARM32_SHA"],
+              "arm32CertSha256": os.environ.get("ARM32_CERT", ""),
+          })
+          Path("release-artifacts/latest-update.json").write_text(json.dumps(d, indent=2), encoding="utf-8")
+          PY
+            gh release upload latest release-artifacts/PeakExe-*.apk release-artifacts/SHA256SUMS-armeabi-v7a.txt release-artifacts/latest-update.json -R "$REPO" --clobber
           fi
