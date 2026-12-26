@@ -1,0 +1,179 @@
+name: Android Build 32-bit (armeabi-v7a)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-arm32:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Python 3.11 (Chaquopy)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-34 platforms;android-35 build-tools;34.0.0"
+
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Cache compiled armeabi-v7a FFmpegKit AAR
+        id: cache-aar
+        uses: actions/cache@v4
+        with:
+          path: app/libs/ffmpeg-kit-full-gpl-armeabi-v7a.aar
+          key: ffmpegkit-8.1-lts-full-gpl-armeabi-v7a-v1
+
+      - name: Install FFmpegKit build prerequisites
+        if: steps.cache-aar.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            autoconf automake libtool pkg-config curl git \
+            build-essential yasm nasm gperf texinfo bison ragel \
+            python3 python3-pip unzip zip wget meson ninja-build \
+            doxygen cmake autogen autopoint groff gtk-doc-tools libtasn1-bin
+
+      - name: Cache Android NDK r27c
+        if: steps.cache-aar.outputs.cache-hit != 'true'
+        id: cache-ndk
+        uses: actions/cache@v4
+        with:
+          path: ~/.ndk
+          key: ndk-r27c-linux
+
+      - name: Download Android NDK r27c
+        if: steps.cache-aar.outputs.cache-hit != 'true' && steps.cache-ndk.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "${HOME}/.ndk"
+          curl -fsSL "https://dl.google.com/android/repository/android-ndk-r27c-linux.zip" -o /tmp/ndk.zip
+          unzip -q -o /tmp/ndk.zip -d "${HOME}/.ndk"
+          rm -f /tmp/ndk.zip
+
+      - name: Build ffmpeg-kit-full-gpl for armeabi-v7a
+        if: steps.cache-aar.outputs.cache-hit != 'true'
+        run: |
+          export ANDROID_NDK_ROOT="${HOME}/.ndk/$(ls "${HOME}/.ndk" | head -n1)"
+          git clone --depth 1 https://github.com/ffmpegkit-maintained/ffmpeg.git /tmp/ffmpegkit-src
+          cd /tmp/ffmpegkit-src/android-8.1-lts
+          ./android.sh --full --enable-gpl --enable-android-media-codec --enable-android-zlib \
+            --disable-lib-gnutls \
+            --disable-lib-tesseract --disable-lib-leptonica \
+            --disable-lib-srt --disable-lib-chromaprint \
+            --disable-arm64-v8a --disable-x86 --disable-x86-64
+          AAR_PATH=$(find prebuilt -name "*.aar" | head -n1)
+          test -n "$AAR_PATH"
+          mkdir -p "${{ github.workspace }}/app/libs"
+          cp "$AAR_PATH" "${{ github.workspace }}/app/libs/ffmpeg-kit-full-gpl-armeabi-v7a.aar"
+
+      - name: Decode & verify signing keystore
+        id: sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            python3 - <<'PY'
+          import base64, os, re, sys
+          raw = os.environ["KEYSTORE_BASE64"]
+          lines = [ln.strip() for ln in raw.replace("\ufeff", "").splitlines() if ln.strip() and not ln.strip().startswith("-----")]
+          cleaned = re.sub(r"\s+", "", "".join(lines)).replace("-", "+").replace("_", "/")
+          rem = len(cleaned) % 4
+          if rem in (2, 3):
+              cleaned += "=" * (4 - rem)
+          elif rem == 1:
+              sys.exit(1)
+          data = base64.b64decode(cleaned, validate=True)
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "release.keystore"), "wb") as f:
+              f.write(data)
+          PY
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build 32-bit APK (armeabi-v7a)
+        id: build
+        env:
+          KEYSTORE_FILE: ${{ steps.sign.outputs.signed == 'true' && format('{0}/release.keystore', runner.temp) || '' }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          CI_VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
+          CI_BUILD_DATE=$(date -u '+%d %b %Y')
+          VERSION_NAME=$(grep -oE 'versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -n1 | cut -d'"' -f2)
+          echo "version_code=$CI_VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
+            ./gradlew assembleRelease -Parm32Build=true -PciVersionCode="$CI_VERSION_CODE" -PciBuildDate="$CI_BUILD_DATE" --no-daemon
+          else
+            ./gradlew assembleDebug -Parm32Build=true -PciVersionCode="$CI_VERSION_CODE" -PciBuildDate="$CI_BUILD_DATE" --no-daemon
+          fi
+
+      - name: Package & verify armeabi-v7a APK
+        id: apk
+        env:
+          VER_CODE: ${{ steps.build.outputs.version_code }}
+          VER_NAME: ${{ steps.build.outputs.version_name }}
+          IS_SIGNED: ${{ steps.sign.outputs.signed }}
+        run: |
+          mkdir -p release-artifacts
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS=$(ls -d "$SDK_DIR/build-tools/"* | sort -V | tail -n 1)
+          if [ "$IS_SIGNED" = "true" ]; then
+            APK="app/build/outputs/apk/release/app-release.apk"
+            "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+            OUT="release-artifacts/PeakExe-v${VER_NAME}-b${VER_CODE}-armeabi-v7a.apk"
+          else
+            APK="app/build/outputs/apk/debug/app-debug.apk"
+            OUT="release-artifacts/PeakExe-v${VER_NAME}-b${VER_CODE}-armeabi-v7a-debug.apk"
+          fi
+          cp "$APK" "$OUT"
+          (cd release-artifacts && sha256sum * > SHA256SUMS-armeabi-v7a.txt)
+          echo "name=$(basename "$OUT")" >> "$GITHUB_OUTPUT"
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "${{ runner.temp }}/release.keystore"
+
+      - name: Upload 32-bit APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.name }}
+          path: release-artifacts/*
+
+      - name: Attach 32-bit APK to 'latest' release
+        if: steps.sign.outputs.signed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if gh release view latest -R "$REPO" >/dev/null 2>&1; then
+            gh release upload latest release-artifacts/PeakExe-*.apk release-artifacts/SHA256SUMS-armeabi-v7a.txt -R "$REPO" --clobber
+          fi

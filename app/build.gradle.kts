@@ -10,6 +10,7 @@ android {
 
     val ciVersionCode = (project.findProperty("ciVersionCode") as String?)?.toIntOrNull()
     val ciBuildDate = (project.findProperty("ciBuildDate") as String?)?.trim().orEmpty()
+    val arm32Build = (project.findProperty("arm32Build") as String?)?.equals("true", ignoreCase = true) == true
 
     defaultConfig {
         applicationId = "com.peakcut.app"
@@ -20,7 +21,7 @@ android {
         resValue("string", "build_date", ciBuildDate.ifEmpty { "local" })
 
         ndk {
-            abiFilters += listOf("arm64-v8a")
+            abiFilters += if (arm32Build) listOf("armeabi-v7a") else listOf("arm64-v8a")
         }
     }
 
@@ -85,8 +86,13 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.webkit:webkit:1.11.0")
+    val arm32BuildDep = (project.findProperty("arm32Build") as String?)?.equals("true", ignoreCase = true) == true
+    val arm32FfmpegAar = file("libs/ffmpeg-kit-full-gpl-armeabi-v7a.aar")
     val localFfmpegAar = file("libs/ffmpeg-kit-full-gpl-8.1.9.aar")
-    if (localFfmpegAar.exists()) {
+    if (arm32BuildDep && arm32FfmpegAar.exists()) {
+        implementation(files("libs/ffmpeg-kit-full-gpl-armeabi-v7a.aar"))
+        implementation("com.arthenica:smart-exception-java:0.2.1")
+    } else if (localFfmpegAar.exists()) {
         implementation(files("libs/ffmpeg-kit-full-gpl-8.1.9.aar"))
         implementation("com.arthenica:smart-exception-java:0.2.1")
     } else {
