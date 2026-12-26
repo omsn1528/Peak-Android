@@ -50,8 +50,8 @@ def current_version() -> str:
     app = android_bridge.app_update_info()
     if app.get("versionName"):
         return str(app["versionName"]).split("-")[0].strip().lstrip("vV")
-    raw = str(getattr(pxlog, "APP_VERSION", "1.2.4")).split("-")[0].strip().lstrip("vV")
-    return raw or "1.2.4"
+    raw = str(getattr(pxlog, "APP_VERSION", "1.2.5")).split("-")[0].strip().lstrip("vV")
+    return raw or "1.2.5"
 
 
 def _local_meta() -> dict:
@@ -149,13 +149,13 @@ def _check_manifest(here: dict, now: float) -> dict | None:
         rem_cert = debug_cert
     elif arm32:
         apk_url = signed_url
-        apk_name = str(d.get("arm32ApkName") or f"PeakExe-v{latest_ver}-b{remote_code}-armeabi-v7a.apk")
+        apk_name = str(d.get("arm32ApkName") or f"PeakExe-v{latest_ver}-32bit-armeabi-v7a.apk")
         apk_size = int(d.get("arm32ApkSize") or 0)
         apk_sha = _norm_sha(d.get("arm32ApkSha256") or "")
         rem_cert = signed_cert
     else:
         apk_url = signed_url or debug_url
-        apk_name = str(d.get("signedApkName") or f"PeakExe-v{latest_ver}-{remote_code}.apk")
+        apk_name = str(d.get("signedApkName") or f"PeakExe-v{latest_ver}-64bit-arm64-v8a.apk")
         apk_size = int(d.get("signedApkSize") or 0)
         apk_sha = _norm_sha(d.get("signedApkSha256") or "")
         rem_cert = signed_cert
@@ -226,7 +226,7 @@ def _check_release_api(here: dict, now: float) -> dict | None:
         "apk_name": str((apk or {}).get("name") or f"PeakExe-{tag}.apk"),
         "apk_size": int((apk or {}).get("size") or 0),
         "apk_sha256": "",
-        "track": "signed" if apk and "signed" in str(apk.get("name", "")).lower() else "debug",
+        "track": "debug" if apk and "debug" in str(apk.get("name", "")).lower() else "signed",
         "signatureCompatible": True,
         "url": str(d.get("html_url") or f"https://github.com/{REPO}/releases/latest"),
         "published_at": str(d.get("published_at") or "")[:10],

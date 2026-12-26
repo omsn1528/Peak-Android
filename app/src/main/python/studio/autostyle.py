@@ -48,6 +48,15 @@ SFX_CATALOG = {
     "drop": ("Pops and clicks", "Soft playful pop-down accent"),
     "pluck": ("Pops and clicks", "Light curious note or tiny transition tick"),
     "toggle": ("Pops and clicks", "Quick switch, before/after flip, or bullet toggle"),
+    # Hits
+    "punch": ("Hits", "Hard comic hit, knockout, or punchline impact"),
+    "slap": ("Hits", "Sharp clap-back, roast hit, or comedic smack"),
+    "metal-clang": ("Hits", "Heavy metallic bonk, fail impact, or block"),
+    "glass-smash": ("Hits", "Shattered expectation, broken record, or dramatic break"),
+    "thud": ("Hits", "Heavy fall, facepalm drop, or blunt landing"),
+    "plate-crash": ("Hits", "Messy chaos, clumsy spill, or noisy fail"),
+    "boom": ("Hits", "Big vine-style boom, dramatic reveal, or shock punch"),
+    "bass-drop": ("Hits", "Heavy bass drop on a beat hit, clutch, or epic twist"),
 }
 
 INTENSITY_LIMITS = {
@@ -114,6 +123,10 @@ _HEURISTIC_SFX = [
     (r"\b(plot twist|actually|record scratch|freeze|hold on)\b", "scratch"),
     (r"\b(next|meanwhile|switch|later|however|now watch)\b", "whoosh"),
     (r"\b(build up|here comes|ready for|watch this|about to)\b", "riser"),
+    (r"\b(boom|exploded|explode|nuked|obliterated)\b", "boom"),
+    (r"\b(drop|beat drop|clutch|insane)\b", "bass-drop"),
+    (r"\b(punch|knockout|ko|hit him|smack)\b", "punch"),
+    (r"\b(crash|smashed|shattered|broke)\b", "glass-smash"),
 ]
 
 _HEURISTIC_EFFECTS = [

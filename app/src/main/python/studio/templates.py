@@ -168,7 +168,7 @@ AUTO_STYLE_DEFAULTS = {
     "add_sfx": True,
     "add_effects": True,
     "change_styles": True,
-    "switch_style": False,
+    "switch_style": True,
     "intensity": "medium",
     "use_ai": True,
     "music_volume": 0.16,

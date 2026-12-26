@@ -1027,13 +1027,14 @@ def recommend_music(
 def _mix_command(video_path: Path, track_path: Path, out_path: Path, duration: float,
                  vol: float, fade: float) -> list[str]:
     fade_out_start = max(0.0, duration - fade)
-    # The speech is split: one copy stays as it is, the other tells the music when to dip.
+    # The speech is high-passed lightly to clean low rumble, then split: one copy stays as it is,
+    # the other tells the music when to dip with a smooth 420ms release.
     fc = (
-        f"[0:a]asplit=2[voice][sc];"
+        f"[0:a]highpass=f=80,asplit=2[voice][sc];"
         f"[1:a]volume={vol:.3f},"
         f"afade=t=in:st=0:d={fade:.2f},"
         f"afade=t=out:st={fade_out_start:.2f}:d={fade:.2f}[bgm];"
-        f"[bgm][sc]sidechaincompress=threshold=0.04:ratio=5:attack=15:release=250[ducked];"
+        f"[bgm][sc]sidechaincompress=threshold=0.04:ratio=5:attack=15:release=420[ducked];"
         f"[voice][ducked]amix=inputs=2:duration=first:dropout_transition=2:normalize=0,"
         f"loudnorm=I=-14:TP=-1.5:LRA=11[aout]"
     )
@@ -1049,6 +1050,90 @@ def _mix_command(video_path: Path, track_path: Path, out_path: Path, duration: f
         "-movflags", "+faststart",
         str(out_path),
     ]
+
+
+def _sfx_mix_command(video_path: Path, cues: list[tuple[Path, float, float]], out_path: Path, duration: float) -> list[str]:
+    """Build an FFmpeg command that overlays resolved (path, t_sec, volume) SFX cues without re-encoding video."""
+    inputs = ["-i", str(video_path)]
+    parts = ["[0:a]aformat=sample_rates=48000:channel_layouts=stereo[base]"]
+    labels = ["[base]"]
+    for i, (sfx_path, t_sec, vol) in enumerate(cues, start=1):
+        inputs += ["-i", str(sfx_path)]
+        ms = int(round(max(0.0, t_sec) * 1000))
+        parts.append(
+            f"[{i}:a]aformat=sample_rates=48000:channel_layouts=stereo,"
+            f"volume={vol:.3f},adelay={ms}|{ms}[s{i}]"
+        )
+        labels.append(f"[s{i}]")
+    parts.append(
+        "".join(labels)
+        + f"amix=inputs={len(labels)}:duration=first:dropout_transition=0:normalize=0,alimiter=limit=0.95[aout]"
+    )
+    return [
+        "ffmpeg", "-y", "-v", "error",
+        *inputs,
+        "-t", f"{duration:.2f}",
+        "-filter_complex", ";".join(parts),
+        "-map", "0:v:0", "-map", "[aout]",
+        "-c:v", "copy",
+        "-c:a", "aac", "-b:a", "160k", "-ar", "48000",
+        "-movflags", "+faststart",
+        str(out_path),
+    ]
+
+
+def mix_sfx_cues(
+    video_path: Path,
+    sfx_cues: list[dict[str, Any]],
+    out_path: Path,
+    *,
+    default_volume: float = 0.35,
+) -> tuple[Path, int]:
+    """Mix bundled Auto Style SFX cues into a clip's audio track (copying video). Returns (out_path, cues_mixed)."""
+    from . import clipstudio
+    video_path, out_path = Path(video_path), Path(out_path)
+    if not video_path.is_file() or not sfx_cues:
+        return video_path, 0
+    dur = _probe_duration(video_path)
+    if dur <= 0.5:
+        return video_path, 0
+    resolved: list[tuple[Path, float, float]] = []
+    for cue in sfx_cues:
+        if not isinstance(cue, dict):
+            continue
+        sid = str(cue.get("id") or "").strip()
+        if not sid:
+            continue
+        p = clipstudio.lib_file("sounds", sid)
+        if not p:
+            continue
+        try:
+            t_sec = float(cue.get("t") if cue.get("t") is not None else cue.get("at") or 0.0)
+        except (TypeError, ValueError):
+            continue
+        if t_sec < 0.0 or t_sec >= max(0.0, dur - 0.05):
+            continue
+        try:
+            vol = float(cue.get("volume") if cue.get("volume") is not None else default_volume)
+        except (TypeError, ValueError):
+            vol = default_volume
+        resolved.append((p, round(t_sec, 3), max(0.05, min(1.0, vol))))
+    if not resolved:
+        return video_path, 0
+    cmd = _sfx_mix_command(video_path, resolved, out_path, dur)
+    from . import android_bridge
+    if android_bridge.is_android():
+        rc, out = android_bridge.run_ffmpeg(cmd)
+        if rc != 0:
+            raise RuntimeError(f"Adding SFX did not work: {(out or '')[-500:]}")
+        return out_path, len(resolved)
+    p = subprocess.run(
+        cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+        timeout=180, creationflags=NO_WINDOW,
+    )
+    if p.returncode != 0:
+        raise RuntimeError(f"Adding SFX did not work: {(p.stderr or '')[-500:]}")
+    return out_path, len(resolved)
 
 
 def mix_background_music(

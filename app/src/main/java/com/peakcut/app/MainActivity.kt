@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -15,7 +16,9 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.PowerManager
+import android.provider.MediaStore
 import android.provider.Settings
 import org.json.JSONObject
 import android.webkit.JavascriptInterface
@@ -270,11 +273,44 @@ class MainActivity : AppCompatActivity() {
                 var tmpFile: File? = null
                 try {
                     val updatesDir = File(cacheDir, "updates").apply { mkdirs() }
+                    val cutoff24h = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
                     updatesDir.listFiles()?.forEach { f ->
-                        if (f.name.endsWith(".apk") || f.name.endsWith(".tmp") || f.name.endsWith(".part")) f.delete()
+                        if (f.name.endsWith(".tmp") || f.name.endsWith(".part") ||
+                            (f.name.endsWith(".apk") && f.lastModified() < cutoff24h)
+                        ) {
+                            f.delete()
+                        }
                     }
                     val safeName = if (fileName.endsWith(".apk")) fileName.replace(Regex("[^A-Za-z0-9._-]"), "_") else "PeakExe-update.apk"
                     val outFile = File(updatesDir, safeName)
+                    val wantShaPre = expectedSha256.trim().lowercase().replace(Regex("[^a-f0-9]"), "")
+                    if (outFile.isFile && outFile.length() > 50 * 1024 && outFile.lastModified() >= cutoff24h) {
+                        val shaMatch = if (wantShaPre.length == 64) {
+                            val d = MessageDigest.getInstance("SHA-256")
+                            outFile.inputStream().use { inp ->
+                                val b = ByteArray(256 * 1024)
+                                var r = inp.read(b)
+                                while (r > 0) { d.update(b, 0, r); r = inp.read(b) }
+                            }
+                            d.digest().joinToString("") { "%02x".format(it) } == wantShaPre
+                        } else true
+                        if (shaMatch) {
+                            val savedPath = saveApkToDownloads(outFile, safeName)
+                            lastDownloadedApkPath = savedPath
+                            emitUpdateProgress("ready", 100, outFile.length(), outFile.length(), "Using cached APK · Opening installer...", savedPath)
+                            runOnUiThread {
+                                if (canRequestPackageInstalls()) {
+                                    pendingUpdateApk = null
+                                    launchApkInstaller(outFile)
+                                } else {
+                                    pendingUpdateApk = outFile
+                                    emitUpdateProgress("needs_permission", 100, outFile.length(), outFile.length(), "Allow 'Install unknown apps' to finish.", savedPath)
+                                    openInstallPermissionSettings()
+                                }
+                            }
+                            return@thread
+                        }
+                    }
                     tmpFile = File(updatesDir, "download.tmp")
 
                     var currentUrl = apkUrl
@@ -297,7 +333,9 @@ class MainActivity : AppCompatActivity() {
                         if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                             val loc = c.getHeaderField("Location") ?: break
                             c.disconnect()
-                            currentUrl = URL(URL(currentUrl), loc).toString()
+                            val nextUrl = URL(URL(currentUrl), loc).toString()
+                            if (!nextUrl.startsWith("https://")) throw RuntimeException("Insecure redirect blocked")
+                            currentUrl = nextUrl
                             hops++
                             continue
                         }
@@ -362,14 +400,18 @@ class MainActivity : AppCompatActivity() {
                         tmpFile!!.copyTo(outFile, overwrite = true)
                         tmpFile!!.delete()
                     }
-                    emitUpdateProgress("ready", 100, downloaded, if (total > 0) total else downloaded, "Opening installer...")
+                    outFile.setLastModified(System.currentTimeMillis())
+                    val savedPath = saveApkToDownloads(outFile, safeName)
+                    lastDownloadedApkPath = savedPath
+                    val readyMsg = "Saved to $savedPath · Opening installer..."
+                    emitUpdateProgress("ready", 100, downloaded, if (total > 0) total else downloaded, readyMsg, savedPath)
                     runOnUiThread {
                         if (canRequestPackageInstalls()) {
                             pendingUpdateApk = null
                             launchApkInstaller(outFile)
                         } else {
                             pendingUpdateApk = outFile
-                            emitUpdateProgress("needs_permission", 100, downloaded, if (total > 0) total else downloaded, "Allow 'Install unknown apps' to finish.")
+                            emitUpdateProgress("needs_permission", 100, downloaded, if (total > 0) total else downloaded, "Allow 'Install unknown apps' to finish.", savedPath)
                             Toast.makeText(
                                 this@MainActivity,
                                 "Allow 'Install unknown apps' for PeakExe to install the update",
@@ -824,8 +866,9 @@ class MainActivity : AppCompatActivity() {
                 }
                 else -> {
                     val msg = intent?.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "App not installed (code $status)"
-                    emitUpdateProgress("error", 0, 0, 0, "Install failed: $msg")
-                    Toast.makeText(this@MainActivity, "Install failed: $msg", Toast.LENGTH_LONG).show()
+                    val savedNote = if (lastDownloadedApkPath.isNotEmpty()) " (APK kept at $lastDownloadedApkPath)" else ""
+                    emitUpdateProgress("error", 0, 0, 0, "Install failed: $msg$savedNote", lastDownloadedApkPath)
+                    Toast.makeText(this@MainActivity, "Install failed: $msg$savedNote", Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -878,9 +921,59 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun emitUpdateProgress(state: String, pct: Int, downloaded: Long, total: Long, message: String = "") {
+    @Volatile
+    private var lastDownloadedApkPath: String = ""
+
+    private fun saveApkToDownloads(apkFile: File, fileName: String): String {
+        val displaySubdir = "Downloads/PeakExe/$fileName"
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val relPath = Environment.DIRECTORY_DOWNLOADS + "/PeakExe"
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                    put(MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive")
+                    put(MediaStore.Downloads.RELATIVE_PATH, relPath)
+                    put(MediaStore.Downloads.IS_PENDING, 1)
+                }
+                val resolver = contentResolver
+                // Replace any previous copy with the same filename in Download/PeakExe
+                try {
+                    resolver.delete(
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                        "${MediaStore.Downloads.DISPLAY_NAME}=? AND ${MediaStore.Downloads.RELATIVE_PATH}=?",
+                        arrayOf(fileName, "$relPath/")
+                    )
+                } catch (_: Exception) {}
+                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                if (uri != null) {
+                    resolver.openOutputStream(uri)?.use { out ->
+                        apkFile.inputStream().use { inp -> inp.copyTo(out, 256 * 1024) }
+                    }
+                    values.clear()
+                    values.put(MediaStore.Downloads.IS_PENDING, 0)
+                    resolver.update(uri, values, null, null)
+                    return displaySubdir
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "PeakExe").apply { mkdirs() }
+                val cutoff24h = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
+                dir.listFiles()?.forEach { f ->
+                    if (f.name.endsWith(".apk") && f.lastModified() < cutoff24h) f.delete()
+                }
+                val dest = File(dir, fileName)
+                apkFile.copyTo(dest, overwrite = true)
+                dest.setLastModified(System.currentTimeMillis())
+                return dest.absolutePath
+            }
+        } catch (_: Exception) {}
+        return apkFile.absolutePath
+    }
+
+    private fun emitUpdateProgress(state: String, pct: Int, downloaded: Long, total: Long, message: String = "", savedPath: String = "") {
         val safeMsg = JSONObject.quote(message)
-        val js = "window.__peakexeUpdateProgress && window.__peakexeUpdateProgress({state:'$state',pct:$pct,downloaded:$downloaded,total:$total,message:$safeMsg});"
+        val safePath = JSONObject.quote(savedPath)
+        val js = "window.__peakexeUpdateProgress && window.__peakexeUpdateProgress({state:'$state',pct:$pct,downloaded:$downloaded,total:$total,message:$safeMsg,savedPath:$safePath});"
         runOnUiThread {
             if (this::webView.isInitialized && !isFinishing && !isDestroyed) {
                 webView.evaluateJavascript(js, null)

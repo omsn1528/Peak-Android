@@ -606,6 +606,17 @@ img.av{object-fit:cover}
 .as-chip{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:10px;background:#fff;border:1px solid var(--line-2);color:var(--text);font-size:12.5px;font-weight:500;cursor:pointer}
 .as-chip input{accent-color:var(--brand)}
 .as-chip:has(input:checked){background:var(--brand-soft);border-color:var(--brand);color:var(--brand-ink)}
+.rs-hw{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.rs-pill{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:var(--muted);border:1px solid var(--line);font-size:12px;font-weight:600;color:var(--brand-ink)}
+.rs-pill.ok{background:rgba(15,138,87,.09);border-color:rgba(15,138,87,.25);color:var(--good)}
+.rs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(max-width:520px){.rs-grid{grid-template-columns:1fr}}
+.rs-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px 14px;border-radius:14px;background:#fff;border:1.5px solid var(--line-2);text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.rs-card b{font-size:14px;color:var(--brand-ink);display:flex;align-items:center;gap:6px;width:100%}
+.rs-card small{font-size:12px;color:var(--dim);line-height:1.35}
+.rs-card .rs-tag{margin-left:auto;font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--brand-soft);color:var(--brand)}
+.rs-card.on{background:var(--brand-soft);border-color:var(--brand)}
+.rs-card.on b{color:var(--brand-ink)}
 .savebar{position:sticky;bottom:16px;z-index:4;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 16px;margin-top:8px;border-radius:14px;background:var(--brand-ink);color:#F4ECE6;opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity .2s ease,transform .2s ease}
 .savebar.on{opacity:1;transform:none;pointer-events:auto}
 .savebar>span{flex:1;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500}
@@ -3390,6 +3401,7 @@ function openUpdateModal(u = S.updCache || S.status?.update, isManual = false) {
       <span>Installed version</span><b>v${esc(curVer)}${esc(curBuild)}</b>
       ${local.buildDate || u.installed_build_date ? `<span>Installed build date</span><b>${esc(local.buildDate || u.installed_build_date)}</b>` : ""}
       <span>Available update</span><b>v${esc(u.latest || "")}${esc(remBuild)}</b>
+      ${u.apk_name ? `<span>APK file</span><b style="word-break:break-all">${esc(u.apk_name)}</b>` : ""}
       <span>Package size</span><b>${esc(updFmtMb(u.apk_size))}</b>
       ${u.buildDate ? `<span>Build date</span><b>${esc(u.buildDate)}</b>` : ""}
     </div>
@@ -3405,6 +3417,7 @@ function openUpdateModal(u = S.updCache || S.status?.update, isManual = false) {
     <div class="dfu-prog" id="dfu_prog" hidden>
       <div class="dfu-pbar"><i id="dfu_pfill"></i></div>
       <div class="dfu-pmeta"><span id="dfu_pmsg">Downloading update…</span><span id="dfu_ppct">0%</span></div>
+      <div class="sub" id="dfu_saved" hidden style="margin-top:6px;word-break:break-all"></div>
     </div>
     <div class="dlg-foot" style="margin-top:4px">
       <button type="button" class="btn" id="dfu_left">Later</button>
@@ -3456,11 +3469,12 @@ function updateHow() {
 }
 window.__peakexeUpdateProgress = p => {
   const st = p?.state || "", rawPct = Number(p?.pct ?? 0), pct = rawPct < 0 ? 0 : Math.max(0, Math.min(100, rawPct));
-  const fill = $("#dfu_pfill"), msg = $("#dfu_pmsg"), ppct = $("#dfu_ppct"), goBtn = $("#dfu_go"), leftBtn = $("#dfu_left"), xBtn = $("#dfu_x");
+  const fill = $("#dfu_pfill"), msg = $("#dfu_pmsg"), ppct = $("#dfu_ppct"), saved = $("#dfu_saved"), goBtn = $("#dfu_go"), leftBtn = $("#dfu_left"), xBtn = $("#dfu_x");
   if (fill) fill.style.width = (rawPct < 0 ? 35 : pct) + "%";
   const dlMb = p?.downloaded > 0 ? (p.downloaded / 1048576).toFixed(1) : "", totMb = p?.total > 0 ? (p.total / 1048576).toFixed(1) : "";
   if (msg) msg.textContent = p?.message || (dlMb && totMb ? `${dlMb} MB / ${totMb} MB` : dlMb ? `${dlMb} MB downloaded` : "Downloading update…");
   if (ppct) ppct.textContent = rawPct < 0 ? "…" : pct + "%";
+  if (saved && p?.savedPath) { saved.hidden = false; saved.textContent = `APK saved at: ${p.savedPath} (kept 24h if install fails)`; }
   if (st === "ready" || st === "needs_permission") {
     S.updDownloading = false;
     S.updNeedsPerm = st === "needs_permission";
@@ -3558,7 +3572,7 @@ function drawShell() {  const nav = (v, icon, label, extra = "") => `<button cla
   const kk = S.status.ai;
   const up = S.updCache || S.status.update;
   const showUpBar = up?.has_update && !shouldSuppressAutoPrompt(up);
-  const upBar = showUpBar ? `<div class="vb" role="status">${ic("down")}<span><b>Update ready · v${esc(up.latest)}</b> · ${esc(updFmtMb(up.apk_size))}. Smooth in-app upgrade.</span><button class="btn sm primary" data-act="updhow">Update now</button><button class="btn sm ghost" data-act="updlater">Later</button></div>` : "";
+  const upBar = showUpBar ? `<div class="vb" role="status">${ic("down")}<span><b>Update ready · v${esc(up.latest)}</b>${up.apk_name ? ` (${esc(up.apk_name)})` : ""} · ${esc(updFmtMb(up.apk_size))}. Smooth in-app upgrade.</span><button class="btn sm primary" data-act="updhow">Update now</button><button class="btn sm ghost" data-act="updlater">Later</button></div>` : "";
   const batRestricted = !!(window.PeakExeAndroid?.isIgnoringBatteryOptimizations && !window.PeakExeAndroid.isIgnoringBatteryOptimizations() && !S.batDismissed);
   const batBar = batRestricted && S.view !== "settings" ? `<div class="vb" role="status">${ic("bolt")}<span><b>Allow unrestricted battery</b> so background clipping doesn't pause when switching apps or locking your phone.</span><button class="btn sm primary" data-act="batallow">Allow</button><button class="btn sm ghost" data-act="batdismiss">Later</button></div>` : "";
   const toolBar = S.status.no_ffmpeg ? `<div class="vb" role="alert">${ic("warn")}<span><b>PeakExe media engine is initializing.</b> Restart the app if this stays.</span></div>` : "";
@@ -6696,7 +6710,7 @@ function tplPickDlg(id, made) {
       <button type="button" class="btn sm ghost" data-act="tplvideo">${ic("film")}Preview video</button>
       <button type="button" class="btn sm ghost" data-act="gotpls">${ic("sliders")}Edit styles</button><button class="btn icon ghost sm" value="x" aria-label="Close">${ic("x")}</button></div>
     <div class="tpd-grid">${made ? card("", `<span class="tpd-same">${ic("film")}Keep the look it was made with</span>`, "As it was made") : ""}
-      ${id === "o_tpl" ? card("auto", `<span class="tpd-same tpd-auto">${ic("palette")}<b>Auto Style</b>AI picks the style + background music (prioritizing your tracks in Settings) that fit this video best.</span>`, "Auto", "AI") : ""}
+      ${id === "o_tpl" ? card("auto", `<span class="tpd-same tpd-auto">${ic("palette")}<b>Auto Style</b>AI picks the style + background music (prioritizing your tracks in Settings) that fit this video best.</span>`, "Auto", "Recommended") : ""}
       ${tplAll().map(t => card(t.id, tplPrev(t.look, {play: t.id, video: true}), t.name, t.id === S.tpl.default ? "Default" : t.builtin ? "" : "Yours")).join("")}</div>
     <div class="tpd-foot"><button class="btn ghost" value="x">Cancel</button><button class="btn primary" value="ok">${ic("check")}Select</button></div></form>`;
   const filter = k => { S.tpdF = k; $$(".tpd-f button", d).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.f === k)));
@@ -7236,7 +7250,7 @@ async function drawSettings() {
       body.innerHTML = `<div class="set-hero"><span class="set-hero-ic">${ic("bolt")}</span><span class="set-hero-t"><b>Powerful AI Editing</b><small>Add your AI key to let PeakExe pick the best moments and write clean captions.</small></span></div>
         <section class="set-sec"><h2>Choose Provider</h2><p class="help">Select your preferred AI provider</p>
           <div class="ai-form">
-            <label class="f">AI service<select id="ai_provider">${k.providers.map(x => `<option value="${esc(x.id)}" ${x.id === k.provider ? "selected" : ""}>${esc(x.label)}</option>`).join("")}</select></label>
+            <label class="f">AI service<select id="ai_provider">${k.providers.map(x => `<option value="${esc(x.id)}" ${x.id === k.provider ? "selected" : ""}>${esc(x.id === "gemini" ? `${x.label} (Recommended)` : x.label)}</option>`).join("")}</select></label>
           </div></section>
         <section class="set-sec"><h2>Add API Key</h2><p class="help">Paste your key — it stays on this device and is never shared.</p>
           <div class="ai-form">
@@ -7315,7 +7329,7 @@ async function drawSettings() {
         add_music: true, music_volume: 0.16,
         add_sfx: true, sfx_volume: 0.45,
         add_effects: true,
-        change_styles: true, switch_style: false,
+        change_styles: true, switch_style: true,
         intensity: "medium", use_ai: true, render_speed: "auto"
       };
       const cfg = Object.assign({}, defAs, await api("/api/autostyle").catch(() => ({})));
@@ -7350,9 +7364,27 @@ async function drawSettings() {
           </div></section>
         <section class="set-sec"><h2>Render Speed &amp; Hardware</h2>
           <p class="help">Smart Auto detects your phone's CPU, RAM, and MediaCodec hardware encoder to balance speed and visual quality.</p>
-          <div class="as-grid">
-            <div class="as-row"><span class="as-row-t"><b>Render speed profile</b><small>Detected hardware: ${esc(hwLabel)}</small></span>
-              <select id="as_rspeed" style="width:auto;min-width:170px;padding:8px 10px">${[["auto", "Smart Auto (recommended)"], ["fast", "Fast (lighter blur)"], ["balanced", "Balanced"], ["quality", "High Quality"]].map(([v, l]) => `<option value="${v}" ${(cfg.render_speed || "auto") === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+          <div class="rs-hw">
+            ${hw.detected ? `<span class="rs-pill ok">Recommended: ${esc(hw.detected[0].toUpperCase() + hw.detected.slice(1))}</span>` : ""}
+            ${hw.cores ? `<span class="rs-pill">${esc(hw.cores)} CPU cores</span>` : ""}
+            ${hw.ram_gb ? `<span class="rs-pill">${esc(hw.ram_gb)} GB RAM</span>` : ""}
+            <span class="rs-pill">${hw.is_64bit === false ? "32-bit" : "64-bit"}</span>
+            <span class="rs-pill">${hw.mediacodec ? "MediaCodec HW" : "Software x264"}</span>
+          </div>
+          <input type="hidden" id="as_rspeed" value="${esc(cfg.render_speed || "auto")}">
+          <div class="rs-grid" role="radiogroup" aria-label="Render speed profile">
+            ${[
+              ["auto", "Smart Auto", "Best", `Auto-uses ${hw.detected ? hw.detected[0].toUpperCase() + hw.detected.slice(1) : "Balanced"} for this device`],
+              ["fast", "Fast", "2× faster", "Lighter blur + ultrafast fallback for quick exports"],
+              ["balanced", "Balanced", "", "Crisp blurred background with smooth encoding speed"],
+              ["quality", "High Quality", "", "Full-detail blur & color grade for flagship phones"],
+            ].map(([v, title, tag, desc]) => {
+              const on = (cfg.render_speed || "auto") === v;
+              return `<button type="button" class="rs-card ${on ? "on" : ""}" data-act="rspeedpick" data-v="${v}" aria-checked="${on}" role="radio">
+                <b>${esc(title)}${tag ? `<span class="rs-tag">${esc(tag)}</span>` : ""}</b>
+                <small>${esc(desc)}</small>
+              </button>`;
+            }).join("")}
           </div>
           <div class="row" style="margin-top:16px"><button type="button" class="btn primary" data-act="autostylesave">${ic("check")}Save Auto Style settings</button></div>
         </section>`;
@@ -7479,7 +7511,7 @@ async function drawSettings() {
         ? `<div class="note" style="margin:12px 0 0"><span><b>Skipped:</b> v${esc(skName || String(skCode))}</span><button type="button" class="btn sm ghost" data-act="updsnoozeclear">Reset skip</button></div>` : "";
       body.innerHTML = `<section class="set-sec"><h2>App updates</h2>
           <p class="help">PeakExe checks GitHub Releases (<code>${esc(S.status.update?.tag || "latest")}</code>) and verifies your signing certificate before installing smooth in-place upgrades.</p>
-          <div class="ai-state">${updBadge}<span class="sub">${bDate ? `Built ${esc(bDate)} · ` : ""}${u.has_update ? `${esc(updFmtMb(u.apk_size))} available` : "Automatic checks run on startup"}</span></div>
+          <div class="ai-state">${updBadge}<span class="sub">${bDate ? `Built ${esc(bDate)} · ` : ""}${u.has_update ? `${u.apk_name ? `${esc(u.apk_name)} · ` : ""}${esc(updFmtMb(u.apk_size))} available` : "Automatic checks run on startup"}</span></div>
           <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn primary" data-act="updcheck">${ic("refresh")}Check for updates</button>
             ${u.has_update ? `<button type="button" class="btn" data-act="updhow">${ic("down")}Update to v${esc(u.latest || "")}</button>` : ""}
@@ -10510,6 +10542,15 @@ document.addEventListener("click", async e => {
     }
     if (a === "pause") { await send("/api/settings", {paused:!S.overview.paused}, "PUT"); return loadOverview(); }
     if (a === "pcancel" || a === "pretry") { await api(`/api/posts/${d.id}/${a === "pcancel" ? "cancel" : "retry"}`, {method:"POST"}); return S.view === "schedule" ? loadSchedule() : loadOverview(); }
+    if (a === "rspeedpick") {
+      if ($("#as_rspeed")) $("#as_rspeed").value = d.v || "auto";
+      $$(".rs-card").forEach(el => {
+        const on = el.dataset.v === (d.v || "auto");
+        el.classList.toggle("on", on);
+        el.setAttribute("aria-checked", String(on));
+      });
+      return;
+    }
     if (a === "autostylesave") {
       const payload = {
         use_ai: !!$("#as_ai")?.checked,

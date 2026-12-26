@@ -2,6 +2,20 @@
 
 All notable changes to **PeakExe for Android** are documented in this file.
 
+## [1.2.5] - 2026-12-26
+
+### Added
+- **Smart Auto Style Director wired end-to-end:** `autostyle.plan_clip()` now drives per-clip style switching, all 28 bundled SFX (including 8 Hits), background music pairing (`_add_music()` respects planned tracks), and single-pass SFX mixing (`_add_sfx()`).
+- **24h APK Update Cache & `Downloads/PeakExe/` Backup:** Downloaded update APKs are kept for 24 hours, saved to `Downloads/PeakExe/`, reused on **Install APK** (no re-download), and shown with exact filename & path on update cards.
+- **Render Speed & Hardware UI:** Upgraded **Settings → Auto Style → Render Speed & Hardware** with hardware pills (`CPU`, `RAM`, `64-bit`, `MediaCodec HW`) and 4 tappable speed cards (`Smart Auto`, `Fast`, `Balanced`, `High Quality`), with all Auto Style toggles ON by default.
+
+### Fixed
+- **Caption Accuracy & Sync:** Upgraded Gemini STT audio to `48k` Opus, set `temperature: 0.0` with strict dictionary-English rules (`week` vs `veek`), enabled phonetic match in `brain._same_word()`, and wired `_best_lag()` ±1.2s energy alignment + `0.05s` `CAPTION_LEAD`.
+- **Scroll-Stopping Hook Headings & Smooth Effects:** Unified `brain.py` hook rules (curiosity/question + optional contextual emoji), added smoothstep/decay easing for zoom/shake/flash in `clipstudio.py`, softened `sidechaincompress` ducking (`420ms`), and added subtle active-word pop in `render.py`.
+- **Clearer APK Naming & Labels:** Renamed release APKs to `PeakExe-v{version}-64bit-arm64-v8a.apk` and `PeakExe-v{version}-32bit-armeabi-v7a.apk`, and added **Recommended** badges on **Auto Style** & **Gemini**.
+
+---
+
 ## [1.2.4] - 2026-12-26
 
 ### Fixed

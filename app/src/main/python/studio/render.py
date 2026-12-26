@@ -186,7 +186,7 @@ def _split_lines(words, n, widest):
     return best[1]
 
 
-CAPTION_LEAD = 0.03  # subtle lead helps captions feel instantaneously responsive with speech onset
+CAPTION_LEAD = 0.05  # 50ms lead compensates for 30fps frame quantization so captions appear right on speech onset
 MAX_WORD_DUR = 0.85  # cap any single word so subtitles never stick/freeze on screen
 GROUP_HOLD_PAD = 0.14  # brief visual tail after the last spoken word ends
 
@@ -715,7 +715,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             if b - a >= 0.02:
                 if anim == "pop":
                     ev.append(f"Dialogue: 2,{_ts(a)},{_ts(b)},Cap,,0,0,0,,{{{pos}\\c&H{st['active']}&\\fscx94\\fscy94"
-                              f"\\t(0,90,\\fscx{p}\\fscy{p})\\t(90,200,\\fscx{p - 5}\\fscy{p - 5})}}{t}")
+                              f"\\t(0,90,0.45,\\fscx{p}\\fscy{p})\\t(90,210,0.6,\\fscx{p - 5}\\fscy{p - 5})}}{t}")
                 elif anim == "box":
                     cx, mid = x - gap - wd / 2, cap_y
                     ch = f.cap * size / (f.asc + f.desc)
@@ -728,7 +728,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             if g_end - b >= 0.02:
                 if anim == "pop":
                     ev.append(f"Dialogue: 1,{_ts(b)},{_ts(g_end)},Cap,,0,0,0,,{{{pos}\\c&H{base}&\\fscx{p - 5}\\fscy{p - 5}"
-                              f"\\t(0,90,\\fscx100\\fscy100)}}{t}")
+                              f"\\t(0,110,0.55,\\fscx100\\fscy100)}}{t}")
                 else:
                     ev.append(f"Dialogue: 1,{_ts(b)},{_ts(g_end)},Cap,,0,0,0,,{{{pos}\\c&H{st['active'] if anim == 'fill' else base}&}}{t}")
     return head + "\n".join(ev) + "\n"
@@ -979,6 +979,7 @@ def render_clip(src: Path, out_dir: Path, name: str, clip: dict, words: list, sr
         meta = {"title": clip.get("title") or "", "description": clip.get("description") or "", "comment": clip.get("description") or ""}
         got = _render_in(work, src, out_dir, name, start, end, layout, fg_h, ass, look, cam, crop, face, info, extras, meta)
         got = _add_music(clip, work, out_dir, name, got)
+        got = _add_sfx(clip, work, out_dir, name, got)
         return dict(got, layout=layout, hook_y=hook_y, cap_y=cap_y)
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -1034,15 +1035,25 @@ def _add_music(clip, work: Path, out_dir: Path, name: str, res: dict) -> dict:
     volume = float(clip.get("music_volume") or 0.16)
     track, track_path = None, None
     if mode == "auto":
-        auto = rec.get("mode_3_auto") or {}
-        tid = str(auto.get("recommended_track_id") or "").strip()
-        if tid:
-            track, track_path = _music.get_track(tid)
-        if abs(volume - 0.16) < 0.001:
-            volume = float(auto.get("default_volume") or volume)
-        res["music_tone"] = auto.get("tone") or rec.get("tone") or {}
-        res["music_match"] = auto.get("match") or ""
-        res["music_reason"] = auto.get("reason") or ""
+        planned_tid = str(clip.get("music_track") or "").strip()
+        if planned_tid:
+            track, track_path = _music.get_track(planned_tid)
+            if not track_path and not planned_tid.startswith("lib-"):
+                track, track_path = _music.get_track(f"lib-{planned_tid}")
+        if track and track_path:
+            res["music_tone"] = rec.get("tone") or {}
+            res["music_match"] = "planned"
+            res["music_reason"] = f"Using planned track '{track['name']}'"
+        else:
+            auto = rec.get("mode_3_auto") or {}
+            tid = str(auto.get("recommended_track_id") or "").strip()
+            if tid:
+                track, track_path = _music.get_track(tid)
+            if abs(volume - 0.16) < 0.001:
+                volume = float(auto.get("default_volume") or volume)
+            res["music_tone"] = auto.get("tone") or rec.get("tone") or {}
+            res["music_match"] = auto.get("match") or ""
+            res["music_reason"] = auto.get("reason") or ""
     else:
         tid = str(clip.get("music_track") or "").strip()
         track, track_path = _music.get_track(tid) if tid else (None, None)
@@ -1060,6 +1071,31 @@ def _add_music(clip, work: Path, out_dir: Path, name: str, res: dict) -> dict:
     res["music_track"] = track["id"]
     res["music_track_name"] = track["name"]
     res["music_volume"] = round(volume, 3)
+    return res
+
+
+def _add_sfx(clip, work: Path, out_dir: Path, name: str, res: dict) -> dict:
+    """Mix planned Auto Style SFX cues into the rendered clip when present."""
+    cues = clip.get("auto_sfx") or (clip.get("auto_plan") or {}).get("sfx") or []
+    if not cues or not isinstance(cues, list):
+        return res
+    from . import music as _music
+    mp4 = out_dir / res["file"]
+    mixed = work / f"{name}_sfx.mp4"
+    try:
+        out_p, count = _music.mix_sfx_cues(mp4, cues, mixed)
+        if count > 0 and out_p == mixed and mixed.is_file():
+            shutil.move(str(mixed), str(mp4))
+            res["sfx_applied"] = True
+            res["sfx_count"] = count
+        else:
+            res["sfx_applied"] = False
+            res["sfx_count"] = 0
+    except Exception as e:  # noqa: BLE001 - SFX failure must never drop the rendered clip
+        mixed.unlink(missing_ok=True)
+        pxlog.log("warn", "render", "add_sfx_failed", "fallback", error_msg=str(e)[:300], context={"clip": name})
+        res["sfx_applied"] = False
+        res["sfx_error"] = str(e)[:200]
     return res
 
 

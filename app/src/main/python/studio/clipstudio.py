@@ -384,10 +384,20 @@ def graph(st, dur, segs, n_in, size=(config.OUT_W, config.OUT_H), texts_ass=None
         v, au = "[0:v]", "[0:a]"
     fx = [dict(e, a=e["at"], b=min(total, e["at"] + e["dur"])) for e in st.get("effects") or [] if e["kind"] not in SPEED]
     fx = [e for e in fx if e["b"] - e["a"] >= 0.05]
-    z = ["1"] + [f"{e.get('amt', 20) / 100:.3f}*clip((t-{e['a']:.3f})/0.12,0,1)*clip(({e['b']:.3f}-t)/0.18,0,1)" for e in fx if e["kind"] == "zoom"]
+
+    def _ss(u: str) -> str:
+        return f"(pow({u},2)*(3-2*{u}))"
+
+    z = ["1"] + [
+        f"{e.get('amt', 20) / 100:.3f}*{_ss('clip((t-%.3f)/0.14,0,1)' % e['a'])}*{_ss('clip((%.3f-t)/0.22,0,1)' % e['b'])}"
+        for e in fx if e["kind"] == "zoom"
+    ]
     shakes = [e for e in fx if e["kind"] == "shake"]
-    z += [f"0.07*between(t,{e['a']:.3f},{e['b']:.3f})" for e in shakes]
-    flash = [f"0.55*clip(1-(t-{e['a']:.3f})/0.28,0,1)*gte(t,{e['a']:.3f})" for e in fx if e["kind"] == "flash"]
+    z += [
+        f"0.07*pow(clip(1-(t-{e['a']:.3f})/{max(0.05, e['b'] - e['a']):.3f},0,1),2)*gte(t,{e['a']:.3f})"
+        for e in shakes
+    ]
+    flash = [f"0.55*pow(clip(1-(t-{e['a']:.3f})/0.28,0,1),2)*gte(t,{e['a']:.3f})" for e in fx if e["kind"] == "flash"]
     fo = over.get("frame")
     if fo:
         sw, sh = 2 * round(W * fo["s"] / 2), 2 * round(H * fo["s"] / 2)
@@ -402,8 +412,14 @@ def graph(st, dur, segs, n_in, size=(config.OUT_W, config.OUT_H), texts_ass=None
                   f"crop={W}:{H}:x='(iw-{W})/2*(1+{fr['x']})':y='(ih-{H})/2*(1+{fr['y']})'")
     if len(z) > 1:
         zz = "(" + "+".join(z).replace("(t-", "(it-").replace("-t)", "-it)").replace("(t,", "(it,") + ")"
-        sx = "+".join(f"22*between(it,{e['a']:.3f},{e['b']:.3f})*sin(it*71)" for e in shakes) or "0"
-        sy = "+".join(f"22*between(it,{e['a']:.3f},{e['b']:.3f})*cos(it*53)" for e in shakes) or "0"
+        sx = "+".join(
+            f"22*pow(clip(1-(it-{e['a']:.3f})/{max(0.05, e['b'] - e['a']):.3f},0,1),2)*gte(it,{e['a']:.3f})*sin(it*71)"
+            for e in shakes
+        ) or "0"
+        sy = "+".join(
+            f"22*pow(clip(1-(it-{e['a']:.3f})/{max(0.05, e['b'] - e['a']):.3f},0,1),2)*gte(it,{e['a']:.3f})*cos(it*53)"
+            for e in shakes
+        ) or "0"
         vf.append(f"zoompan=z='{zz}':x='iw/2-(iw/zoom/2)+({sx})/zoom':y='ih/2-(ih/zoom/2)+({sy})/zoom':d=1:s={W}x{H}:fps={config.OUT_FPS}")
     if flash:
         vf.append(f"eq=brightness='{'+'.join(flash)}':eval=frame")

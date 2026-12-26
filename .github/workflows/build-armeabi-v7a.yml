@@ -179,12 +179,12 @@ jobs:
             CERT_OUT=$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK")
             echo "$CERT_OUT"
             ARM32_CERT=$(echo "$CERT_OUT" | sed -n 's/.*SHA-256 digest:\s*//p' | head -n1 | tr -d ':\r\n ' | tr '[:upper:]' '[:lower:]')
-            OUT="release-artifacts/PeakExe-v${VER_NAME}-b${VER_CODE}-armeabi-v7a.apk"
+            OUT="release-artifacts/PeakExe-v${VER_NAME}-32bit-armeabi-v7a.apk"
           else
             APK="app/build/outputs/apk/debug/app-debug.apk"
             CERT_OUT=$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" || true)
             ARM32_CERT=$(echo "$CERT_OUT" | sed -n 's/.*SHA-256 digest:\s*//p' | head -n1 | tr -d ':\r\n ' | tr '[:upper:]' '[:lower:]')
-            OUT="release-artifacts/PeakExe-v${VER_NAME}-b${VER_CODE}-armeabi-v7a-debug.apk"
+            OUT="release-artifacts/PeakExe-v${VER_NAME}-32bit-armeabi-v7a-debug.apk"
           fi
           cp "$APK" "$OUT"
           ARM32_NAME=$(basename "$OUT")

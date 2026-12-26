@@ -1289,6 +1289,44 @@ def _render_one(job, clip, words):
         else:
             script = ""
         local.update(script=script, cap_lang=tl)
+        o_job = job.get("options") or {}
+        if o_job.get("auto_style") and not clip.get("version") and not clip.get("auto_plan"):
+            try:
+                from . import autostyle
+                plan_opts = {**o_job, "music_track": clip.get("music_track") or o_job.get("music_track") or ""}
+                clip_words = [
+                    dict(w, s=round(max(0.0, w["s"] - local["start"]), 2), e=round(max(0.0, w["e"] - local["start"]), 2))
+                    for w in near
+                    if local["start"] - 0.1 <= w["s"] <= local["end"] + 0.1
+                ]
+                plan = autostyle.plan_clip(
+                    transcript_words=clip_words,
+                    duration=max(0.5, float(local["end"]) - float(local["start"])),
+                    title=clip.get("title") or job.get("title") or "",
+                    uploader=job.get("uploader") or "",
+                    style_id=clip.get("template") or o_job.get("template") or templates.AUTO_ID,
+                    opts=plan_opts,
+                    template_id=templates.AUTO_ID,
+                )
+                if plan.get("enabled"):
+                    applied = autostyle.apply_plan_to_options(plan_opts, plan)
+                    clip["auto_plan"] = applied.get("auto_plan")
+                    local["auto_plan"] = applied.get("auto_plan")
+                    if applied.get("music_track") and not clip.get("music_track"):
+                        clip["music_mode"] = applied.get("music_mode", "auto")
+                        clip["music_track"] = applied["music_track"]
+                        clip["music_volume"] = applied.get("music_volume", clip.get("music_volume", 0.16))
+                        local["music_mode"] = clip["music_mode"]
+                        local["music_track"] = clip["music_track"]
+                        local["music_volume"] = clip["music_volume"]
+                    if plan.get("sfx"):
+                        local["auto_sfx"] = list(plan["sfx"])
+            except Exception:  # noqa: BLE001 - auto style planning must never break rendering
+                traceback.print_exc()
+        elif isinstance(clip.get("auto_plan"), dict):
+            local["auto_plan"] = clip["auto_plan"]
+            if clip["auto_plan"].get("sfx"):
+                local["auto_sfx"] = list(clip["auto_plan"]["sfx"])
         cyr = tl == "ru" or (not tl and roman.has_cyrillic(" ".join(w["w"] for w in raw)))
         local["hook"] = (clip.get("hook") or "") if (script or cyr) else roman.to_roman(clip.get("hook") or "")
         near = [dict(w, s=w["s"] - off, e=w["e"] - off) for w in (raw if (script or cyr or not raw) else roman.words(raw))]

@@ -73,20 +73,19 @@ Rules:
 - Skip weak moments. Fewer strong clips beat many weak ones. Return [] if nothing is worth clipping.
 - score: 0-100, how likely a stranger keeps watching. Be honest; most clips are 50-80.
 - hook: the big text shown on the video, at most two short lines. One short, complete sentence of 3 to 7 words
-  (never more than 40 characters). It must make a stranger stop scrolling and want to see how it ends: tease the
-  moment with curiosity or tension (what's at stake, what's about to go wrong, a question they need answered), be
-  specific (who, what, the number), and never give the ending away. Vary how headings start: never begin every one
-  with "Bro" or "When". Write it the
-  way a sharp friend
-  would caption it, like "He put his rent money on red", "She didn't know the mic was still on",
+  (never more than 40 characters). Use one scroll-stopping hook formula: a punchy question, a curiosity gap, or what's
+  at stake (what's about to go wrong, a surprising reveal they need to see). Be specific (who, what, the number), and
+  never give the ending away. Vary how headings start: never begin every one with "Bro" or "When". Write it the way a
+  sharp friend would caption it, like "He put his rent money on red", "She didn't know the mic was still on",
   "Nobody explains this part of buying a house" or "He really thought that would work 💀".
-  A sentence, never a list of keywords, never ALL CAPS: start it with a capital letter and write the rest normally. If the moment is funny, be funny; if it
-  is serious, sad, shocking, wholesome or informative (a podcast, an interview, advice), match that.
-  An emoji is optional, and most headings have none: only about one clip in four gets one. Add ONE at the end only
-  when it really adds to the moment: 😭 or 💀 on a funny fail, 🤯 on a mind-blowing fact, 😳 on a shocking reveal.
-  Serious, informative and emotional moments read better with none. In a podcast, interview or advice video, add one only for a truly
-  mind-blowing fact (🤯), never 💀 or 😭. Never add one just to have one. If you add one, choose it only from:
-  😭 💀 😂 🤣 💔 🔥 👀 😳 😱 🤯 😤 🥶 🤡 🫡 🙏 💯 👑 🐐 😈 🥹 😬. The hook must be true to what happens in the clip.
+  Sentence-case only — start with a capital letter and write the rest normally, never ALL CAPS, never a list of keywords.
+  Match the tone: funny if funny; serious, sad, shocking, wholesome or informative otherwise.
+  An emoji is optional, and most headings have none: only about one clip in four gets one. Add at most ONE contextual
+  emoji at the end only when it really adds to the moment: 😭 or 💀 on a funny fail, 🤯 on a mind-blowing fact, 😳 on a
+  shocking reveal. Serious, informative and emotional moments read better with none. In a podcast, interview or advice
+  video, add one only for a truly mind-blowing fact (🤯), never 💀 or 😭. Never add one just to have one. If you add
+  one, choose it only from: 😭 💀 😂 🤣 💔 🔥 👀 😳 😱 🤯 😤 🥶 🤡 🫡 🙏 💯 👑 🐐 😈 🥹 😬. The hook must be true to what
+  happens in the clip.
 - title: 35 to 60 characters MAX (never over 70). Short, punchy, easily readable on mobile.
 - description: one or two sentences.
 - hashtags: 5 tags without the # sign.
@@ -127,15 +126,9 @@ HINGLISH_WORDS = {
 
 HINDI_HINGLISH_NOTE = ("- LANGUAGE & TONE: The speaker uses Hindi or Hinglish.\n"
                        "  - Write hook, title, and description in natural Roman Hinglish (the way Indian creators and viewers type in chats and titles, e.g. 'yaar ye kya ho gaya'). NEVER write in Devanagari script.\n"
-                       "  - TITLE: 35 to 60 characters MAX. Short, punchy, mobile-readable. Match Indian YouTube Shorts style (e.g. 'Techno Gamerz ne GTA 6 khela 😭🔥', 'Bhai sahab Samay Raina ka dark humour ☠️🥶', 'Ye kya ho gaya bhai 😂💀').\n"
-                       "  - EMOJIS: Use emojis ONLY in the title! Put 1 to 3 relevant emojis at the end of the title. NEVER put emojis in the hook or description.\n"
-                       "    * Funny/Comedy: 😂 💀 🤣\n"
-                       "    * Shock/Surprise: 😳 😨 👀\n"
-                       "    * Gaming/Action: 🔥 ⚡ 🎮\n"
-                       "    * Dark Humour: ☠️ 🥶 🌑\n"
-                       "    * Emotional: 🥀 ❤️‍🩹\n"
-                       "    * Achievement: 💯 🏆\n"
-                       "  - HOOK: At most 5 words, ALL CAPS, zero emojis.\n"
+                       "  - TITLE: 35 to 60 characters MAX. Short, punchy, mobile-readable. Put 1 to 3 relevant contextual emojis at the end of the title (e.g. 'Techno Gamerz ne GTA 6 khela 😭🔥', 'Ye kya ho gaya bhai 😂💀').\n"
+                       "    * Funny/Comedy: 😂 💀 🤣 | Shock: 😳 😨 👀 | Gaming/Action: 🔥 ⚡ 🎮 | Dark Humour: ☠️ 🥶 🌑 | Emotional: 🥀 ❤️‍🩹 | Achievement: 💯 🏆\n"
+                       "  - HOOK: Follow the main hook rule above — 3 to 7 words (max 40 chars), sentence-case (never ALL CAPS), punchy question / curiosity gap / stake without spoiling the ending, and optional 1 contextual emoji at the end from the allowed list (most hooks have none).\n"
                        "  - DESCRIPTION: 1 or 2 short sentences in natural Hinglish explaining what happened. Zero emojis.\n"
                        "  - HASHTAGS: 4 to 7 specific tags without # (e.g. creator name, game, topic). No generic spam.\n"
                        "  - BANNED: Never use generic clickbait like 'WAIT FOR IT', 'Loud moment', or 'Watch till end'. Every hook and title must directly quote dialogue or name the specific in-game / stream event.\n"
@@ -143,9 +136,8 @@ HINDI_HINGLISH_NOTE = ("- LANGUAGE & TONE: The speaker uses Hindi or Hinglish.\n
 
 ENGLISH_NOTE = ("- LANGUAGE & TONE: The video is in English.\n"
                 "  - TITLE: 35 to 60 characters MAX. Short, punchy, mobile-readable. Put 1 to 3 relevant contextual emojis at the end of the title.\n"
-                "  - EMOJIS: Use emojis ONLY in the title! NEVER put emojis in the hook or description.\n"
                 "    * Funny: 😂 💀 🤣 | Shock: 😳 😨 👀 | Action: 🔥 ⚡ 🎮 | Dark humour: ☠️ 🥶 🌑 | Emotional: 🥀 ❤️‍🩹 | Achievement: 💯 🏆\n"
-                "  - HOOK: At most 5 words, ALL CAPS, zero emojis.\n"
+                "  - HOOK: Follow the main hook rule above — 3 to 7 words (max 40 chars), sentence-case (never ALL CAPS), punchy question / curiosity gap / stake without spoiling the ending, and optional 1 contextual emoji at the end from the allowed list (most hooks have none).\n"
                 "  - DESCRIPTION: 1 or 2 short sentences explaining the highlight. Zero emojis.\n"
                 "  - BANNED: Never use generic clickbait like 'WAIT FOR IT', 'Loud moment', or 'Watch till end'. Every hook and title must directly quote dialogue or name the specific in-game / stream event.\n"
                 "  - REPETITION: Every clip must have a unique title structure, hook, and emoji set.\n")
@@ -508,7 +500,7 @@ def _phonetic_match(old: str, new: str, cutoff: float) -> bool:
 
 def _same_word(old, new, mixed=False):
     """A caption fix may respell a word or turn it into digits. It may not swap in different words."""
-    if mixed and _phonetic_match(old, new, 0.45):
+    if _phonetic_match(old, new, 0.45 if mixed else 0.52):
         return True
     a, b = re.sub(r"[\W_]", "", old.lower()), re.sub(r"[\W_]", "", new.lower())
     return (not b) or (any(ch.isdigit() for ch in b) and len(new) <= 12) or difflib.SequenceMatcher(None, a, b).ratio() >= 0.45

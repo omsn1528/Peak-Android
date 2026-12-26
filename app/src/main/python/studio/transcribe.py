@@ -45,7 +45,7 @@ def _compress_for_gemini(wav_data: bytes) -> tuple[bytes, str]:
             w_p.write_bytes(wav_data)
             rc, _ = android_bridge.run_ffmpeg(
                 ["ffmpeg", "-y", "-v", "error", "-i", str(w_p),
-                 "-c:a", "libopus", "-b:a", "24k", "-application", "voip", str(o_p)]
+                 "-c:a", "libopus", "-b:a", "48k", "-application", "audio", str(o_p)]
             )
             if rc == 0 and o_p.is_file() and o_p.stat().st_size > 200:
                 return o_p.read_bytes(), "audio/ogg"
@@ -233,9 +233,10 @@ def _snap_window(words: list[dict], samples, dur: float) -> list[dict]:
     mask, islands = _speech_mask(samples, dur)
     if not islands:
         return words
-    lag = _best_lag(words, mask, dur)
-    if abs(lag) >= 0.06:
-        words = [
+    n_mask = len(mask)
+    lag = _best_lag(words, mask, dur, max_shift=1.2)
+    if abs(lag) >= 0.06 and n_mask:
+        shifted = [
             {
                 "w": w["w"],
                 "s": max(0.0, min(dur - 0.06, w["s"] + lag)),
@@ -243,8 +244,11 @@ def _snap_window(words: list[dict], samples, dur: float) -> list[dict]:
             }
             for w in words
         ]
+        s_hits = sum(1 for w in shifted if mask[min(n_mask - 1, max(0, int(((w["s"] + w["e"]) * 0.5) * 50)))])
+        o_hits = sum(1 for w in words if mask[min(n_mask - 1, max(0, int(((w["s"] + w["e"]) * 0.5) * 50)))])
+        if s_hits > o_hits:
+            words = shifted
     words = _cap_word_durations(words, dur)
-    n_mask = len(mask)
     v_start, v_end = islands[0][0], islands[-1][1]
     w_start, w_end = words[0]["s"], words[-1]["e"]
     hits = sum(1 for w in words if any(a - 0.14 <= w["s"] <= b + 0.08 for a, b in islands))
@@ -254,7 +258,7 @@ def _snap_window(words: list[dict], samples, dur: float) -> list[dict]:
     shift_err = max(abs(w_start - v_start), abs(w_end - v_end))
     # Only replace original word timings when they are genuinely misaligned with voiced speech.
     if good_ratio >= 0.70 and mid_ratio >= 0.62:
-        if shift_err > 0.22 and abs(w_start - v_start) <= 0.60 and abs(w_end - v_end) <= 0.60:
+        if shift_err > 0.12 and abs(w_start - v_start) <= 0.90 and abs(w_end - v_end) <= 0.90:
             w_span = max(0.2, w_end - w_start)
             v_span = max(0.2, v_end - v_start)
             scale = max(0.75, min(1.30, v_span / w_span))
@@ -352,12 +356,16 @@ def _transcribe_gemini(samples, wav_data: bytes, offset_s: float, chunk_dur: flo
     b64 = base64.b64encode(audio_bytes).decode("ascii")
     lang_note = (
         "Detect whether the audio is English or Hindi/Hinglish. "
-        "For Hindi speech, write words cleanly in natural conversational Hinglish using Latin letters (e.g. 'kya', 'bhai', 'samajh') and keep English technical terms in English."
+        "CRITICAL SPELLING RULE: Write ALL English words (including everyday words like 'week', 'very', 'wait', 'video', 'work', 'first') in standard dictionary English spelling — NEVER phonetic misspellings like 'veek', 'vait', 'ebiliti', or 'phokas'. "
+        "For Hindi words, use natural conversational Hinglish in Latin letters (e.g. 'kya', 'bhai', 'nahi', 'samajh')."
         if lang in ("auto", "hi", "")
-        else f"Spoken language: {lang}."
+        else (
+            f"Spoken language: {lang}. "
+            "CRITICAL SPELLING RULE: Write ALL English words (including everyday words like 'week', 'very', 'wait', 'video', 'work', 'first') in standard dictionary English spelling — NEVER phonetic misspellings like 'veek', 'vait', 'ebiliti', or 'phokas'."
+        )
     )
     prompt = (
-        f"Transcribe every spoken word in this {chunk_dur:.1f}-second audio clip with exact start and end timestamps (in seconds from 0.00 to {chunk_dur:.1f}). "
+        f"Transcribe every spoken word verbatim in this {chunk_dur:.1f}-second audio clip with exact start and end timestamps (in seconds from 0.00 to {chunk_dur:.1f}). "
         f"{lang_note} "
         'Return ONLY a JSON array: [{"w": "word", "s": 0.12, "e": 0.45}, ...]. '
         "Timestamps must strictly match when each word is spoken."
@@ -369,11 +377,11 @@ def _transcribe_gemini(samples, wav_data: bytes, offset_s: float, chunk_dur: flo
                 {"inline_data": {"mime_type": mime, "data": b64}},
             ]
         }],
-        "generationConfig": {"temperature": 0.1},
+        "generationConfig": {"temperature": 0.0},
     }
     payload = {
         "contents": plain_payload["contents"],
-        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1},
+        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.0},
     }
     r = None
     tried: set[str] = set()

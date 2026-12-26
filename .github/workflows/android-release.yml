@@ -120,7 +120,7 @@ jobs:
             CERT_OUT=$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK")
             echo "$CERT_OUT"
             SIGNED_CERT=$(echo "$CERT_OUT" | sed -n 's/.*SHA-256 digest:\s*//p' | head -n1 | tr -d ':\r\n ' | tr '[:upper:]' '[:lower:]')
-            SIGNED_NAME="PeakExe-v${VER_NAME}-b${VER_CODE}.apk"
+            SIGNED_NAME="PeakExe-v${VER_NAME}-64bit-arm64-v8a.apk"
             OUT="release-artifacts/${SIGNED_NAME}"
             cp "$APK" "$OUT"
             SIGNED_SIZE=$(stat -c%s "$OUT")
