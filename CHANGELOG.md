@@ -2,6 +2,17 @@
 
 All notable changes to **PeakExe for Android** are documented in this file.
 
+## [1.2.2] - 2026-12-26
+
+### Fixed
+- **Subtitle sync & sticking:** Capped word durations (`MAX_WORD_DUR`), expired active highlights at `w_end + 0.12s`, tightened `CAPTION_LEAD`, eliminated duplicate STT passes, and added a `facecam.py` degenerate corner-box guard.
+- **Gemini 404 & YouTube quality:** Added automatic `gemini-3.5-flash-lite` fallback for deprecated `gemini-2.5-flash` and enforced `480p`/`720p`/`1080p` quality caps.
+- **In-app APK updater & changelog:** Switched to `PackageInstaller.Session` for reliable in-place updates on Android 12/MIUI, sped up downloads with a 256 KB buffer, and fixed per-version changelog generation.
+
+### Added
+- **Intelligent Auto Style & Settings:** Smart AI/heuristic planner for music, effects, and SFX (only where they fit) with a dedicated **Auto Style** Settings screen.
+- **Refreshed UI & Navigation:** Light warm Settings vertical list → full-page detail navigation, upgraded Sidebar drawer, instant mobile layout, and `OPEN`/`EXIT` notification buttons.
+
 ## [1.2.1] - 2026-12-25
 
 ### Fixed

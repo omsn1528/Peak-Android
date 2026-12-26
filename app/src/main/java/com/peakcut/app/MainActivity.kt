@@ -2,10 +2,14 @@ package com.peakcut.app
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
@@ -559,6 +563,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        try { unregisterReceiver(installStatusReceiver) } catch (_: Exception) {}
         if (currentRef?.get() === this) {
             currentRef = null
         }
@@ -795,20 +800,81 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun launchApkInstaller(apkFile: File) {
-        try {
-            val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", apkFile)
-            val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    private val installStatusAction = "com.peakcut.app.APK_INSTALL_STATUS"
+
+    private val installStatusReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val status = intent?.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+                ?: PackageInstaller.STATUS_FAILURE
+            when (status) {
+                PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                    @Suppress("DEPRECATION")
+                    val confirmIntent: Intent? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        intent?.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+                    } else {
+                        intent?.getParcelableExtra(Intent.EXTRA_INTENT)
+                    }
+                    if (confirmIntent != null) {
+                        confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        try { startActivity(confirmIntent) } catch (_: Exception) {}
+                    }
+                }
+                PackageInstaller.STATUS_SUCCESS -> {
+                    Toast.makeText(this@MainActivity, "PeakExe updated!", Toast.LENGTH_SHORT).show()
+                }
+                else -> {
+                    val msg = intent?.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "App not installed (code $status)"
+                    emitUpdateProgress("error", 0, 0, 0, "Install failed: $msg")
+                    Toast.makeText(this@MainActivity, "Install failed: $msg", Toast.LENGTH_LONG).show()
+                }
             }
-            startActivity(installIntent)
-        } catch (e: Exception) {
-            Toast.makeText(
-                this,
-                "Could not launch APK installer: ${e.message ?: e.javaClass.simpleName}",
-                Toast.LENGTH_LONG
-            ).show()
+        }
+    }
+
+    @Volatile
+    private var installReceiverRegistered = false
+
+    private fun launchApkInstaller(apkFile: File) {
+        thread(name = "PeakExeSessionInstall", isDaemon = true) {
+            try {
+                if (!installReceiverRegistered) {
+                    val filter = IntentFilter(installStatusAction)
+                    ContextCompat.registerReceiver(this, installStatusReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+                    installReceiverRegistered = true
+                }
+                val installer = packageManager.packageInstaller
+                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+                params.setSize(apkFile.length())
+                val sessionId = installer.createSession(params)
+                installer.openSession(sessionId).use { session ->
+                    session.openWrite("package", 0, apkFile.length()).use { out ->
+                        apkFile.inputStream().use { inp -> inp.copyTo(out, 256 * 1024) }
+                        session.fsync(out)
+                    }
+                    val statusIntent = Intent(installStatusAction).setPackage(packageName)
+                    val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or
+                        (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+                    val callback = PendingIntent.getBroadcast(this, sessionId, statusIntent, piFlags)
+                    session.commit(callback.intentSender)
+                }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    try {
+                        val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", apkFile)
+                        val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(uri, "application/vnd.android.package-archive")
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(installIntent)
+                    } catch (e: Exception) {
+                        Toast.makeText(
+                            this,
+                            "Could not launch APK installer: ${e.message ?: e.javaClass.simpleName}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
         }
     }
 
