@@ -549,31 +549,42 @@ img.av{object-fit:cover}
 .accrow .pill.ok i{width:6px;height:6px;border-radius:50%;background:currentColor}
 .accrow .btn.ghost{color:var(--dim)}.accrow .btn.ghost:hover{color:var(--bad);background:var(--bad-soft)}
 @media (max-width:560px){.apphead{flex-wrap:wrap}.apphead .appact{flex-basis:100%;justify-content:flex-start}.accrow{flex-wrap:wrap;row-gap:6px}.acctx{flex-basis:calc(100% - 48px)}.accrow .pill{margin-left:48px}.accrow .btn{margin-left:auto}}
-/* ---- Redesigned Settings Dashboard (PeakExe Warm Palette) ---- */
-.set-dash{background:var(--bg);color:var(--text);border-radius:20px;padding:4px 0}
-.set-dash-head{margin-bottom:20px;padding-bottom:14px;border-bottom:1px solid var(--line);display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.set-dash-head h1{font-size:24px;font-weight:700;letter-spacing:-.02em;color:var(--brand-ink);margin:0}
-.set-dash-head p{font-size:13px;color:var(--dim);margin-top:4px}
-.set-dash .set-layout{display:grid;grid-template-columns:252px minmax(0,1fr);gap:24px;align-items:start}
-.set-dash .set-nav{position:sticky;top:16px;display:flex;flex-direction:column;gap:4px;background:var(--muted);padding:12px;border-radius:18px;border:1px solid var(--line)}
-.set-nav-grp{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);padding:10px 10px 4px}
-.set-nav-grp:first-child{padding-top:4px}
-.set-dash .set-link{display:flex;gap:11px;align-items:center;padding:10px 12px;border-radius:12px;color:var(--dim);text-decoration:none;transition:background-color .15s ease,color .15s ease}
-.set-dash .set-link svg{flex:none;width:18px;height:18px;margin-top:0;color:var(--brand-deep)}
-.set-dash .set-link .set-lk-t{flex:1;min-width:0}
-.set-dash .set-link b{display:block;font-size:13.5px;font-weight:600;color:var(--text)}
-.set-dash .set-link small{display:block;font-size:11.5px;color:var(--faint);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.set-dash .set-link:hover{background:#fff;color:var(--brand-ink)}
-.set-dash .set-link.on{background:var(--brand-soft);border:1px solid var(--brand-line)}
-.set-dash .set-link.on b{color:var(--brand-ink)}
-.set-badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap;background:#fff;color:var(--dim);border:1px solid var(--line-2)}
+/* ---- Settings Vertical List + Full-Page Detail (Light Warm Palette) ---- */
+.set-page{max-width:720px;margin:0 auto;padding:4px 0 28px}
+.set-hero{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:18px;background:var(--brand-soft);border:1px solid var(--brand-line);margin-bottom:16px}
+.set-hero-ic{width:46px;height:46px;border-radius:14px;background:#fff;border:1px solid var(--brand-line);color:var(--brand);display:grid;place-items:center;flex:none}
+.set-hero-ic svg{width:22px;height:22px}
+.set-hero-t{flex:1;min-width:0}
+.set-hero-t b{display:block;font-size:16px;font-weight:700;color:var(--brand-ink)}
+.set-hero-t small{display:block;font-size:13px;color:var(--dim);margin-top:2px}
+.set-list{display:flex;flex-direction:column;gap:10px}
+.set-item{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;background:#fff;border:1px solid var(--line);color:var(--text);text-decoration:none;transition:border-color .15s ease,background-color .15s ease}
+.set-item:hover,.set-item:active{background:var(--brand-soft);border-color:var(--brand-line)}
+.set-item-ic{width:42px;height:42px;border-radius:12px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;flex:none}
+.set-item-ic svg{width:20px;height:20px}
+.set-item-t{flex:1;min-width:0}
+.set-item-t b{display:block;font-size:15px;font-weight:600;color:var(--brand-ink)}
+.set-item-t small{display:block;font-size:12.5px;color:var(--dim);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.set-item-chev{color:var(--faint);flex:none;display:grid;place-items:center}
+.set-item-chev svg{width:18px;height:18px}
+.set-badge{font-size:11.5px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap;background:var(--muted);color:var(--dim);border:1px solid var(--line-2)}
 .set-badge.ok{background:var(--good-soft);color:var(--good);border-color:transparent}
 .set-badge.acc{background:var(--brand-soft);color:var(--brand-deep);border-color:var(--brand-line)}
-.set-dash .set-body{min-width:0;animation:rise .2s ease both}
-.set-dash .set-sec{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:16px}
-.set-dash .set-sec h2{font-size:17px;font-weight:700;color:var(--brand-ink);margin-bottom:6px}
-.set-dash .set-sec .help,.set-dash .sub{color:var(--dim)}
-.set-dash-foot{margin-top:8px;text-align:center;font-size:12px;color:var(--faint);padding-top:12px}
+.set-det-head{display:flex;align-items:center;gap:12px;padding:0 0 14px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+.set-back{width:38px;height:38px;border-radius:12px;border:1px solid var(--line-2);background:#fff;color:var(--brand-ink);display:grid;place-items:center;cursor:pointer;flex:none}
+.set-back:hover,.set-back:active{background:var(--muted)}
+.set-back svg{width:18px;height:18px}
+.set-det-titles{flex:1;min-width:0}
+.set-det-titles h2{font-size:19px;font-weight:700;color:var(--brand-ink);margin:0}
+.set-det-titles p{font-size:12.5px;color:var(--dim);margin-top:2px}
+.set-det-ic{width:40px;height:40px;border-radius:12px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;flex:none}
+.set-body{min-width:0;animation:rise .18s ease both}
+.set-page .set-sec{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px}
+.set-page .set-sec h2{font-size:16px;font-weight:700;color:var(--brand-ink);margin-bottom:4px;padding-left:10px;border-left:3px solid var(--brand)}
+.set-page .set-sec .help,.set-page .sub{color:var(--dim)}
+.ai-prov-chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin-bottom:4px}
+.ai-prov-chip{display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 12px;border-radius:12px;background:#fff;border:1px solid var(--line-2);color:var(--text);font-size:13.5px;font-weight:600;cursor:pointer;transition:border-color .15s ease,background-color .15s ease}
+.ai-prov-chip.on{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-ink)}
 /* Zernio & Connected Apps Cards */
 .zn-card-dark{background:var(--brand-soft);border:1px solid var(--brand-line);border-radius:18px;padding:18px;display:grid;gap:14px}
 .zn-card-dark h3{color:var(--brand-ink)!important}
@@ -595,15 +606,6 @@ img.av{object-fit:cover}
 .as-chip{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:10px;background:#fff;border:1px solid var(--line-2);color:var(--text);font-size:12.5px;font-weight:500;cursor:pointer}
 .as-chip input{accent-color:var(--brand)}
 .as-chip:has(input:checked){background:var(--brand-soft);border-color:var(--brand);color:var(--brand-ink)}
-@media (max-width:860px){
-  .set-dash{padding:0}
-  .set-dash .set-layout{grid-template-columns:1fr;gap:14px}
-  .set-dash .set-nav{position:static;flex-direction:row;overflow-x:auto;padding:8px;gap:6px;scrollbar-width:none}
-  .set-dash .set-nav::-webkit-scrollbar{display:none}
-  .set-nav-grp{display:none}
-  .set-dash .set-link{flex:none;padding:8px 12px}
-  .set-dash .set-link small{display:none}
-}
 .savebar{position:sticky;bottom:16px;z-index:4;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 16px;margin-top:8px;border-radius:14px;background:var(--brand-ink);color:#F4ECE6;opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity .2s ease,transform .2s ease}
 .savebar.on{opacity:1;transform:none;pointer-events:auto}
 .savebar>span{flex:1;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500}
@@ -4255,7 +4257,7 @@ function go(v, tab, fromHistory) {
   if (v !== "studio") stuStop();
   S.view = v; if (tab) S.ctab = tab; else if (!v.startsWith("c:")) S.ctab = "clips";
   if (v === "settings" && tab === "templates") v = "styles";                  // old links
-  if (v === "settings") S.stab = setTabs().some(x => x[0] === tab) ? tab : setTabs()[0][0];
+  if (v === "settings") S.stab = setTabs().some(x => x[0] === tab) ? tab : "";
   if (v === "styles") S.styv = tab || ""; else S.tplEdit = null;
   if (v === "styles" && !tab) S.tplEdit = null;
   if (v === "campaigns") S.cpv = tab && tab !== "clips" ? tab : S.cpv && !fromHistory ? S.cpv : "find";
@@ -7152,14 +7154,14 @@ const setTabs = () => {
   const updCls = u.has_update ? "acc" : "ok";
   return [
     ...(S.status.user?.is_admin ? [
-      ["ai", "AI", "bolt", "Providers, models & AI preferences", "PREFERENCES"],
-      ["apps", "Connected Apps", "plug", "Social platforms & upload connections", "PREFERENCES", connCnt ? `${connCnt} Connected` : "", connCnt ? "ok" : ""],
-      ["autostyle", "Auto Style", "palette", "Smart effects, SFX, music & AI rules", "PREFERENCES", "AI", "acc"],
-      ["storage", "Storage", "folder", "Cache, assets & disk usage", "PREFERENCES"]
+      ["ai", "AI", "bolt", "Add your AI key and choose models"],
+      ["apps", "Connected Apps", "plug", "YouTube, Instagram, TikTok & more", connCnt ? `${connCnt} Connected` : "", connCnt ? "ok" : ""],
+      ["autostyle", "Auto Style", "palette", "Set your preferred style & smart enhancements"],
+      ["storage", "Storage", "folder", "Manage files and cache"]
     ] : []),
-    ...(S.status.user?.is_admin ? [["logs", "Logs & Diagnostics", "list", "App logs, troubleshooting & system health", "SYSTEM"]] : []),
-    ["updates", "Updates & App", "down", "Version, updates & app preferences", "SYSTEM", updTxt, updCls],
-    ...(S.status.user?.is_admin ? [["feedback", "Send Feedback", "bug", "Report issues or suggest improvements", "SYSTEM"]] : [])
+    ...(S.status.user?.is_admin ? [["logs", "Logs & Diagnostics", "list", "View logs and troubleshoot"]] : []),
+    ["updates", "Updates & App", "down", "Check for updates", updTxt, updCls],
+    ...(S.status.user?.is_admin ? [["feedback", "Send Feedback", "bug", "Help us improve PeakExe"]] : [])
   ];
 };
 function aiHints() {
@@ -7174,32 +7176,50 @@ function aiHints() {
 async function drawSettings() {
   const box = $("#sform"); if (!box) return;
   const tabs = setTabs();
-  const tab = (tabs.some(x => x[0] === S.stab) ? S.stab : tabs[0][0]), me = S.status.user;
+  const tab = tabs.some(x => x[0] === S.stab) ? S.stab : "", me = S.status.user;
+  if (!tab) {
+    const listHtml = tabs.map(([k, l, i, h, badge, bcls]) => `<a href="${pathFor("settings", k)}" class="set-item" data-act="settab" data-k="${k}">
+      <span class="set-item-ic">${ic(i)}</span>
+      <span class="set-item-t"><b>${esc(l)}</b><small>${esc(h)}</small></span>
+      ${badge ? `<span class="set-badge ${bcls || ""}">${esc(badge)}</span>` : ""}
+      <span class="set-item-chev">${ic("arrowr")}</span>
+    </a>`).join("");
+    box.innerHTML = `<div class="set-page">
+      <div class="set-hero"><span class="set-hero-ic">${ic("film")}</span><span class="set-hero-t"><b>Personalize your PeakExe experience</b><small>Connect services, manage storage and more.</small></span></div>
+      <div class="set-list" role="navigation" aria-label="Settings categories">${listHtml}</div>
+    </div>`;
+    return;
+  }
   const activeTabMeta = tabs.find(x => x[0] === tab) || tabs[0];
-  let lastGrp = "";
-  const navHtml = tabs.map(([k, l, i, h, grp, badge, bcls]) => {
-    const grpHdr = grp && grp !== lastGrp ? `<div class="set-nav-grp">${esc(grp)}</div>` : "";
-    lastGrp = grp || lastGrp;
-    return `${grpHdr}<a href="${pathFor("settings", k)}" class="set-link ${k === tab ? "on" : ""}" data-act="settab" data-k="${k}">${ic(i)}<span class="set-lk-t"><b>${l}</b><small>${h}</small></span>${badge ? `<span class="set-badge ${bcls || ""}">${esc(badge)}</span>` : ""}</a>`;
-  }).join("");
-  box.innerHTML = `<div class="set-dash"><div class="set-dash-head"><div><h1>Settings</h1><p>Personalize your PeakExe experience</p></div></div>
-    <div class="set-layout"><nav class="set-nav" aria-label="Settings sections">${navHtml}</nav>
-    <div class="set-body" id="setbody"><div class="set-load">Loading…</div></div></div>
-    <div class="set-dash-foot">PeakExe • Settings • ${esc(activeTabMeta[1])}</div></div>`;
+  box.innerHTML = `<div class="set-page">
+    <div class="set-det-head">
+      <button type="button" class="set-back" data-act="setback" aria-label="Back to Settings" title="Back to Settings"><span style="display:inline-grid;transform:scaleX(-1)">${ic("arrowr")}</span></button>
+      <div class="set-det-titles"><h2>${esc(activeTabMeta[1])}</h2><p>${esc(activeTabMeta[3])}</p></div>
+      <span class="set-det-ic">${ic(activeTabMeta[2])}</span>
+    </div>
+    <div class="set-body" id="setbody"><div class="set-load">Loading…</div></div>
+  </div>`;
   const body = $("#setbody");
   try {
     if (tab === "ai") {
       const k = S.ai = await api("/api/ai");
-      body.innerHTML = `<section class="set-sec"><h2>AI</h2><p class="help">PeakCut uses an AI model to pick the moments worth clipping and to write hooks, titles and captions. Use your own key from any of these services. You pay that service directly. Without a key, clips are picked by loudness.</p>
-          <div class="ai-state">${k.ready ? `<span class="pill ok">${ic("check")}Ready</span><span class="sub">${esc(k.label)} · ${esc(k.models[0] || "")}</span>` : `<span class="pill warn">Not set up</span><span class="sub">Choose a service, paste your key and pick a model.</span>`}</div>
+      body.innerHTML = `<div class="set-hero"><span class="set-hero-ic">${ic("bolt")}</span><span class="set-hero-t"><b>Powerful AI Editing</b><small>Add your AI key to let PeakExe pick the best moments and write clean captions.</small></span></div>
+        <section class="set-sec"><h2>Choose Provider</h2><p class="help">Select your preferred AI provider</p>
           <div class="ai-form">
             <label class="f">AI service<select id="ai_provider">${k.providers.map(x => `<option value="${esc(x.id)}" ${x.id === k.provider ? "selected" : ""}>${esc(x.label)}</option>`).join("")}</select></label>
+          </div></section>
+        <section class="set-sec"><h2>Add API Key</h2><p class="help">Paste your key — it stays on this device and is never shared.</p>
+          <div class="ai-form">
             <label class="f">Key<input id="ai_key" type="password" autocomplete="off" spellcheck="false"><span class="hint" id="ai_keyhint"></span></label>
             <label class="f" id="ai_basewrap">Address<input id="ai_base" value="${esc(k.base_url || "")}" spellcheck="false"><span class="hint">Where the service answers. Only needed for a custom service.</span></label>
-            <label class="f">Model<span class="with"><input id="ai_model" list="ai_models" value="${esc(k.models.join(", "))}" spellcheck="false"><button class="btn" type="button" data-act="aimodels">Find models</button></span>
-              <datalist id="ai_models"></datalist><span class="hint">A fast, inexpensive model is the right choice. Add a second one after a comma to fall back on.</span></label>
           </div>
-          <div class="row" style="margin-top:20px"><button class="btn primary" data-act="aisave">Save and test</button>${k.ready ? `<button class="btn" data-act="aitest">Test again</button>` : ""}</div></section>`;
+          <div class="row" style="margin-top:14px"><button class="btn primary" data-act="aisave">${ic("check")}Save &amp; Test Key</button>${k.ready ? `<button class="btn" data-act="aitest">Test again</button>` : ""}</div></section>
+        <section class="set-sec"><h2>Available Models</h2><p class="help">A fast, inexpensive model is best. Add a fallback after a comma.</p>
+          <div class="ai-form">
+            <label class="f">Model<span class="with"><input id="ai_model" list="ai_models" value="${esc(k.models.join(", "))}" spellcheck="false"><button class="btn" type="button" data-act="aimodels">Find models</button></span><datalist id="ai_models"></datalist></label>
+          </div>
+          <div class="ai-state" style="margin-top:14px;margin-bottom:0">${k.ready ? `<span class="pill ok">${ic("check")}AI is ready to use!</span><span class="sub">${esc(k.label)} · ${esc(k.models[0] || "")}</span>` : `<span class="pill warn">Not set up</span><span class="sub">Choose a provider, paste your key, and tap Save.</span>`}</div>
+        </section>`;
       aiHints();
     }
     if (tab === "speech") {
@@ -10192,8 +10212,9 @@ document.addEventListener("click", async e => {
     if (a.startsWith("tpl") || a === "gotpls" || a === "cbopts" || a === "cbsave") return tplAct(a, d);
     if (a === "cdremake") { const v = $("#cd_tpl")?.value; if (!v) return;
       await send(`/api/jobs/${D.jid}/clips/${D.cid}/render`, {template: v}); toast("Making it again in this style. Posts wait for the new version.", "ok"); await tick(); return drawClipDlg(true); }
+    if (a === "setback") { e.preventDefault(); S.tplEdit = null; S.stab = ""; remember("settings", ""); return drawSettings(); }
     if (a === "settab") { e.preventDefault(); if (S.tplEdit?.dirty && !await ask("Leave without saving?", "Your changes to this style are lost.", "Leave", true)) return;
-      S.tplEdit = null; S.stab = d.k; remember("settings", d.k); return drawSettings(); }
+      S.tplEdit = null; S.stab = d.k; remember("settings", d.k); $("#view")?.closest("main")?.scrollTo(0, 0); return drawSettings(); }
     if (a === "riseclip") {
       b.disabled = true;
       try {
