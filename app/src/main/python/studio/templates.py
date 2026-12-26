@@ -156,6 +156,7 @@ DEFAULT_ID = "b-bounce"
 _BY_ID = {t["id"]: t for t in BUILTIN}
 
 AUTO_INTENSITIES = ("subtle", "medium", "high")
+RENDER_SPEEDS = ("auto", "fast", "balanced", "quality")
 AUTO_EFFECTS = ("zoom_punch", "shake", "flash", "slow_motion", "speed_up")
 AUTO_SFX_GROUPS = {
     "Reactions": ("ding", "bong", "glass-ting", "wrong", "huh", "bell", "ding-ding", "tick-tock", "sad-trombone"),
@@ -172,6 +173,7 @@ AUTO_STYLE_DEFAULTS = {
     "use_ai": True,
     "music_volume": 0.16,
     "sfx_volume": 0.45,
+    "render_speed": "auto",
 }
 
 
@@ -182,6 +184,9 @@ def clean_auto_settings(raw) -> dict:
     intensity = str(r.get("intensity", d["intensity"]) or d["intensity"]).strip().lower()
     if intensity not in AUTO_INTENSITIES:
         intensity = d["intensity"]
+    render_speed = str(r.get("render_speed", d["render_speed"]) or d["render_speed"]).strip().lower()
+    if render_speed not in RENDER_SPEEDS:
+        render_speed = d["render_speed"]
     try:
         mvol = max(0.0, min(0.6, float(r.get("music_volume", d["music_volume"]))))
     except (TypeError, ValueError):
@@ -200,6 +205,45 @@ def clean_auto_settings(raw) -> dict:
         "use_ai": bool(r.get("use_ai", d["use_ai"])),
         "music_volume": round(mvol, 2),
         "sfx_volume": round(svol, 2),
+        "render_speed": render_speed,
+    }
+
+
+def hardware_profile() -> dict:
+    """Detect device CPU/RAM/ABI/MediaCodec capabilities and recommend a render speed tier."""
+    import os
+    import struct
+    cores = int(os.cpu_count() or 4)
+    is_64bit = struct.calcsize("P") == 8
+    ram_gb = 0.0
+    try:
+        with open("/proc/meminfo", encoding="utf-8") as fh:
+            for ln in fh:
+                if ln.startswith("MemTotal:"):
+                    kb = int(ln.split()[1])
+                    ram_gb = round(kb / (1024 * 1024), 1)
+                    break
+    except Exception:
+        pass
+    mediacodec = False
+    try:
+        from . import android_bridge
+        if android_bridge.is_android():
+            mediacodec = bool(android_bridge.mediacodec_ok())
+    except Exception:
+        pass
+    if not is_64bit or (ram_gb and ram_gb <= 3.2) or cores <= 4:
+        detected = "fast"
+    elif ram_gb >= 5.5 and cores >= 8 and mediacodec:
+        detected = "quality"
+    else:
+        detected = "balanced"
+    return {
+        "detected": detected,
+        "cores": cores,
+        "ram_gb": ram_gb,
+        "is_64bit": is_64bit,
+        "mediacodec": mediacodec,
     }
 
 

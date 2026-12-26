@@ -7316,9 +7316,11 @@ async function drawSettings() {
         add_sfx: true, sfx_volume: 0.45,
         add_effects: true,
         change_styles: true, switch_style: false,
-        intensity: "medium", use_ai: true
+        intensity: "medium", use_ai: true, render_speed: "auto"
       };
       const cfg = Object.assign({}, defAs, await api("/api/autostyle").catch(() => ({})));
+      const hw = cfg.hardware || {};
+      const hwLabel = hw.detected ? `${hw.detected[0].toUpperCase() + hw.detected.slice(1)} · ${hw.cores || "?"} cores${hw.ram_gb ? ` · ${hw.ram_gb} GB RAM` : ""}${hw.mediacodec ? " · MediaCodec HW" : ""}` : "auto-detected";
       const mPct = Math.round((Number(cfg.music_volume ?? 0.16)) * 100);
       const sPct = Math.round((Number(cfg.sfx_volume ?? 0.45)) * 100);
       body.innerHTML = `<section class="set-sec"><h2>Auto Style Intelligence</h2>
@@ -7345,6 +7347,12 @@ async function drawSettings() {
             <label class="as-row"><span class="as-row-t"><b>Add SFX &amp; reactions</b><small>Reactions (Ding, Bong, Glass ting, Wrong, Huh?, Bell, Ding ding, Tick tock, Sad horn), Transitions (Glitch, Scratch, Swoop up/down, Whoosh, Riser), and Pops &amp; clicks</small></span><label class="sw"><input type="checkbox" id="as_sfx" ${cfg.add_sfx ? "checked" : ""}></label></label>
             <div class="as-row"><span class="as-row-t"><b>SFX volume</b><small>Accent level for reactions &amp; transitions</small></span>
               <div style="display:flex;align-items:center;gap:10px"><input type="range" id="as_svol" min="10" max="100" value="${sPct}" oninput="this.nextElementSibling.textContent=this.value+'%'"><b style="min-width:36px;text-align:right">${sPct}%</b></div></div>
+          </div></section>
+        <section class="set-sec"><h2>Render Speed &amp; Hardware</h2>
+          <p class="help">Smart Auto detects your phone's CPU, RAM, and MediaCodec hardware encoder to balance speed and visual quality.</p>
+          <div class="as-grid">
+            <div class="as-row"><span class="as-row-t"><b>Render speed profile</b><small>Detected hardware: ${esc(hwLabel)}</small></span>
+              <select id="as_rspeed" style="width:auto;min-width:170px;padding:8px 10px">${[["auto", "Smart Auto (recommended)"], ["fast", "Fast (lighter blur)"], ["balanced", "Balanced"], ["quality", "High Quality"]].map(([v, l]) => `<option value="${v}" ${(cfg.render_speed || "auto") === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
           </div>
           <div class="row" style="margin-top:16px"><button type="button" class="btn primary" data-act="autostylesave">${ic("check")}Save Auto Style settings</button></div>
         </section>`;
@@ -10513,6 +10521,7 @@ document.addEventListener("click", async e => {
         add_effects: !!$("#as_fx")?.checked,
         add_sfx: !!$("#as_sfx")?.checked,
         sfx_volume: Number($("#as_svol")?.value || 45) / 100,
+        render_speed: $("#as_rspeed")?.value || "auto",
       };
       await send("/api/autostyle", payload, "PUT");
       toast("Auto Style settings saved.", "ok");

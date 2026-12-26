@@ -782,11 +782,33 @@ def _filter(layout, fg_h, facecam=None, fill=None):
         return (f"{head},split=2[a][b];[a]scale=16:16,drawbox=x=0:y=0:w=iw:h=ih:color=0x{colour}:t=fill,scale={W}:{H},setsar=1[bg];"
                 f"[b]scale={W}:{fg_h}:force_original_aspect_ratio=increase,crop={W}:{fg_h}[fg];"
                 f"[bg][fg]overlay=0:(H-h)/2,setsar=1[v0];")
+    speed = _effective_render_speed()
+    if speed == "fast":
+        bg_vf = f"[a]scale=90:160:force_original_aspect_ratio=increase,crop=90:160,boxblur=4:1,scale={W}:{H}[bg];"
+    elif speed == "balanced":
+        bg_vf = (f"[a]scale=135:240:force_original_aspect_ratio=increase,crop=135:240,boxblur=5:2,"
+                 f"scale={W}:{H},eq=brightness=-0.14:saturation=1.15[bg];")
+    else:
+        bg_vf = (f"[a]scale=180:320:force_original_aspect_ratio=increase,crop=180:320,boxblur=6:2,"
+                 f"scale={W}:{H},eq=brightness=-0.14:saturation=1.15[bg];")
     return (f"{head},split=2[a][b];"
-            f"[a]scale=180:320:force_original_aspect_ratio=increase,crop=180:320,boxblur=6:2,"
-            f"scale={W}:{H},eq=brightness=-0.14:saturation=1.15[bg];"
+            f"{bg_vf}"
             f"[b]scale={W}:{fg_h}:force_original_aspect_ratio=increase,crop={W}:{fg_h}[fg];"
             f"[bg][fg]overlay=0:(H-h)/2,setsar=1[v0];")
+
+
+def _effective_render_speed() -> str:
+    """Resolve user render_speed ('auto' -> smart hardware detection)."""
+    try:
+        pref = str(templates.get_auto_settings().get("render_speed") or "auto").strip().lower()
+    except Exception:
+        pref = "auto"
+    if pref in ("fast", "balanced", "quality"):
+        return pref
+    try:
+        return str(templates.hardware_profile().get("detected") or "balanced")
+    except Exception:
+        return "balanced"
 
 
 def _hook_y(layout, hook_y, facecam=None):
@@ -1092,7 +1114,8 @@ def _render_in(work: Path, src: Path, out_dir: Path, name: str, start, end, layo
         encoders.append(("mediacodec", ["yuv420p", "-c:v", "h264_mediacodec", "-b:v", "2800k"]))
     elif not android_bridge.is_android() and _qsv_ok is not False:
         encoders.append(("qsv", ["nv12", "-c:v", "h264_qsv", "-global_quality", "23", "-preset", "fast"]))
-    encoders.append(("x264", ["yuv420p", "-c:v", "libx264", "-crf", "23", "-preset", "veryfast", "-maxrate", "3500k", "-bufsize", "7000k"]))
+    x264_preset = "ultrafast" if _effective_render_speed() == "fast" else "veryfast"
+    encoders.append(("x264", ["yuv420p", "-c:v", "libx264", "-crf", "23", "-preset", x264_preset, "-maxrate", "3500k", "-bufsize", "7000k"]))
     err, ok = None, False
     for label, enc in encoders:
         if android_bridge.is_android():

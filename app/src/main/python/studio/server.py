@@ -2565,7 +2565,7 @@ def ai_get(request: Request):
 @app.get("/api/autostyle")
 def autostyle_get(request: Request):
     _admin(request)
-    return templates.get_auto_settings()
+    return {**templates.get_auto_settings(), "hardware": templates.hardware_profile()}
 
 
 @app.put("/api/autostyle")

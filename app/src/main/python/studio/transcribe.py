@@ -362,45 +362,73 @@ def _transcribe_gemini(samples, wav_data: bytes, offset_s: float, chunk_dur: flo
         'Return ONLY a JSON array: [{"w": "word", "s": 0.12, "e": 0.45}, ...]. '
         "Timestamps must strictly match when each word is spoken."
     )
-    payload = {
+    plain_payload = {
         "contents": [{
             "parts": [
                 {"text": prompt},
                 {"inline_data": {"mime_type": mime, "data": b64}},
             ]
         }],
+        "generationConfig": {"temperature": 0.1},
+    }
+    payload = {
+        "contents": plain_payload["contents"],
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1},
     }
     r = None
     tried: set[str] = set()
     cur = model
-    for attempt in range(4):
+    used_plain = False
+    max_attempts = len(ai.GEMINI_FALLBACK_MODELS) + 3
+    for attempt in range(max_attempts):
         tried.add(ai._gem(cur))
+        use_plain = False
         r = httpx.post(
             f"https://generativelanguage.googleapis.com/v1beta/models/{ai._gem(cur)}:generateContent",
             params={"key": key},
             json=payload,
             timeout=120,
         )
-        if r.status_code == 404 and ai._is_model_unavailable(r.text):
+        if r.status_code in (400, 422) and not ai._is_api_key_error(r.text):
+            # Models like gemini-3.5-transcribe reject responseMimeType: "application/json".
+            r = httpx.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{ai._gem(cur)}:generateContent",
+                params={"key": key},
+                json=plain_payload,
+                timeout=120,
+            )
+            use_plain = True
+        should_fb = (
+            (r.status_code == 404 and ai._is_model_unavailable(r.text))
+            or r.status_code in (429, 503)
+            or (r.status_code in (400, 422) and not ai._is_api_key_error(r.text))
+        )
+        if should_fb:
             fb = ai.next_gemini_fallback(cur, tried)
             if fb:
-                pxlog.log("warn", "stt", "gemini_model_fallback", "fallback", api_provider="gemini", http_status=404,
-                          context={"from": ai._gem(cur), "to": fb})
+                if r.status_code in (429, 503):
+                    wait = ai.asked_wait(r)
+                    time.sleep(min(float(wait), 3.0) if wait is not None else 1.5)
+                pxlog.log("warn", "stt", "gemini_model_fallback", "fallback", api_provider="gemini",
+                          http_status=r.status_code, context={"from": ai._gem(cur), "to": fb})
                 cur = fb
                 continue
-        if r.status_code in (429, 503) and attempt < 3:
-            time.sleep(1.5 * (attempt + 1))
-            continue
+            if r.status_code in (429, 503) and attempt < max_attempts - 1:
+                time.sleep(min(1.5 * (attempt + 1), 4.5))
+                continue
+        used_plain = use_plain
         break
     if r.status_code != 200:
         pxlog.log("error", "stt", "gemini_transcribe", "failed", api_provider="gemini", http_status=r.status_code, error_msg=r.text[:300])
     r.raise_for_status()
     txt = r.json()["candidates"][0]["content"]["parts"][0]["text"]
-    try:
-        items = json.loads(txt)
-    except ValueError:
+    if used_plain:
         items = ai._parse(txt)
+    else:
+        try:
+            items = json.loads(txt)
+        except ValueError:
+            items = ai._parse(txt)
     raw_words = _clean_words(items, 0.0, chunk_dur)
     return snap_words_to_audio(raw_words, samples, offset_s=offset_s, chunk_dur=chunk_dur)
 

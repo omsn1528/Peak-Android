@@ -24,6 +24,7 @@ import json
 import os
 import re
 import threading
+import time
 
 import httpx
 
@@ -485,10 +486,19 @@ def see(prompt: str, image: bytes, timeout: float | None = None) -> tuple[str, i
             tried.add(_gem(cur))
             r = httpx.post(f"{base_url()}/{_gem(cur)}:generateContent", json=body,
                            headers={"x-goog-api-key": key()}, timeout=timeout or 120)
-            if r.status_code == 404 and _is_model_unavailable(r.text):
+            should_fb = (
+                (r.status_code == 404 and _is_model_unavailable(r.text))
+                or r.status_code in (429, 503)
+                or (r.status_code in (400, 422) and not _is_api_key_error(r.text))
+            )
+            if should_fb:
                 fb = next_gemini_fallback(cur, tried)
                 if fb:
-                    pxlog.log("warn", "ai", "gemini_see_fallback", "fallback", http_status=404, context={"from": _gem(cur), "to": fb})
+                    if r.status_code in (429, 503):
+                        wait = asked_wait(r)
+                        time.sleep(min(float(wait), 3.0) if wait is not None else 1.5)
+                    pxlog.log("warn", "ai", "gemini_see_fallback", "fallback", http_status=r.status_code,
+                              context={"from": _gem(cur), "to": fb})
                     cur = fb
                     continue
             break
@@ -529,6 +539,11 @@ def _gem(model: str) -> str:
     return model.removeprefix("models/")
 
 
+def _is_api_key_error(text: str) -> bool:
+    low = (text or "").lower()
+    return "api key" in low or "api_key" in low
+
+
 def _is_model_unavailable(text: str) -> bool:
     low = (text or "").lower()
     return any(tok in low for tok in ("no longer available", "not found", "not_found", "deprecated", "retired"))
@@ -562,17 +577,25 @@ def _gemini(model, prompt, schema, timeout=None, temperature=0.4, images=None, a
     body = {"contents": [{"role": "user", "parts": media + [{"text": prompt}]}], "generationConfig": gen}
     r = httpx.post(url, json=body, headers=headers, timeout=timeout or 120)
     used_plain = False
-    if r.status_code in (400, 422) and "api key" not in r.text.lower() and "api_key" not in r.text.lower():
+    if r.status_code in (400, 422) and not _is_api_key_error(r.text):
         # Models like Gemma in the Gemini list support generateContent without responseSchema.
         plain = {"contents": [{"role": "user", "parts": media + [{"text": _wrapped(prompt, schema)}]}]}
         r = httpx.post(url, json=plain, headers=headers, timeout=timeout or 120)
         used_plain = True
-    if r.status_code == 404 and _is_model_unavailable(r.text):
+    should_fb = (
+        (r.status_code == 404 and _is_model_unavailable(r.text))
+        or r.status_code in (429, 503)
+        or (r.status_code in (400, 422) and not _is_api_key_error(r.text))
+    )
+    if should_fb:
         tried = set(_tried or ())
         tried.add(_gem(model))
         fb = next_gemini_fallback(model, tried)
         if fb:
-            pxlog.log("warn", "ai", "gemini_model_fallback", "fallback", http_status=404,
+            if r.status_code in (429, 503):
+                wait = asked_wait(r)
+                time.sleep(min(float(wait), 3.0) if wait is not None else 1.5)
+            pxlog.log("warn", "ai", "gemini_model_fallback", "fallback", http_status=r.status_code,
                       context={"from": _gem(model), "to": fb})
             return _gemini(fb, prompt, schema, timeout, temperature, images=images, audio=audio, thinking=thinking, _tried=tried)
     if r.status_code != 200:

@@ -2,6 +2,16 @@
 
 All notable changes to **PeakExe for Android** are documented in this file.
 
+## [1.2.4] - 2026-12-26
+
+### Fixed
+- **Faster clipping & download resilience:** Tightened Android `yt-dlp` retry caps, skipped redundant `section_direct` / `libx264` retries, used `h264_mediacodec` for clip trims with `libx264` fallback, and added 2s fail-fast on offline/DNS (`Errno 7`) and DRM errors.
+- **Gemini 400/429/503 & STT JSON recovery:** Preserved full API errors, stripped invalid `response_schema` on `400`, rotated models on `429`/`503`, and added safe JSON recovery in `transcribe.py`.
+- **Smart Hardware Render Speed:** Auto-detects CPU, RAM, 64-bit ABI, and `MediaCodec` to pick `Fast`, `Balanced`, or `High Quality` blur & encode presets (configurable in **Settings → Auto Style**).
+- **AI Model Dropdown & Diagnostics:** Replaced hidden `<datalist>` with a visible model dropdown + `+ Fallback` button, and fixed `pxlog.py` so bug reports never mask real errors with `APP_ERROR`.
+
+---
+
 ## [1.2.3] - 2026-12-26
 
 ### Fixed

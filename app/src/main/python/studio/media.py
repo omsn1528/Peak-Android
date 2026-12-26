@@ -12,6 +12,14 @@ from . import android_bridge, config, pxlog
 
 _SECTION_LOCK = __import__("threading").Lock()
 _JOB_DL_LOCKS: dict[str, object] = {}
+_SECTION_DIRECT_FAILED: set[str] = set()
+
+
+def _scrub_urls(text: str) -> str:
+    """Redact signed URLs and query blobs from ffmpeg errors so diagnostics keep the real error reason."""
+    s = re.sub(r"https?://\S+", "[url]", text or "")
+    s = re.sub(r"[A-Za-z0-9_\-]{32,}&(?:lsparams|lsig|expire|sig|signature)=\S*", "[signed-url]", s)
+    return s.strip()
 
 
 def _dl_lock(job_dir: Path):
@@ -79,7 +87,7 @@ def _yt(url, work):
         return work({})
     check_youtube(url)
     now = time.time()
-    tried, missing, last_err = 0, None, None
+    tried, missing, drm_hits, last_err = 0, None, 0, None
     for name, extra in _routes():
         if _ROUTE_REFUSED.get(name, 0) > now:
             continue
@@ -110,7 +118,13 @@ def _yt(url, work):
                 raise RuntimeError(NET_OFFLINE) from e
             if _NO_PICTURE.search(msg) or _DRM_PROTECTED.search(msg):
                 missing = missing or e
-                pxlog.log("warn", "download", f"yt_route_{name}", "retry_next", error_msg=msg[:160])
+                if _DRM_PROTECTED.search(msg):
+                    drm_hits += 1
+                    pxlog.log("warn", "download", f"yt_route_{name}", "drm_protected", error_msg=_scrub_urls(msg)[:160])
+                    if drm_hits >= 2:
+                        raise missing
+                    continue
+                pxlog.log("warn", "download", f"yt_route_{name}", "retry_next", error_msg=_scrub_urls(msg)[:160])
                 continue
             if _BOT_CHECK.search(msg) or _DATA_REFUSED.search(msg) or _RELOAD_OR_CHALLENGE.search(msg) or (extra.get("proxy") and _PROXY_DOWN.search(msg)):
                 _ROUTE_REFUSED[name] = time.time() + YT_PAUSE
@@ -201,7 +215,7 @@ def run(cmd, cwd=None, timeout=3600):
     if android_bridge.is_android() and Path(str(cmd[0])).name == "ffmpeg":
         rc, out = android_bridge.run_ffmpeg(cmd, cwd=cwd)
         if rc != 0:
-            raise RuntimeError(f"ffmpeg failed: {out[-1500:]}")
+            raise RuntimeError(f"ffmpeg failed: {_scrub_urls(out)[-1500:]}")
         return out
     try:
         p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8",
@@ -773,51 +787,73 @@ def download_section(url: str, out_dir: Path, stem: str, start: float, end: floa
         existing = next((p for p in job_dir.glob("source.*")
                          if p.suffix not in (".part", ".ytdl") and p.is_file() and p.stat().st_size > 10000), None)
         if not existing:
-            # 1) Try direct stream seek with frame-accurate video decode so audio & video start at exact `ss` (zero GOP slip)
-            try:
-                v_url, a_url, v_hdrs, a_hdrs = _extract_streams(url, h)
-                if v_url:
-                    vcodec = ["-c:v", "h264_mediacodec", "-b:v", "4500k", "-pix_fmt", "yuv420p"] if android_bridge.mediacodec_ok() else ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p"]
-                    v_hls = ".m3u8" in v_url.lower()
-                    if a_url:
-                        a_hls = ".m3u8" in a_url.lower()
-                        cmd = ["ffmpeg", "-y", "-v", "error",
-                               *_ffmpeg_headers_args(v_hdrs, is_hls=v_hls), "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", v_url,
-                               *_ffmpeg_headers_args(a_hdrs or v_hdrs, is_hls=a_hls), "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", a_url,
-                               "-map", "0:v:0", "-map", "1:a:0", "-vf", "setpts=PTS-STARTPTS", "-af", "asetpts=PTS-STARTPTS",
-                               *vcodec, "-c:a", "aac", "-b:a", "128k", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(piece)]
-                    else:
-                        cmd = ["ffmpeg", "-y", "-v", "error",
-                               *_ffmpeg_headers_args(v_hdrs, is_hls=v_hls), "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", v_url,
-                               "-vf", "setpts=PTS-STARTPTS", "-af", "asetpts=PTS-STARTPTS",
-                               *vcodec, "-c:a", "aac", "-b:a", "128k", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(piece)]
-                    try:
-                        run(cmd, timeout=180)
-                    except Exception:
-                        if vcodec[1] == "h264_mediacodec":
-                            sw = [x for x in cmd if x not in ("h264_mediacodec", "-b:v", "4500k")]
-                            idx = sw.index("-c:v") + 1
-                            sw[idx:idx] = ["libx264", "-preset", "ultrafast", "-crf", "20"]
-                            run(sw, timeout=180)
+            job_key = str(job_dir)
+            with _SECTION_LOCK:
+                skip_direct = job_key in _SECTION_DIRECT_FAILED
+            # 1) Try direct stream seek with frame-accurate video decode so audio & video start at exact `ss` (zero GOP slip).
+            #    Once it fails for a job, skip retrying direct seek on subsequent clips to avoid wasting minutes per clip.
+            if not skip_direct:
+                try:
+                    v_url, a_url, v_hdrs, a_hdrs = _extract_streams(url, h)
+                    if v_url:
+                        vcodec = ["-c:v", "h264_mediacodec", "-b:v", "4500k", "-pix_fmt", "yuv420p"] if android_bridge.mediacodec_ok() else ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p"]
+                        v_hls = ".m3u8" in v_url.lower()
+                        if a_url:
+                            a_hls = ".m3u8" in a_url.lower()
+                            cmd = ["ffmpeg", "-y", "-v", "error",
+                                   *_ffmpeg_headers_args(v_hdrs, is_hls=v_hls), "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", v_url,
+                                   *_ffmpeg_headers_args(a_hdrs or v_hdrs, is_hls=a_hls), "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", a_url,
+                                   "-map", "0:v:0", "-map", "1:a:0", "-vf", "setpts=PTS-STARTPTS", "-af", "asetpts=PTS-STARTPTS",
+                                   *vcodec, "-c:a", "aac", "-b:a", "128k", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(piece)]
                         else:
-                            raise
-                    if piece.is_file() and piece.stat().st_size > 10000:
-                        pxlog.log("info", "download", "section_direct", "ok", context={"height": h, "dur": round(dur, 1)})
-                        return piece
-            except Exception as e:
-                pxlog.log("warn", "download", "section_direct_fallback", "fallback", error_msg=str(e)[:200])
-                piece.unlink(missing_ok=True)
+                            cmd = ["ffmpeg", "-y", "-v", "error",
+                                   *_ffmpeg_headers_args(v_hdrs, is_hls=v_hls), "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", v_url,
+                                   "-vf", "setpts=PTS-STARTPTS", "-af", "asetpts=PTS-STARTPTS",
+                                   *vcodec, "-c:a", "aac", "-b:a", "128k", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(piece)]
+                        try:
+                            run(cmd, timeout=90)
+                        except Exception as e_mc:
+                            mc_msg = str(e_mc).lower()
+                            is_codec_err = any(tok in mc_msg for tok in ("mediacodec", "encoder", "hwaccel", "initialize", "unsupported"))
+                            if vcodec[1] == "h264_mediacodec" and is_codec_err:
+                                sw = [x for x in cmd if x not in ("h264_mediacodec", "-b:v", "4500k")]
+                                idx = sw.index("-c:v") + 1
+                                sw[idx:idx] = ["libx264", "-preset", "ultrafast", "-crf", "20"]
+                                run(sw, timeout=90)
+                            else:
+                                raise
+                        if piece.is_file() and piece.stat().st_size > 10000:
+                            pxlog.log("info", "download", "section_direct", "ok", context={"height": h, "dur": round(dur, 1)})
+                            return piece
+                except Exception as e:
+                    with _SECTION_LOCK:
+                        _SECTION_DIRECT_FAILED.add(job_key)
+                    pxlog.log("warn", "download", "section_direct_fallback", "fallback", error_msg=_scrub_urls(str(e))[:200])
+                    piece.unlink(missing_ok=True)
             # 2) Fallback: download full video once at chosen quality under per-job lock
             with _dl_lock(job_dir):
                 existing = next((p for p in job_dir.glob("source.*")
                                  if p.suffix not in (".part", ".ytdl") and p.is_file() and p.stat().st_size > 10000), None)
                 if not existing:
                     existing = download(url, job_dir, height=h)
-        run(["ffmpeg", "-y", "-v", "error", "-ss", f"{ss:.2f}",
-             "-t", f"{dur:.2f}", "-i", str(existing),
-             "-vf", "setpts=PTS-STARTPTS", "-af", "asetpts=PTS-STARTPTS",
-             "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p",
-             "-c:a", "aac", "-b:a", "128k", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(piece)])
+        trim_vcodec = (["-c:v", "h264_mediacodec", "-b:v", "4500k", "-pix_fmt", "yuv420p"]
+                       if android_bridge.mediacodec_ok()
+                       else ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p"])
+        trim_cmd = ["ffmpeg", "-y", "-v", "error", "-ss", f"{ss:.2f}",
+                    "-t", f"{dur:.2f}", "-i", str(existing),
+                    "-vf", "setpts=PTS-STARTPTS", "-af", "asetpts=PTS-STARTPTS",
+                    *trim_vcodec,
+                    "-c:a", "aac", "-b:a", "128k", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(piece)]
+        try:
+            run(trim_cmd)
+        except Exception:
+            if trim_vcodec[1] == "h264_mediacodec":
+                sw = [x for x in trim_cmd if x not in ("h264_mediacodec", "-b:v", "4500k")]
+                idx = sw.index("-c:v") + 1
+                sw[idx:idx] = ["libx264", "-preset", "ultrafast", "-crf", "20"]
+                run(sw)
+            else:
+                raise
         if not piece.is_file() or piece.stat().st_size < 1000:
             raise RuntimeError("Could not trim clip segment from video.")
         return piece
