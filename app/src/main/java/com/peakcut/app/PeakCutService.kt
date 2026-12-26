@@ -60,12 +60,8 @@ class PeakCutService : Service() {
         }
         try {
             val wm = applicationContext.getSystemService(WIFI_SERVICE) as WifiManager
-            val wifiMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                WifiManager.WIFI_MODE_FULL_LOW_LATENCY
-            } else {
-                @Suppress("DEPRECATION")
-                WifiManager.WIFI_MODE_FULL_HIGH_PERF
-            }
+            @Suppress("DEPRECATION")
+            val wifiMode = WifiManager.WIFI_MODE_FULL_HIGH_PERF
             wifiLock = wm.createWifiLock(wifiMode, "PeakExe::WifiLock").apply {
                 setReferenceCounted(false)
             }
@@ -115,10 +111,10 @@ class PeakCutService : Service() {
     private fun acquirePowerLocks() {
         if (shuttingDown) return
         try {
-            if (wakeLock?.isHeld == false) wakeLock?.acquire(WAKELOCK_TIMEOUT_MS)
+            wakeLock?.acquire(WAKELOCK_TIMEOUT_MS)
         } catch (_: Exception) {}
         try {
-            if (wifiLock?.isHeld == false) wifiLock?.acquire()
+            wifiLock?.acquire()
         } catch (_: Exception) {}
     }
 

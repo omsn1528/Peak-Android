@@ -1821,6 +1821,7 @@ def _run_job(job):
     fetch = ThreadPoolExecutor(1)
     video = None
     audio_offset = 0.0
+    audio_from_video = False
     if src["type"] == "url":
         meta = media.info(src["url"])
         if meta["kind"] != "video":
@@ -1848,7 +1849,15 @@ def _run_job(job):
                 seen[0] = p
                 _set(job, progress=0.03 + 0.1 * p)
 
-        audio_file, audio_offset = media.download_audio_range(src["url"], d, o.get("range_start") or 0, o.get("range_end"), got)
+        try:
+            audio_file, audio_offset = media.download_audio_range(src["url"], d, o.get("range_start") or 0, o.get("range_end"), got)
+        except Exception as e:  # noqa: BLE001
+            if video is None:
+                raise
+            notes.append(f"Audio download failed ({str(e)[-80:]}), using video file instead")
+            audio_file = video.result()
+            audio_offset = 0.0
+            audio_from_video = True
     else:
         pieces, audio_file = False, Path(src["path"])
         info = media.probe(audio_file)
@@ -1862,7 +1871,7 @@ def _run_job(job):
     media.extract_audio(audio_file, wav)
     audio = media.load_audio(wav)
     wav.unlink(missing_ok=True)
-    if src["type"] == "url":
+    if src["type"] == "url" and not audio_from_video:
         audio_file.unlink(missing_ok=True)
     if not job["duration"]:
         job["duration"] = len(audio) / 16000

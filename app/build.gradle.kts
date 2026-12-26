@@ -16,7 +16,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = ciVersionCode ?: 5
-        versionName = "1.2.2"
+        versionName = "1.2.3"
         resValue("string", "build_date", ciBuildDate.ifEmpty { "local" })
 
         ndk {
@@ -32,6 +32,9 @@ android {
                 storePassword = System.getenv("KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("KEY_ALIAS")
                 keyPassword = System.getenv("KEY_PASSWORD")
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
             }
         }
     }

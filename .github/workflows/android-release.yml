@@ -120,23 +120,25 @@ jobs:
             CERT_OUT=$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK")
             echo "$CERT_OUT"
             SIGNED_CERT=$(echo "$CERT_OUT" | sed -n 's/.*SHA-256 digest:\s*//p' | head -n1 | tr -d ':\r\n ' | tr '[:upper:]' '[:lower:]')
-            OUT="release-artifacts/PeakExe-release-signed.apk"
+            SIGNED_NAME="PeakExe-v${VER_NAME}-b${VER_CODE}.apk"
+            OUT="release-artifacts/${SIGNED_NAME}"
             cp "$APK" "$OUT"
             SIGNED_SIZE=$(stat -c%s "$OUT")
             SIGNED_SHA=$(sha256sum "$OUT" | awk '{print $1}')
-            SIGNED_URL="https://github.com/${REPO}/releases/download/latest/PeakExe-release-signed.apk"
+            SIGNED_URL="https://github.com/${REPO}/releases/download/latest/${SIGNED_NAME}"
           else
             APK="app/build/outputs/apk/debug/app-debug.apk"
             CERT_OUT=$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" || true)
             DEBUG_CERT=$(echo "$CERT_OUT" | sed -n 's/.*SHA-256 digest:\s*//p' | head -n1 | tr -d ':\r\n ' | tr '[:upper:]' '[:lower:]')
-            OUT="release-artifacts/PeakExe-debug.apk"
+            DEBUG_NAME="PeakExe-v${VER_NAME}-b${VER_CODE}-debug.apk"
+            OUT="release-artifacts/${DEBUG_NAME}"
             cp "$APK" "$OUT"
             DEBUG_SIZE=$(stat -c%s "$OUT")
             DEBUG_SHA=$(sha256sum "$OUT" | awk '{print $1}')
-            DEBUG_URL="https://github.com/${REPO}/releases/download/latest/PeakExe-debug.apk"
+            DEBUG_URL="https://github.com/${REPO}/releases/download/latest/${DEBUG_NAME}"
           fi
           (cd release-artifacts && sha256sum * > SHA256SUMS.txt)
-          export SIGNED_CERT DEBUG_CERT SIGNED_URL SIGNED_SIZE SIGNED_SHA DEBUG_URL DEBUG_SIZE DEBUG_SHA
+          export SIGNED_CERT DEBUG_CERT SIGNED_URL SIGNED_SIZE SIGNED_SHA SIGNED_NAME DEBUG_URL DEBUG_SIZE DEBUG_SHA DEBUG_NAME
           python3 - <<'PY'
           import json, os, re, subprocess
           from pathlib import Path
@@ -165,11 +167,11 @@ jobs:
               "signedCertSha256": os.environ.get("SIGNED_CERT", ""),
               "debugCertSha256": os.environ.get("DEBUG_CERT", ""),
               "signedApkUrl": os.environ.get("SIGNED_URL", ""),
-              "signedApkName": "PeakExe-release-signed.apk" if os.environ.get("SIGNED_URL") else "",
+              "signedApkName": os.environ.get("SIGNED_NAME", "") if os.environ.get("SIGNED_URL") else "",
               "signedApkSize": int(os.environ.get("SIGNED_SIZE") or 0),
               "signedApkSha256": os.environ.get("SIGNED_SHA", ""),
               "debugApkUrl": os.environ.get("DEBUG_URL", ""),
-              "debugApkName": "PeakExe-debug.apk" if os.environ.get("DEBUG_URL") else "",
+              "debugApkName": os.environ.get("DEBUG_NAME", "") if os.environ.get("DEBUG_URL") else "",
               "debugApkSize": int(os.environ.get("DEBUG_SIZE") or 0),
               "debugApkSha256": os.environ.get("DEBUG_SHA", ""),
               "changelog": [b[:160] for b in bullets[:8]],
@@ -208,7 +210,14 @@ jobs:
               parts = cl.split("## [", 2)
               sec = "## [" + parts[1].split("\n---", 1)[0].strip()
           sums = Path("release-artifacts/SHA256SUMS.txt").read_text(encoding="utf-8").strip()
-          notes = (sec + "\n\n" if sec else "") + "### Verification Checksums (`SHA256SUMS.txt`)\n```text\n" + sums + "\n```\n"
+          reqs = (
+              "### Android Requirements\n"
+              "- **OS:** Android 8.0+ (API 26+)\n"
+              "- **CPU:** 64-bit ARM (`arm64-v8a`) *(32-bit `armeabi-v7a` phones will show \"package appears to be invalid\")*\n"
+              "- **RAM / Storage:** 3 GB+ RAM recommended, ~250 MB free storage\n"
+              "- **Sideloading:** Enable *Install unknown apps* for your browser/file manager\n\n"
+          )
+          notes = (sec + "\n\n" if sec else "") + reqs + "### Verification Checksums (`SHA256SUMS.txt`)\n```text\n" + sums + "\n```\n"
           Path("release-artifacts/RELEASE_NOTES.md").write_text(notes, encoding="utf-8")
           PY
           # Delete every release other than the rolling 'latest' release so older tags (e.g. v1.1.0)

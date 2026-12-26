@@ -50,8 +50,8 @@ def current_version() -> str:
     app = android_bridge.app_update_info()
     if app.get("versionName"):
         return str(app["versionName"]).split("-")[0].strip().lstrip("vV")
-    raw = str(getattr(pxlog, "APP_VERSION", "1.2.2")).split("-")[0].strip().lstrip("vV")
-    return raw or "1.2.2"
+    raw = str(getattr(pxlog, "APP_VERSION", "1.2.3")).split("-")[0].strip().lstrip("vV")
+    return raw or "1.2.3"
 
 
 def _local_meta() -> dict:
@@ -160,7 +160,7 @@ def _check_release_api(here: dict, now: float) -> dict | None:
         return {**here, "has_update": False, "latest": latest_ver or here["current"], "tag": tag or f"v{here['current']}", "checked_at": int(now)}
     assets = d.get("assets") or []
     apk = (
-        next((a for a in assets if str(a.get("name", "")).lower().endswith("release-signed.apk")), None)
+        next((a for a in assets if str(a.get("name", "")).lower().endswith(".apk") and "debug" not in str(a.get("name", "")).lower()), None)
         or next((a for a in assets if str(a.get("name", "")).lower().endswith(".apk")), None)
     )
     raw_body = str(d.get("body") or "").strip()

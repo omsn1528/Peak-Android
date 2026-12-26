@@ -34,6 +34,15 @@
 
 ---
 
+## Requirements
+
+- **OS:** Android 8.0+ (API 26 or higher)
+- **CPU Architecture:** **64-bit ARM (`arm64-v8a`)** *(32-bit `armeabi-v7a` devices are not supported by FFmpegKit 8.1.9 and will show "package appears to be invalid")*
+- **Memory & Storage:** 3 GB+ RAM recommended, ~250 MB free internal storage (87 MB APK + extracted Python/FFmpeg runtime)
+- **Permissions:** Allow **Install unknown apps** for your browser/file manager when sideloading, and set **Battery** to **Unrestricted** for background renders
+
+---
+
 ## Quick Start & Usage Guide
 
 ### 1. Install & Allow Background Rendering

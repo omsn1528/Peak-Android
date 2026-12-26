@@ -2,6 +2,17 @@
 
 All notable changes to **PeakExe for Android** are documented in this file.
 
+## [1.2.3] - 2026-12-26
+
+### Fixed
+- **Screen-off & background clipping (`PX-905547-8423`):** Broadened audio format fallbacks, added transient network/socket drop retries, added video-to-audio fallback, and switched to `WIFI_MODE_FULL_HIGH_PERF` with refreshed wake locks so clipping keeps running when locked or switching apps.
+- **APK signing & compatibility:** Enabled v1, v2, and v3 APK signing for broader Android 8.0–15+ installer compatibility.
+
+### Changed
+- **Versioned APK filename:** Release APKs are now named `PeakExe-v{version}-b{build}.apk` instead of generic `PeakExe-release-signed.apk`, with Android requirements documented in README and release notes.
+
+---
+
 ## [1.2.2] - 2026-12-26
 
 ### Fixed

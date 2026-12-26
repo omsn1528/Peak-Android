@@ -128,7 +128,12 @@ _RELOAD_OR_CHALLENGE = re.compile(
 )
 # YouTube can also hand over the page and then refuse the video itself ("unable to download video data:
 # HTTP Error 403: Forbidden"): that is a refusal too, so the next way is tried
-_DATA_REFUSED = re.compile(r"HTTP Error 403|HTTP Error 429|403: Forbidden|429: Too Many|ffmpeg exited with code 8|urlopen error|IncompleteRead", re.I)
+_DATA_REFUSED = re.compile(
+    r"HTTP Error 403|HTTP Error 429|403: Forbidden|429: Too Many|ffmpeg exited with code 8|urlopen error|IncompleteRead"
+    r"|timed out|TimeoutError|ConnectionResetError|Connection aborted|RemoteDisconnected"
+    r"|NameResolutionError|Temporary failure in name resolution|Network is unreachable|SSLError|EOF occurred",
+    re.I,
+)
 
 
 class YouTubeBlocked(RuntimeError):
@@ -577,7 +582,7 @@ def download_audio_range(url: str, job_dir: Path, start: float = 0.0, end: float
     if android_bridge.is_android() and (end is not None or start > 0):
         try:
             def work_a(x):
-                with _ydl({"format": "ba[ext=m4a]/ba/bestaudio/b/best", **x}) as ydl:
+                with _ydl({"format": "ba[ext=m4a]/ba/bestaudio/b[ext=mp4]/b/best", **x}) as ydl:
                     return ydl.extract_info(url, download=False)
             info_d = _yt(url, work_a)
             a_url = info_d.get("url") or ""
@@ -609,10 +614,30 @@ def download_audio(url: str, job_dir: Path, on_progress=None) -> Path:
         if on_progress and d.get("status") == "downloading" and total:
             on_progress(d.get("downloaded_bytes", 0) / total)
 
-    def work(x):
-        with _ydl({"format": "ba[ext=m4a]/ba/worst", "outtmpl": str(job_dir / "audio_src.%(ext)s"),
-                   "progress_hooks": [hook], **x}) as ydl:
+    fmt = "ba[ext=m4a]/ba/bestaudio/b[ext=mp4]/b/best/worst"
+
+    def _run(extra, frags=None):
+        opts = {
+            "format": fmt,
+            "outtmpl": str(job_dir / "audio_src.%(ext)s"),
+            "progress_hooks": [hook],
+            **extra,
+        }
+        if frags is not None:
+            opts["concurrent_fragment_downloads"] = frags
+        with _ydl(opts) as ydl:
             ydl.download([url])
+
+    def work(x):
+        try:
+            _run(x)
+        except Exception as e:
+            err_s = str(e)
+            if _DATA_REFUSED.search(err_s) and not _BOT_CHECK.search(err_s) and "403" not in err_s:
+                pxlog.log("warn", "download", "audio_retry_single_frag", "retry", error_msg=err_s[:160])
+                _run(x, frags=1)
+            else:
+                raise
     _yt(url, work)
     return _biggest(job_dir, "audio_src")
 
