@@ -40,17 +40,17 @@ _ROUTE_LAST = ""                    # the last route that worked: tried first ne
 
 def _routes() -> list:
     if android_bridge.is_android():
-        # Mobile networks & Android (no local node/deno JS runtime): prioritize app/embedded clients that avoid web JS challenges and DRM-only streams
+        # Prioritize yt-dlp's default multi-client negotiation first, then app/embedded clients.
+        # Move android_vr down because it frequently returns HTTP 403 on mobile networks.
         out = [
-            ("android_vr", {"cookiefile": None, "extractor_args": {"youtube": {"player_client": ["android_vr"]}}}),
+            ("direct", {}),
+            ("android_sdkless", {"extractor_args": {"youtube": {"player_client": ["android_sdkless", "android"]}}}),
+            ("mweb", {"extractor_args": {"youtube": {"player_client": ["mweb"]}}}),
+            ("web_safari", {"extractor_args": {"youtube": {"player_client": ["web_safari"]}}}),
             ("ios", {"cookiefile": None, "extractor_args": {"youtube": {"player_client": ["ios", "mediaconnect"]}}}),
             ("tv_embedded", {"extractor_args": {"youtube": {"player_client": ["tv_embedded", "tv"]}}}),
-            ("web_safari", {"extractor_args": {"youtube": {"player_client": ["web_safari"]}}}),
-            ("mweb", {"extractor_args": {"youtube": {"player_client": ["mweb"]}}}),
-            ("android_vr_v4", {"cookiefile": None, "source_address": "0.0.0.0", "extractor_args": {"youtube": {"player_client": ["android_vr"]}}}),
-            ("android_sdkless", {"extractor_args": {"youtube": {"player_client": ["android_sdkless", "android"]}}}),
+            ("android_vr", {"cookiefile": None, "extractor_args": {"youtube": {"player_client": ["android_vr"]}}}),
             ("android_v4", {"source_address": "0.0.0.0", "extractor_args": {"youtube": {"player_client": ["ios", "tv_embedded"]}}}),
-            ("direct", {}),
         ]
     else:
         out = [
@@ -88,7 +88,8 @@ def _yt(url, work):
             try:
                 got = work(extra)
             except Exception as e:  # noqa: BLE001 - one refused download is often a hiccup: once more, on fresh links
-                if not _DATA_REFUSED.search(str(e)) or _BOT_CHECK.search(str(e)):
+                err_s = str(e)
+                if not _DATA_REFUSED.search(err_s) or _BOT_CHECK.search(err_s) or "403" in err_s:
                     raise
                 time.sleep(2)
                 got = work(extra)
@@ -252,7 +253,15 @@ def _download_resilient(url: str, opts: dict, max_tries=3):
 
 
 def _video_format(height):
-    return f"bv*[height<={height}][vcodec^=avc1]+ba[ext=m4a]/bv*[height<={height}]+ba/bestvideo[height<={height}]+bestaudio/b[height<={height}]/bestvideo+bestaudio/best/b"
+    h = max(360, min(int(height or 720), 2160))
+    # Strictly respect requested height (480p/720p/1080p) to save mobile data.
+    return (
+        f"bv*[height<={h}][vcodec^=avc1]+ba[ext=m4a][abr<=128]"
+        f"/bv*[height<={h}][vcodec^=avc1]+ba[ext=m4a]"
+        f"/bv*[height<={h}]+ba"
+        f"/bestvideo[height<={h}]+bestaudio"
+        f"/b[height<={h}][ext=mp4]/b[height<={h}]"
+    )
 
 
 def _biggest(job_dir: Path, stem: str) -> Path:
@@ -540,10 +549,15 @@ def _ffmpeg_headers_args(headers: dict | None, *, is_hls: bool = False) -> list[
 
 def _extract_streams(url: str, height: int = 720) -> tuple[str, str, dict, dict]:
     """Return direct (video_url, audio_url, video_headers, audio_headers) without downloading."""
-    h = min(int(height or 720), 1080)
-    fmt = f"bv*[height<={h}][vcodec^=avc1]+ba[ext=m4a]/bv*[height<={h}]+ba/b[height<={h}]/bv*+ba/b/best"
+    h = max(360, min(int(height or 720), 1080))
+    fmt = (
+        f"bv*[height<={h}][vcodec^=avc1]+ba[ext=m4a][abr<=128]"
+        f"/bv*[height<={h}][vcodec^=avc1]+ba[ext=m4a]"
+        f"/bv*[height<={h}]+ba"
+        f"/b[height<={h}][ext=mp4]/b[height<={h}]"
+    )
     def work(x):
-        with _ydl({"format": fmt, **x}) as ydl:
+        with _ydl({"format": fmt, "format_sort": [f"res:{h}", "vcodec:h264", "acodec:m4a"], **x}) as ydl:
             return ydl.extract_info(url, download=False)
     info_d = _yt(url, work)
     base_hdrs = dict(info_d.get("http_headers") or {})
@@ -608,49 +622,86 @@ def download(url: str, job_dir: Path, height=720) -> Path:
     t0 = time.time()
     job_dir.mkdir(parents=True, exist_ok=True)
     if android_bridge.is_android():
-        h = min(int(height or 720), 1080)
+        h = max(360, min(int(height or 720), 1080))
         for old in job_dir.glob("source_*.*"):
             old.unlink(missing_ok=True)
         out = job_dir / "source.mp4"
+        v_fmt = (
+            f"bv*[height<={h}][vcodec^=avc1]"
+            f"/bv*[height<={h}]"
+            f"/bestvideo[height<={h}]"
+            f"/b[height<={h}][ext=mp4]/b[height<={h}]"
+        )
+        a_fmt = "ba[ext=m4a][abr<=128]/ba[ext=m4a]/ba[abr<=128]/ba/bestaudio"
         try:
+            muxed_flag = [False]
+
             def work_va(x):
                 for stale in job_dir.glob("source_*.*"):
                     stale.unlink(missing_ok=True)
-                with _ydl({"format": f"bv*[height<={h}][vcodec^=avc1]/bv*[height<={h}]/bv*",
+                with _ydl({"format": v_fmt, "format_sort": [f"res:{h}", "vcodec:h264", "acodec:m4a"],
                            "outtmpl": str(job_dir / "source_v.%(ext)s"), **x}) as ydl:
-                    ydl.download([url])
-                with _ydl({"format": "ba[ext=m4a]/ba/bestaudio",
-                           "outtmpl": str(job_dir / "source_a.%(ext)s"), **x}) as ydl:
+                    v_info = ydl.extract_info(url, download=True) or {}
+                acodec = str(v_info.get("acodec") or "none").lower()
+                if acodec != "none" and v_info.get("acodec"):
+                    muxed_flag[0] = True
+                    return
+                muxed_flag[0] = False
+                with _ydl({"format": a_fmt, "outtmpl": str(job_dir / "source_a.%(ext)s"), **x}) as ydl:
                     ydl.download([url])
             _yt(url, work_va)
             vf = _biggest(job_dir, "source_v")
-            af = _biggest(job_dir, "source_a")
+            if muxed_flag[0]:
+                try:
+                    run(["ffmpeg", "-y", "-v", "error", "-i", str(vf),
+                         "-c", "copy", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(out)])
+                except Exception:
+                    vf.replace(out)
+                finally:
+                    vf.unlink(missing_ok=True)
+                mode = "single_strict"
+            else:
+                af = _biggest(job_dir, "source_a")
+                try:
+                    run(["ffmpeg", "-y", "-v", "error", "-i", str(vf), "-i", str(af),
+                         "-c", "copy", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(out)])
+                except Exception:
+                    run(["ffmpeg", "-y", "-v", "error", "-i", str(vf), "-i", str(af),
+                         "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
+                         "-c:a", "aac", "-b:a", "128k", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(out)])
+                finally:
+                    vf.unlink(missing_ok=True)
+                    af.unlink(missing_ok=True)
+                mode = "split_merge"
+            actual_h = 0
             try:
-                run(["ffmpeg", "-y", "-v", "error", "-i", str(vf), "-i", str(af),
-                     "-c", "copy", "-movflags", "+faststart", str(out)])
+                actual_h = int(probe(out).get("height") or 0)
             except Exception:
-                run(["ffmpeg", "-y", "-v", "error", "-i", str(vf), "-i", str(af),
-                     "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
-                     "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(out)])
-            finally:
-                vf.unlink(missing_ok=True)
-                af.unlink(missing_ok=True)
+                pass
             pxlog.log("info", "download", "video_full", "ok",
-                      duration_ms=int((time.time() - t0) * 1000), context={"height": h, "mode": "split_merge"})
+                      duration_ms=int((time.time() - t0) * 1000),
+                      context={"height": h, "actual_height": actual_h, "mode": mode})
             return out
         except Exception as e:
             for old in job_dir.glob("source_*.*"):
                 old.unlink(missing_ok=True)
-            # Fallback to single pre-muxed progressive stream
+            # Fallback to single pre-muxed progressive stream strictly capped at requested height
             try:
                 def work_single(x):
-                    with _ydl({"format": f"b[height<={h}][ext=mp4]/b[ext=mp4]/b",
+                    with _ydl({"format": f"b[height<={h}][ext=mp4]/b[height<={h}]",
+                               "format_sort": [f"res:{h}", "vcodec:h264", "acodec:m4a"],
                                "outtmpl": str(job_dir / "source.%(ext)s"), **x}) as ydl:
                         ydl.download([url])
                 _yt(url, work_single)
                 got = _biggest(job_dir, "source")
+                actual_h = 0
+                try:
+                    actual_h = int(probe(got).get("height") or 0)
+                except Exception:
+                    pass
                 pxlog.log("info", "download", "video_full", "ok",
-                          duration_ms=int((time.time() - t0) * 1000), context={"height": h, "mode": "single"})
+                          duration_ms=int((time.time() - t0) * 1000),
+                          context={"height": h, "actual_height": actual_h, "mode": "single"})
                 return got
             except Exception as e2:
                 pxlog.log_exc("download", "video_full", e2, context={"first_err": str(e)[:200]})

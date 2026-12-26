@@ -13,12 +13,28 @@ EVERY = 900
 UA = {
     "User-Agent": "PeakExe-Android-Updater",
     "Accept": "application/json,application/vnd.github+json",
+    "Accept-Encoding": "gzip, deflate",
     "Cache-Control": "no-cache",
     "Pragma": "no-cache",
 }
 _state = {"checked": 0.0, "result": None}
 _lock = threading.Lock()
 _started = False
+_client = None
+
+
+def _http_client() -> httpx.Client:
+    """Reuse a single pooled HTTP client with short timeouts so manual update checks feel instant."""
+    global _client
+    if _client is None or _client.is_closed:
+        _client = httpx.Client(
+            http2=False,
+            follow_redirects=True,
+            timeout=httpx.Timeout(connect=4.0, read=6.0, write=4.0, pool=4.0),
+            limits=httpx.Limits(max_connections=4, max_keepalive_connections=2),
+            headers=UA,
+        )
+    return _client
 
 
 def _ver_tuple(v: str) -> tuple[int, ...]:
@@ -34,8 +50,8 @@ def current_version() -> str:
     app = android_bridge.app_update_info()
     if app.get("versionName"):
         return str(app["versionName"]).split("-")[0].strip().lstrip("vV")
-    raw = str(getattr(pxlog, "APP_VERSION", "1.2.1")).split("-")[0].strip().lstrip("vV")
-    return raw or "1.2.1"
+    raw = str(getattr(pxlog, "APP_VERSION", "1.2.2")).split("-")[0].strip().lstrip("vV")
+    return raw or "1.2.2"
 
 
 def _local_meta() -> dict:
@@ -51,7 +67,7 @@ def _local_meta() -> dict:
 
 def _check_manifest(here: dict, now: float) -> dict | None:
     url = f"https://github.com/{REPO}/releases/download/latest/latest-update.json?ts={int(now)}"
-    r = httpx.get(url, headers=UA, timeout=12, follow_redirects=True)
+    r = _http_client().get(url)
     if r.status_code == 404:
         return None
     if r.status_code != 200:
@@ -134,7 +150,7 @@ def _check_manifest(here: dict, now: float) -> dict | None:
 
 
 def _check_release_api(here: dict, now: float) -> dict | None:
-    r = httpx.get(f"https://api.github.com/repos/{REPO}/releases/latest", headers=UA, timeout=12, follow_redirects=True)
+    r = _http_client().get(f"https://api.github.com/repos/{REPO}/releases/latest")
     if r.status_code != 200:
         return None
     d = r.json() if isinstance(r.json(), dict) else {}

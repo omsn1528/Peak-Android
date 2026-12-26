@@ -3,7 +3,6 @@ name: Android Build & Release
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -209,25 +208,25 @@ jobs:
           notes = (sec + "\n\n" if sec else "") + "### Verification Checksums (`SHA256SUMS.txt`)\n```text\n" + sums + "\n```\n"
           Path("release-artifacts/RELEASE_NOTES.md").write_text(notes, encoding="utf-8")
           PY
-          for rel in $(gh release list -R "$REPO" --limit 50 --json tagName -q '.[].tagName'); do
-            if [ "$rel" != "latest" ]; then
-              gh release delete "$rel" -R "$REPO" -y --cleanup-tag || true
-            fi
-          done
+          # Delete every release other than the rolling 'latest' release so older tags (e.g. v1.1.0)
+          # can never retain GitHub's 'Latest' badge.
+          OLD_RELEASES=$(gh api --paginate "repos/${REPO}/releases" --jq '.[] | select(.tag_name != "latest") | "\(.id) \(.tag_name)"')
+          if [ -n "$OLD_RELEASES" ]; then
+            echo "$OLD_RELEASES" | while read -r rel_id rel_tag; do
+              [ -n "$rel_id" ] && gh api -X DELETE "repos/${REPO}/releases/${rel_id}" || true
+              [ -n "$rel_tag" ] && git push origin ":refs/tags/${rel_tag}" || true
+            done
+          fi
           if gh release view latest -R "$REPO" >/dev/null 2>&1; then
             for asset in $(gh release view latest -R "$REPO" --json assets -q '.assets[].name'); do
               gh release delete-asset latest "$asset" -R "$REPO" -y || true
             done
             gh release upload latest release-artifacts/PeakExe-*.apk release-artifacts/SHA256SUMS.txt release-artifacts/latest-update.json -R "$REPO" --clobber
-            gh release edit latest -R "$REPO" --title "PeakExe v${VER_NAME} (build ${VER_CODE})" --notes-file release-artifacts/RELEASE_NOTES.md --latest
+            gh release edit latest -R "$REPO" --title "PeakExe v${VER_NAME} (build ${VER_CODE})" --notes-file release-artifacts/RELEASE_NOTES.md --draft=false --prerelease=false --latest
           else
             gh release create latest release-artifacts/PeakExe-*.apk release-artifacts/SHA256SUMS.txt release-artifacts/latest-update.json -R "$REPO" --title "PeakExe v${VER_NAME} (build ${VER_CODE})" --notes-file release-artifacts/RELEASE_NOTES.md --latest
           fi
+          ACTUAL_LATEST=$(gh api "repos/${REPO}/releases/latest" --jq '.tag_name')
+          echo "Verified GitHub Latest release tag: ${ACTUAL_LATEST}"
+          test "$ACTUAL_LATEST" = "latest"
 
-      - name: Create versioned GitHub Release (on v* tag)
-        if: startsWith(github.ref, 'refs/tags/v') && steps.sign.outputs.signed == 'true'
-        uses: softprops/action-gh-release@v2
-        with:
-          make_latest: false
-          files: release-artifacts/*
-          generate_release_notes: true

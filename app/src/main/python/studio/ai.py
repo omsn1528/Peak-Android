@@ -30,12 +30,15 @@ import httpx
 from . import config, pxlog
 
 # name -> (label shown on the pages, address, how it is spoken to, where to get a key, an example model id)
+GEMINI_DEFAULT_MODEL = "gemini-3.5-flash-lite"
+GEMINI_FALLBACK_MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash")
+
 PROVIDERS = {
-    "gemini": ("Gemini", "https://generativelanguage.googleapis.com/v1beta/models", "gemini", "https://aistudio.google.com/apikey", "gemini-2.5-flash"),
+    "gemini": ("Gemini", "https://generativelanguage.googleapis.com/v1beta/models", "gemini", "https://aistudio.google.com/apikey", GEMINI_DEFAULT_MODEL),
     "openai": ("OpenAI", "https://api.openai.com/v1", "openai", "https://platform.openai.com/api-keys", "gpt-4o-mini"),
     "xai": ("Grok", "https://api.x.ai/v1", "openai", "https://console.x.ai", "grok-4"),
     "groq": ("Groq", "https://api.groq.com/openai/v1", "openai", "https://console.groq.com/keys", "llama-3.3-70b-versatile"),
-    "openrouter": ("OpenRouter", "https://openrouter.ai/api/v1", "openai", "https://openrouter.ai/keys", "google/gemini-2.5-flash"),
+    "openrouter": ("OpenRouter", "https://openrouter.ai/api/v1", "openai", "https://openrouter.ai/keys", "google/gemini-3.5-flash-lite"),
     "anthropic": ("Claude", "https://api.anthropic.com/v1", "anthropic", "https://console.anthropic.com", ""),
     "ollama": ("Ollama (on this machine)", "http://127.0.0.1:11434/v1", "openai", "https://ollama.com", "llama3.1"),
     "custom": ("Custom (OpenAI-compatible)", "", "openai", "", ""),
@@ -468,10 +471,21 @@ def see(prompt: str, image: bytes, timeout: float | None = None) -> tuple[str, i
         body = {"contents": [{"role": "user", "parts": [
             {"text": prompt},
             {"inline_data": {"mimeType": "image/jpeg", "data": b64}}]}]}
-        r = httpx.post(f"{base_url()}/{_gem(model)}:generateContent", json=body,
-                       headers={"x-goog-api-key": key()}, timeout=timeout or 120)
+        tried: set[str] = set()
+        cur = model
+        while True:
+            tried.add(_gem(cur))
+            r = httpx.post(f"{base_url()}/{_gem(cur)}:generateContent", json=body,
+                           headers={"x-goog-api-key": key()}, timeout=timeout or 120)
+            if r.status_code == 404 and _is_model_unavailable(r.text):
+                fb = next_gemini_fallback(cur, tried)
+                if fb:
+                    pxlog.log("warn", "ai", "gemini_see_fallback", "fallback", http_status=404, context={"from": _gem(cur), "to": fb})
+                    cur = fb
+                    continue
+            break
         if r.status_code != 200:
-            _fail(r, model)
+            _fail(r, cur)
         data = r.json()
         text = "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"])
         u = data.get("usageMetadata", {})
@@ -503,8 +517,23 @@ def see(prompt: str, image: bytes, timeout: float | None = None) -> tuple[str, i
 
 
 def _gem(model: str) -> str:
-    """Gemini names models "models/gemini-2.5-flash"; the address already ends in /models, so only the bare id is used."""
+    """Gemini names models "models/gemini-3.5-flash-lite"; the address already ends in /models, so only the bare id is used."""
     return model.removeprefix("models/")
+
+
+def _is_model_unavailable(text: str) -> bool:
+    low = (text or "").lower()
+    return any(tok in low for tok in ("no longer available", "not found", "not_found", "deprecated", "retired"))
+
+
+def next_gemini_fallback(current_model: str, tried: set[str] | None = None) -> str | None:
+    """Return the next untried Gemini model from GEMINI_FALLBACK_MODELS."""
+    seen = set(tried or ())
+    seen.add(_gem(current_model))
+    for cand in GEMINI_FALLBACK_MODELS:
+        if cand not in seen:
+            return cand
+    return None
 
 
 def _media_parts(images=None, audio=None) -> list:
@@ -515,7 +544,7 @@ def _media_parts(images=None, audio=None) -> list:
     return parts
 
 
-def _gemini(model, prompt, schema, timeout=None, temperature=0.4, images=None, audio=None, thinking=""):
+def _gemini(model, prompt, schema, timeout=None, temperature=0.4, images=None, audio=None, thinking="", _tried=None):
     url = f"{base_url()}/{_gem(model)}:generateContent"
     headers = {"x-goog-api-key": key()}
     media = _media_parts(images, audio)
@@ -530,8 +559,14 @@ def _gemini(model, prompt, schema, timeout=None, temperature=0.4, images=None, a
         plain = {"contents": [{"role": "user", "parts": media + [{"text": _wrapped(prompt, schema)}]}]}
         r = httpx.post(url, json=plain, headers=headers, timeout=timeout or 120)
         used_plain = True
-    if r.status_code == 404 and _gem(model) != "gemini-2.5-flash" and ("no longer available" in r.text.lower() or "not found" in r.text.lower()):
-        return _gemini("gemini-2.5-flash", prompt, schema, timeout, temperature, images=images, audio=audio, thinking=thinking)
+    if r.status_code == 404 and _is_model_unavailable(r.text):
+        tried = set(_tried or ())
+        tried.add(_gem(model))
+        fb = next_gemini_fallback(model, tried)
+        if fb:
+            pxlog.log("warn", "ai", "gemini_model_fallback", "fallback", http_status=404,
+                      context={"from": _gem(model), "to": fb})
+            return _gemini(fb, prompt, schema, timeout, temperature, images=images, audio=audio, thinking=thinking, _tried=tried)
     if r.status_code != 200:
         _fail(r, model)
     data = r.json()

@@ -1909,7 +1909,10 @@ def _run_job(job):
         if src["type"] == "url" and (pieces or not whole_video()):
             _fetch_piece(job, clip, audio, audio_offset=audio_offset)
             _checkpoint(job)
-        if clip["status"] != "error" and clip.get("captions", True) and yt_model:
+        # Skip the narrow clip-only STT pass when _listen() is about to transcribe the full
+        # padded clip window [start - HEAR_BEFORE, end + HEAR_AFTER] for this clip.
+        will_listen = not clip.get("heard") and not clip.get("version") and not clip.get("listen_error") and can_listen()
+        if clip["status"] != "error" and clip.get("captions", True) and yt_model and not will_listen:
             a0 = max(lo, int((clip["start"] - audio_offset - 1.5) * 16000))
             b0 = min(hi, int((clip["end"] - audio_offset + 1.5) * 16000))
             try:

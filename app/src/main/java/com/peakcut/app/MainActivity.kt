@@ -36,6 +36,29 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
 class MainActivity : AppCompatActivity() {
+    companion object {
+        @Volatile
+        private var currentRef: java.lang.ref.WeakReference<MainActivity>? = null
+
+        fun finishAndExit() {
+            val act = currentRef?.get() ?: return
+            act.runOnUiThread {
+                try {
+                    if (act::webView.isInitialized) {
+                        act.webView.stopLoading()
+                        act.webView.loadUrl("about:blank")
+                        act.webView.destroy()
+                    }
+                } catch (_: Exception) {}
+                try {
+                    act.finishAndRemoveTask()
+                } catch (_: Exception) {
+                    act.finish()
+                }
+            }
+        }
+    }
+
     private lateinit var webView: WebView
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var pendingShareUrl: String? = null
@@ -253,19 +276,21 @@ class MainActivity : AppCompatActivity() {
                     var currentUrl = apkUrl
                     var conn: HttpURLConnection? = null
                     var hops = 0
-                    while (hops < 6) {
+                    while (hops < 8) {
                         if (apkDownloadCancelled.get()) throw InterruptedException("Cancelled")
                         val c = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
                             instanceFollowRedirects = false
                             useCaches = false
-                            connectTimeout = 15000
-                            readTimeout = 45000
+                            connectTimeout = 8000
+                            readTimeout = 20000
                             setRequestProperty("Cache-Control", "no-cache")
+                            setRequestProperty("Accept-Encoding", "identity")
+                            setRequestProperty("Connection", "keep-alive")
                             setRequestProperty("User-Agent", "PeakExe-Android-Updater")
                             setRequestProperty("Accept", "application/octet-stream,application/vnd.android.package-archive,*/*")
                         }
                         val code = c.responseCode
-                        if (code in listOf(301, 302, 303, 307, 308)) {
+                        if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                             val loc = c.getHeaderField("Location") ?: break
                             c.disconnect()
                             currentUrl = URL(URL(currentUrl), loc).toString()
@@ -287,9 +312,10 @@ class MainActivity : AppCompatActivity() {
                     val digest = MessageDigest.getInstance("SHA-256")
                     val magic = ByteArray(4)
                     var magicCount = 0
-                    activeConn.inputStream.use { inp ->
-                        tmpFile!!.outputStream().use { out ->
-                            val buf = ByteArray(32 * 1024)
+                    val ioBufSize = 256 * 1024
+                    java.io.BufferedInputStream(activeConn.inputStream, ioBufSize).use { inp ->
+                        java.io.BufferedOutputStream(tmpFile!!.outputStream(), ioBufSize).use { out ->
+                            val buf = ByteArray(ioBufSize)
                             while (true) {
                                 if (apkDownloadCancelled.get()) {
                                     throw InterruptedException("Cancelled")
@@ -305,12 +331,13 @@ class MainActivity : AppCompatActivity() {
                                 out.write(buf, 0, n)
                                 downloaded += n
                                 val now = System.currentTimeMillis()
-                                if (now - lastReport >= 80L || (total > 0 && downloaded >= total)) {
+                                if (now - lastReport >= 150L || (total > 0 && downloaded >= total)) {
                                     lastReport = now
                                     val pct = if (total > 0) ((downloaded * 100L) / total).toInt().coerceIn(0, 100) else -1
                                     emitUpdateProgress("downloading", pct, downloaded, total, "")
                                 }
                             }
+                            out.flush()
                         }
                     }
                     activeConn.disconnect()
@@ -422,6 +449,7 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        currentRef = java.lang.ref.WeakReference(this)
         requestAppPermissions()
         startPeakCutService()
         extractShareIntent(intent)
@@ -531,6 +559,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (currentRef?.get() === this) {
+            currentRef = null
+        }
         if (this::webView.isInitialized) {
             webView.stopLoading()
             webView.destroy()
@@ -543,8 +574,8 @@ class MainActivity : AppCompatActivity() {
         thread(isDaemon = true) {
             try {
                 val conn = URL(url).openConnection() as HttpURLConnection
-                conn.connectTimeout = 10000
-                conn.readTimeout = 60000
+                conn.connectTimeout = 8000
+                conn.readTimeout = 30000
                 val code = conn.responseCode
                 if (code !in 200..299) {
                     throw RuntimeException("Server returned HTTP $code")
@@ -552,7 +583,7 @@ class MainActivity : AppCompatActivity() {
                 val cd = conn.getHeaderField("Content-Disposition") ?: contentDisposition
                 val mime = (conn.contentType ?: mimeType ?: "application/octet-stream").substringBefore(';').trim()
                 val guessed = URLUtil.guessFileName(url, cd, mime)
-                val savedAt = conn.inputStream.use { inp ->
+                val savedAt = java.io.BufferedInputStream(conn.inputStream, 128 * 1024).use { inp ->
                     GallerySaver.saveDownloadStream(applicationContext, inp, guessed, mime)
                 }
                 runOnUiThread {
@@ -799,11 +830,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun requestAppPermissions() {
         val need = mutableListOf<String>()
+        // Only request permissions that are actually required on startup.
+        // Video picking uses the system picker (ACTION_GET_CONTENT) and share intents,
+        // so READ_MEDIA_VIDEO is not prompted at launch.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
                 need += Manifest.permission.POST_NOTIFICATIONS
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VIDEO) != PackageManager.PERMISSION_GRANTED)
-                need += Manifest.permission.READ_MEDIA_VIDEO
         } else if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED)
                 need += Manifest.permission.WRITE_EXTERNAL_STORAGE

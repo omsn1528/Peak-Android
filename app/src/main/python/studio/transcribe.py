@@ -67,9 +67,17 @@ def _groq_key() -> str:
         return ""
 
 
+MAX_WORD_DUR = 0.85
+
+
+def _max_word_dur(word: str) -> float:
+    return min(MAX_WORD_DUR, max(0.32, len(str(word or "")) * 0.095))
+
+
 def _clean_words(items: list, offset_s: float, chunk_dur: float) -> list[dict]:
     out = []
     prev_s = 0.0
+    prev_e = 0.0
     for item in items if isinstance(items, list) else []:
         if not isinstance(item, dict):
             continue
@@ -77,12 +85,28 @@ def _clean_words(items: list, offset_s: float, chunk_dur: float) -> list[dict]:
         if not w:
             continue
         try:
-            s_rel = max(prev_s, min(chunk_dur, float(item.get("s") if "s" in item else item.get("start") or 0)))
-            e_rel = max(s_rel + 0.06, min(chunk_dur + 0.1, float(item.get("e") if "e" in item else item.get("end") or (s_rel + 0.15))))
+            s_raw = float(item.get("s") if "s" in item else item.get("start") or 0)
+            e_raw = float(item.get("e") if "e" in item else item.get("end") or (s_raw + 0.18))
         except (TypeError, ValueError):
             continue
-        prev_s = s_rel
+        s_rel = max(prev_s, min(max(0.0, chunk_dur - 0.04), s_raw))
+        if out and s_rel <= prev_s + 0.01:
+            s_rel = min(max(0.0, chunk_dur - 0.04), max(prev_s + 0.04, prev_e))
+        max_d = _max_word_dur(w)
+        e_rel = max(s_rel + 0.06, min(chunk_dur, min(e_raw, s_rel + max_d)))
+        prev_s, prev_e = s_rel, e_rel
         out.append({"w": w, "s": round(s_rel, 3), "e": round(e_rel, 3)})
+    return out
+
+
+def _cap_word_durations(words: list[dict], dur: float) -> list[dict]:
+    out = []
+    for w in words:
+        s = max(0.0, min(max(0.0, dur - 0.05), float(w["s"])))
+        e = max(s + 0.06, min(dur, min(float(w["e"]), s + _max_word_dur(w["w"]))))
+        if out and s < out[-1]["e"]:
+            out[-1]["e"] = round(max(out[-1]["s"] + 0.04, s), 3)
+        out.append({"w": w["w"], "s": round(s, 3), "e": round(e, 3)})
     return out
 
 
@@ -103,14 +127,14 @@ def _speech_mask(samples, dur: float) -> tuple[list[bool], list[tuple[float, flo
         lo, hi = max(0, i - 1), min(n_frames, i + 2)
         smooth.append(sum(rms[lo:hi]) / (hi - lo))
     srted = sorted(smooth)
-    noise = srted[max(0, int(len(srted) * 0.15))]
-    body = srted[max(0, int(len(srted) * 0.65))]
-    peak = srted[max(0, int(len(srted) * 0.90))]
+    noise = srted[max(0, int(len(srted) * 0.20))]
+    body = srted[max(0, int(len(srted) * 0.70))]
+    peak = srted[max(0, int(len(srted) * 0.92))]
     if peak < 100.0:
         return [], []
     # Cap ref_speech against spike outliers so a single shout doesn't mask normal conversational speech
     ref_speech = max(body, min(peak, noise + (body - noise) * 2.2))
-    thresh = max(120.0, noise * 2.1, noise + (ref_speech - noise) * 0.25)
+    thresh = max(130.0, noise * 2.2, noise + (ref_speech - noise) * 0.28)
     mask = [v >= thresh for v in smooth]
     raw = []
     in_seg, s0 = False, 0
@@ -195,15 +219,17 @@ def _place_in_islands(words: list[dict], islands: list[tuple[float, float]]) -> 
     for idx, w in enumerate(words):
         t0 = map_pos(acc_w / total_w)
         acc_w += weights[idx]
-        t1 = max(t0 + 0.06, map_pos(acc_w / total_w))
+        max_d = min(0.75, max(0.26, len(w["w"]) * 0.09))
+        t1 = max(t0 + 0.06, min(t0 + max_d, map_pos(acc_w / total_w)))
         out.append({"w": w["w"], "s": t0, "e": t1})
     return out
 
 
 def _snap_window(words: list[dict], samples, dur: float) -> list[dict]:
-    """Align words within one local audio window (<=16s) onto voiced 20ms PCM speech islands."""
+    """Align words within one local audio window (<=18s) onto voiced 20ms PCM speech islands without destroying real pauses."""
     if not words:
         return []
+    words = _cap_word_durations(words, dur)
     mask, islands = _speech_mask(samples, dur)
     if not islands:
         return words
@@ -217,28 +243,29 @@ def _snap_window(words: list[dict], samples, dur: float) -> list[dict]:
             }
             for w in words
         ]
+    words = _cap_word_durations(words, dur)
     n_mask = len(mask)
     v_start, v_end = islands[0][0], islands[-1][1]
     w_start, w_end = words[0]["s"], words[-1]["e"]
-    hits = sum(1 for w in words if any(a - 0.10 <= w["s"] <= b + 0.06 for a, b in islands))
+    hits = sum(1 for w in words if any(a - 0.14 <= w["s"] <= b + 0.08 for a, b in islands))
     mid_hits = sum(1 for w in words if mask[min(n_mask - 1, max(0, int(((w["s"] + w["e"]) * 0.5) * 50)))]) if n_mask else hits
     good_ratio = hits / max(1, len(words))
     mid_ratio = mid_hits / max(1, len(words))
     shift_err = max(abs(w_start - v_start), abs(w_end - v_end))
-    span_err = abs((w_end - w_start) - (v_end - v_start))
-    if shift_err > 0.14 or good_ratio < 0.85 or mid_ratio < 0.78 or (len(words) >= 4 and (v_end - v_start) > 0.4 and span_err > 0.25):
-        if good_ratio >= 0.85 and mid_ratio >= 0.80 and abs(w_start - v_start) <= 0.45 and abs(w_end - v_end) <= 0.45:
+    # Only replace original word timings when they are genuinely misaligned with voiced speech.
+    if good_ratio >= 0.70 and mid_ratio >= 0.62:
+        if shift_err > 0.22 and abs(w_start - v_start) <= 0.60 and abs(w_end - v_end) <= 0.60:
             w_span = max(0.2, w_end - w_start)
             v_span = max(0.2, v_end - v_start)
-            scale = v_span / w_span
+            scale = max(0.75, min(1.30, v_span / w_span))
             aligned = []
             for w in words:
                 ns = max(0.0, v_start + (w["s"] - w_start) * scale)
                 ne = max(ns + 0.06, min(dur, v_start + (w["e"] - w_start) * scale))
                 aligned.append({"w": w["w"], "s": ns, "e": ne})
-            return aligned
-        return _place_in_islands(words, islands)
-    return words
+            return _cap_word_durations(aligned, dur)
+        return words
+    return _place_in_islands(words, islands)
 
 
 def snap_words_to_audio(words: list[dict], samples, offset_s: float = 0.0, chunk_dur: float | None = None) -> list[dict]:
@@ -320,7 +347,7 @@ def _transcribe_gemini(samples, wav_data: bytes, offset_s: float, chunk_dur: flo
     key = ai.key()
     if not key:
         raise RuntimeError("Add your Gemini API key in Settings to transcribe speech.")
-    model = (ai.models() or ["gemini-2.5-flash"])[0].strip()
+    model = (ai.models() or [ai.GEMINI_DEFAULT_MODEL])[0].strip() or ai.GEMINI_DEFAULT_MODEL
     audio_bytes, mime = _compress_for_gemini(wav_data)
     b64 = base64.b64encode(audio_bytes).decode("ascii")
     lang_note = (
@@ -345,14 +372,24 @@ def _transcribe_gemini(samples, wav_data: bytes, offset_s: float, chunk_dur: flo
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1},
     }
     r = None
-    for attempt in range(3):
+    tried: set[str] = set()
+    cur = model
+    for attempt in range(4):
+        tried.add(ai._gem(cur))
         r = httpx.post(
-            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+            f"https://generativelanguage.googleapis.com/v1beta/models/{ai._gem(cur)}:generateContent",
             params={"key": key},
             json=payload,
             timeout=120,
         )
-        if r.status_code in (429, 503) and attempt < 2:
+        if r.status_code == 404 and ai._is_model_unavailable(r.text):
+            fb = ai.next_gemini_fallback(cur, tried)
+            if fb:
+                pxlog.log("warn", "stt", "gemini_model_fallback", "fallback", api_provider="gemini", http_status=404,
+                          context={"from": ai._gem(cur), "to": fb})
+                cur = fb
+                continue
+        if r.status_code in (429, 503) and attempt < 3:
             time.sleep(1.5 * (attempt + 1))
             continue
         break
@@ -368,6 +405,22 @@ def _transcribe_gemini(samples, wav_data: bytes, offset_s: float, chunk_dur: flo
     return snap_words_to_audio(raw_words, samples, offset_s=offset_s, chunk_dur=chunk_dur)
 
 
+def _find_split_sample(audio, target: int, min_pos: int, max_pos: int) -> int:
+    """Find the quietest 100ms window around target so chunks never slice mid-word."""
+    win = 1600  # 100ms at 16 kHz
+    step = 400  # 25ms stride
+    lo = max(min_pos, target - 24000)
+    hi = min(max_pos - win, target + 24000)
+    if lo >= hi:
+        return max(min_pos, min(max_pos, target))
+    best_pos, best_e = target, None
+    for pos in range(lo, hi, step):
+        e = sum(abs(audio[pos + j]) for j in range(0, win, 8))
+        if best_e is None or e < best_e:
+            best_e, best_pos = e, pos + win // 2
+    return best_pos
+
+
 def transcribe(audio, on_progress=None, lang: str = DEFAULT_LANG) -> list:
     """Transcribe 16 kHz mono int16 audio array into word-level [{w, s, e}] timestamps."""
     total_samples = len(audio)
@@ -375,12 +428,18 @@ def transcribe(audio, on_progress=None, lang: str = DEFAULT_LANG) -> list:
         return []
     t0 = time.time()
     gkey = _groq_key()
-    chunk_samples = (24 if gkey else 10) * 16000
+    chunk_samples = (24 if gkey else 18) * 16000
+    cuts = [0]
+    while cuts[-1] + chunk_samples + 4 * 16000 < total_samples:
+        nxt = _find_split_sample(audio, cuts[-1] + chunk_samples, cuts[-1] + 6 * 16000, total_samples - 2 * 16000)
+        if nxt <= cuts[-1] + 1600:
+            nxt = min(total_samples, cuts[-1] + chunk_samples)
+        cuts.append(nxt)
+    cuts.append(total_samples)
+    parts = len(cuts) - 1
     words = []
-    parts = max(1, (total_samples + chunk_samples - 1) // chunk_samples)
     for idx in range(parts):
-        a = idx * chunk_samples
-        b = min(total_samples, a + chunk_samples)
+        a, b = cuts[idx], cuts[idx + 1]
         chunk = audio[a:b]
         wav_data = _wav_bytes(chunk)
         off = a / 16000.0

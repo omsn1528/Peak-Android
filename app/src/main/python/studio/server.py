@@ -705,7 +705,7 @@ def status(request: Request):
     from . import updates
     me_ = _me(request)
     return {"user": auth.public(me_), "update": updates.latest() if getattr(me_, "is_admin", True) else None,
-            "android_ver": getattr(pxlog, "APP_VERSION", "1.2.1-android"), "app_version": updates.current_version(),
+            "android_ver": getattr(pxlog, "APP_VERSION", "1.2.2-android"), "app_version": updates.current_version(),
             "accounts": config.ACCOUNTS, "disk_full": load.disk_full(), "no_ffmpeg": bool(_tools.missing()),
             "links": {"repo": config.REPO_URL, "follow": config.FOLLOW_URL}, "ai": usage.brief(),
             "unread": notices.unread(), "tour": not accounts.settings()["tour_done"], "ask_rating": _ask_rating(),
@@ -2560,6 +2560,18 @@ def _ai_error(e) -> str:
 def ai_get(request: Request):
     _admin(request)
     return ai.public()
+
+
+@app.get("/api/autostyle")
+def autostyle_get(request: Request):
+    _admin(request)
+    return templates.get_auto_settings()
+
+
+@app.put("/api/autostyle")
+def autostyle_put(request: Request, body: dict = Body(...)):
+    _admin(request)
+    return templates.save_auto_settings(body)
 
 
 @app.put("/api/ai")

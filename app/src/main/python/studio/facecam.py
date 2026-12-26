@@ -12,12 +12,14 @@ def clean(box):
         return None
     try:
         x, y, w, h = (float(box[k]) for k in ("x", "y", "w", "h"))
-        if w <= 0 or h <= 0:
+        if w < 0.15 or h < 0.15 or x >= 0.90 or y >= 0.90:
             return None
-        x = max(0.0, min(0.90, x))
-        y = max(0.0, min(0.90, y))
-        w = max(0.10, min(1.0 - x, w))
-        h = max(0.10, min(1.0 - y, h))
+        x = max(0.0, x)
+        y = max(0.0, y)
+        w = min(1.0 - x, w)
+        h = min(1.0 - y, h)
+        if w < 0.15 or h < 0.15:
+            return None
         return {"x": round(x, 4), "y": round(y, 4), "w": round(w, 4), "h": round(h, 4)}
     except (KeyError, TypeError, ValueError):
         return None

@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>if(window.PeakExeAndroid||/Android|Mobile|iPhone|iPad/i.test(navigator.userAgent)||window.innerWidth<=900)document.documentElement.classList.add('is-mobile');</script>
 <title>PeakExe</title>
 <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -32,25 +33,36 @@ button:focus-visible,a:focus-visible,.btn:focus-visible,label:focus-visible,[dat
 
 /* ---------- frame */
 .app{display:grid;grid-template-columns:240px minmax(0,1fr);height:100vh}
-.side{background:var(--frame);color:var(--frame-text);display:flex;flex-direction:column;height:100vh;padding:14px 10px 12px;min-width:0}
-.side-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 4px 22px 6px}
-.side-head .logo{height:36px;width:auto;display:block}
+.is-mobile .app,.is-mobile .app.mini{grid-template-columns:1fr!important}
+.is-mobile .side{position:fixed;inset:0 auto 0 0;width:280px;z-index:30;transform:translateX(-100%)}
+.is-mobile .app.open .side{transform:none}
+.is-mobile main{margin:0;border-radius:0;height:100vh}
+.is-mobile .icon-btn.menu{display:grid}
+.is-mobile .side-head .collapse{display:none}
+@media (max-width:900px){
+  .app,.app.mini{grid-template-columns:1fr!important}
+  .side{position:fixed;inset:0 auto 0 0;width:280px;z-index:30;transform:translateX(-100%)}
+  main{margin:0;border-radius:0;height:100vh}
+}
+.side{background:linear-gradient(180deg,#11131B 0%,#0B0D12 100%);color:#F3F4F6;display:flex;flex-direction:column;height:100vh;padding:16px 12px 14px;min-width:0;border-right:1px solid rgba(255,255,255,.07)}
+.side-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px 18px 8px;border-bottom:1px solid rgba(255,255,255,.06);margin-bottom:10px}
+.side-head .logo{height:34px;width:auto;display:block}
 .side-head .mark{display:none;width:34px;height:34px}
 .icon-btn{width:36px;height:36px;display:grid;place-items:center;border-radius:var(--r);border:0;background:transparent;color:var(--dim);cursor:pointer;flex:none}
-.side .icon-btn{color:var(--frame-dim)}
-.icon-btn:active{background:var(--muted)}.side .icon-btn:active{background:var(--frame-2)}
-.nav{display:flex;flex-direction:column;gap:2px;overflow-y:auto;flex:1;min-height:0;scrollbar-width:none}
+.side .icon-btn{color:#9CA3AF}
+.icon-btn:active{background:var(--muted)}.side .icon-btn:active{background:#1D2230}
+.nav{display:flex;flex-direction:column;gap:4px;overflow-y:auto;flex:1;min-height:0;scrollbar-width:none;padding-top:4px}
 .nav::-webkit-scrollbar{display:none}
-.nav h4{font-size:12px;font-weight:500;color:var(--frame-dim);padding:14px 10px 4px}
-.nav-item{display:flex;align-items:center;gap:10px;width:100%;min-height:34px;padding:0 10px;border-radius:7px;border:0;background:transparent;color:var(--frame-text);font-size:14px;font-weight:500;cursor:pointer;text-align:left}
-.nav-item svg{width:17px;height:17px}
-.nav-item svg{color:var(--frame-dim)}
-.nav-item:active{background:var(--frame-2)}
-.nav-item.on{background:var(--brand);color:var(--brand-ink);font-weight:600}
-.nav-item.on svg{color:var(--brand-ink)}
+.nav h4{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#6B7280;padding:12px 12px 4px}
+.nav-item{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid transparent;background:transparent;color:#D1D5DB;font-size:14.5px;font-weight:500;cursor:pointer;text-align:left;transition:background-color .15s ease,color .15s ease,border-color .15s ease}
+.nav-item svg{width:19px;height:19px;color:#8E96A8;flex:none}
+.nav-item:hover{background:rgba(255,255,255,.05);color:#fff}
+.nav-item:active{background:#1A1E2A}
+.nav-item.on{background:linear-gradient(135deg,#FF8B33,#FF6E1A);color:#1E120A;font-weight:700;box-shadow:0 6px 18px rgba(255,139,51,.25)}
+.nav-item.on svg{color:#1E120A}
 .label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.count{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.1);color:var(--frame-text);white-space:nowrap}
-.nav-item.on .count{background:rgba(42,26,18,.14);color:var(--brand-ink)}
+.count{font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;background:rgba(255,255,255,.1);color:#F3F4F6;white-space:nowrap}
+.nav-item.on .count{background:rgba(30,18,10,.16);color:#1E120A}
 .avatar{width:26px;height:26px;border-radius:50%;background:rgba(255,139,51,.18);color:#FFB27A;display:grid;place-items:center;font-size:11px;font-weight:700;flex:none;overflow:hidden}
 img.avatar{object-fit:cover;background:rgba(255,255,255,.08)}
 .tav{width:34px;height:34px;border-radius:50%;object-fit:cover;flex:none;background:var(--muted)}
@@ -64,8 +76,12 @@ img.avatar{object-fit:cover;background:rgba(255,255,255,.08)}
 .nav-item.on .avatar{background:var(--brand-ink);color:var(--brand)}
 .nav-item.on img.avatar{background:var(--brand-ink)}
 .live-dot{width:8px;height:8px;border-radius:50%;background:var(--live);animation:pulse 1.3s infinite;flex:none}
-.side-foot{display:flex;flex-direction:column;gap:2px;padding-top:12px;border-top:1px solid var(--frame-line)}
-.side-card{background:var(--frame-2);border-radius:var(--r);padding:12px 14px;margin-top:8px;font-size:12px;color:var(--frame-dim);display:flex;flex-direction:column;gap:7px}
+.side-foot{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid rgba(255,255,255,.07)}
+.side .ai-card{background:#161922;border:1px solid rgba(130,112,255,.28);border-radius:14px;padding:11px 12px;color:#F3F4F6}
+.side .ai-card .ai-ic{background:rgba(130,112,255,.16);color:#A79BFF;border-radius:10px}
+.side .ai-card .ai-n{background:rgba(255,255,255,.07);color:#D1D5DB;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:600}
+.side .me{background:#161922;border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:8px 10px}
+.side-card{background:#161922;border-radius:14px;padding:12px 14px;margin-top:8px;font-size:12px;color:#9CA3AF;display:flex;flex-direction:column;gap:7px}
 .side-card div{display:flex;align-items:center;gap:9px}
 .led{width:7px;height:7px;border-radius:50%;background:#3DDC97;flex:none}.led.no{background:#FF6B78}.led.mid{background:var(--brand)}
 .plans-btn{margin-top:10px;width:100%;background:var(--frame-text);color:var(--brand-ink);border:0}
@@ -533,7 +549,79 @@ img.av{object-fit:cover}
 .accrow .pill.ok i{width:6px;height:6px;border-radius:50%;background:currentColor}
 .accrow .btn.ghost{color:var(--dim)}.accrow .btn.ghost:hover{color:var(--bad);background:var(--bad-soft)}
 @media (max-width:560px){.apphead{flex-wrap:wrap}.apphead .appact{flex-basis:100%;justify-content:flex-start}.accrow{flex-wrap:wrap;row-gap:6px}.acctx{flex-basis:calc(100% - 48px)}.accrow .pill{margin-left:48px}.accrow .btn{margin-left:auto}}
-@media (max-width:860px){.set-layout{grid-template-columns:1fr;gap:16px}.set-nav{position:static;flex-direction:row;overflow-x:auto}.set-link small{display:none}.set-link{flex:none}.kv div{grid-template-columns:1fr;gap:2px}}
+/* ---- Redesigned Dark Settings Dashboard ---- */
+.set-dash{background:#0B0D12;color:#F3F4F6;border-radius:20px;padding:24px;border:1px solid rgba(255,255,255,.08)}
+.set-dash-head{margin-bottom:22px;padding-bottom:18px;border-bottom:1px solid rgba(255,255,255,.08);display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.set-dash-head h1{font-size:24px;font-weight:700;letter-spacing:-.02em;color:#fff;margin:0}
+.set-dash-head p{font-size:13px;color:#9CA3AF;margin-top:4px}
+.set-dash .set-layout{display:grid;grid-template-columns:252px minmax(0,1fr);gap:24px;align-items:start}
+.set-dash .set-nav{position:sticky;top:16px;display:flex;flex-direction:column;gap:4px;background:#161922;padding:12px;border-radius:18px;border:1px solid rgba(255,255,255,.07)}
+.set-nav-grp{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#6B7280;padding:10px 10px 4px}
+.set-nav-grp:first-child{padding-top:4px}
+.set-dash .set-link{display:flex;gap:11px;align-items:center;padding:10px 12px;border-radius:12px;color:#9CA3AF;text-decoration:none;transition:background-color .15s ease,color .15s ease}
+.set-dash .set-link svg{flex:none;width:18px;height:18px;margin-top:0;color:#8270FF}
+.set-dash .set-link .set-lk-t{flex:1;min-width:0}
+.set-dash .set-link b{display:block;font-size:13.5px;font-weight:600;color:#E5E7EB}
+.set-dash .set-link small{display:block;font-size:11.5px;color:#6B7280;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.set-dash .set-link:hover{background:rgba(255,255,255,.05);color:#fff}
+.set-dash .set-link.on{background:rgba(130,112,255,.16);border:1px solid rgba(130,112,255,.35)}
+.set-dash .set-link.on b{color:#fff}
+.set-badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap;background:rgba(255,255,255,.08);color:#D1D5DB}
+.set-badge.ok{background:rgba(34,197,139,.16);color:#22C58B;border:1px solid rgba(34,197,139,.3)}
+.set-badge.acc{background:rgba(130,112,255,.2);color:#B7ACFF;border:1px solid rgba(130,112,255,.35)}
+.set-dash .set-body{min-width:0;animation:rise .2s ease both}
+.set-dash .set-sec{background:#161922;border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:20px;margin-bottom:16px;border-bottom:1px solid rgba(255,255,255,.08)}
+.set-dash .set-sec h2{font-size:17px;font-weight:700;color:#fff;margin-bottom:6px}
+.set-dash .set-sec .help,.set-dash .sub{color:#9CA3AF}
+.set-dash input,.set-dash select,.set-dash textarea{background:#0B0D12;color:#F3F4F6;border:1px solid rgba(255,255,255,.12);border-radius:10px}
+.set-dash input:focus,.set-dash select:focus,.set-dash textarea:focus{border-color:#8270FF;outline:none}
+.set-dash .btn{background:#222634;color:#E5E7EB;border:1px solid rgba(255,255,255,.1)}
+.set-dash .btn:hover{background:#2A2F40}
+.set-dash .btn.primary{background:#8270FF;color:#fff;border-color:#8270FF}
+.set-dash .btn.primary:hover{background:#735FFF}
+.set-dash .btn.ghost{background:transparent;border-color:transparent;color:#9CA3AF}
+.set-dash .btn.ghost:hover{background:rgba(255,255,255,.06);color:#fff}
+.set-dash .pill.ok{background:rgba(34,197,139,.16);color:#22C58B;border:1px solid rgba(34,197,139,.28)}
+.set-dash .pill.warn{background:rgba(245,158,11,.15);color:#FBBF24;border:1px solid rgba(245,158,11,.25)}
+.set-dash .appcard,.set-dash .speech-row,.set-dash .px-row,.set-dash .bat-card,.set-dash .stor-change,.set-dash .appsetup{background:#0F1219;border:1px solid rgba(255,255,255,.08);border-radius:16px}
+.set-dash .apptx>b,.set-dash .acctx b,.set-dash .px-op{color:#F3F4F6}
+.set-dash .apptx>span,.set-dash .acctx span,.set-dash .px-tm,.set-dash .px-msg{color:#9CA3AF}
+.set-dash .applogo{background:#1D2230}
+.set-dash .stor-path code,.set-dash .appsetup .copyrow code{background:#0B0D12;color:#D1D5DB;border-color:rgba(255,255,255,.1)}
+.set-dash .seg{background:#0B0D12;border:1px solid rgba(255,255,255,.08)}
+.set-dash .seg button{color:#9CA3AF}
+.set-dash .seg button[aria-pressed="true"]{background:#8270FF;color:#fff}
+.set-dash .note{background:rgba(130,112,255,.12);border:1px solid rgba(130,112,255,.28);color:#E5E7EB;border-radius:14px}
+.set-dash-foot{margin-top:8px;text-align:center;font-size:12px;color:#6B7280;padding-top:12px}
+/* Zernio & Connected Apps Dark Cards */
+.zn-card-dark{background:linear-gradient(145deg,#181C28,#12151E);border:1px solid rgba(130,112,255,.35);border-radius:18px;padding:18px;display:grid;gap:14px}
+.zn-rec{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#B7ACFF;background:rgba(130,112,255,.16);border:1px solid rgba(130,112,255,.3);padding:3px 10px;border-radius:999px;width:fit-content}
+.zn-plats{display:flex;flex-wrap:wrap;gap:6px}
+.zn-plat-pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;color:#E5E7EB;background:#0B0D12;border:1px solid rgba(255,255,255,.09);border-radius:999px;padding:4px 10px}
+.zn-key-row{display:flex;gap:8px;flex-wrap:wrap}
+.zn-key-row input{flex:1;min-width:200px;padding:10px 12px}
+.zn-sec-note{font-size:12px;color:#9CA3AF;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sec-priv-card{background:#12151D;border:1px solid rgba(34,197,139,.25);border-radius:16px;padding:16px 18px;display:flex;gap:12px;align-items:flex-start;margin-top:16px}
+.sec-priv-card svg{color:#22C58B;flex:none;margin-top:2px}
+.sec-priv-card b{display:block;color:#fff;font-size:14px;margin-bottom:3px}
+.sec-priv-card p{font-size:12.5px;color:#9CA3AF;line-height:1.45}
+/* Auto Style Settings Grid */
+.as-grid{display:grid;gap:12px}
+.as-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;background:#0F1219;border:1px solid rgba(255,255,255,.08);border-radius:14px}
+.as-row-t{flex:1;min-width:0}.as-row-t b{display:block;font-size:14px;color:#F3F4F6}.as-row-t small{display:block;font-size:12px;color:#9CA3AF;margin-top:2px}
+.as-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.as-chip{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:10px;background:#0B0D12;border:1px solid rgba(255,255,255,.12);color:#D1D5DB;font-size:12.5px;font-weight:500;cursor:pointer}
+.as-chip input{accent-color:#8270FF}
+.as-chip:has(input:checked){background:rgba(130,112,255,.18);border-color:#8270FF;color:#fff}
+@media (max-width:860px){
+  .set-dash{padding:14px;border-radius:16px}
+  .set-dash .set-layout{grid-template-columns:1fr;gap:14px}
+  .set-dash .set-nav{position:static;flex-direction:row;overflow-x:auto;padding:8px;gap:6px;scrollbar-width:none}
+  .set-dash .set-nav::-webkit-scrollbar{display:none}
+  .set-nav-grp{display:none}
+  .set-dash .set-link{flex:none;padding:8px 12px}
+  .set-dash .set-link small{display:none}
+}
 .savebar{position:sticky;bottom:16px;z-index:4;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 16px;margin-top:8px;border-radius:14px;background:var(--brand-ink);color:#F4ECE6;opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity .2s ease,transform .2s ease}
 .savebar.on{opacity:1;transform:none;pointer-events:auto}
 .savebar>span{flex:1;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500}
@@ -2115,7 +2203,19 @@ textarea.cpg-in{height:auto;padding:8px 12px;resize:vertical}.cpg-in:focus{borde
 .tpd-n{display:flex;align-items:center;gap:6px;padding:0 4px;min-width:0}.tpd-n b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tpd-n em{font-style:normal;font-size:11px;font-weight:700;color:var(--brand-deep);flex:none}
 .tpd-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid var(--line)}
-@media (max-width:560px){.tpd-grid{grid-template-columns:repeat(2,1fr);gap:8px;padding:12px}}
+@media (max-width:640px){
+  .tpd{width:calc(100vw - 14px);max-width:none;margin:auto;border-radius:18px}
+  #tpldlg{height:calc(100dvh - 20px);max-height:calc(100dvh - 20px)}
+  .tpd-head{flex-wrap:wrap;padding:12px 14px 10px;gap:6px}
+  .tpd-head h2{font-size:16px;flex:1}
+  .tpd-head .seg{order:3;flex-basis:100%;margin:4px 0 0;overflow-x:auto}
+  .tpd-head .seg button{padding:6px 12px;font-size:12.5px}
+  .tpd-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:10px 12px}
+  .tpd-card{padding:4px;border-radius:12px}
+  .tpd-same{font-size:12px;padding:10px}
+  .tpd-foot{padding:10px 14px;gap:8px}
+  .tpd-foot .btn{flex:1;justify-content:center}
+}
 /* ---- styles: playing previews, heading and caption labels */
 .tp9 video.tpv{width:100%;height:100%;object-fit:cover;display:block}
 .tp9-cap .cbg{display:inline-block;-webkit-text-stroke:inherit}
@@ -3421,7 +3521,7 @@ function moveInd() {
   lastInd = {x, w};
 }
 function drawShell() {  const nav = (v, icon, label, extra = "") => `<button class="nav-item ${S.view === v ? "on" : ""}" data-act="go" data-v="${esc(v)}" title="${esc(label)}">${icon}<span class="label">${esc(label)}</span>${extra}</button>`;
-  put($("#nav"), nav("overview", navIc("home", "overview"), "Home") +
+  put($("#nav"), `<h4>Workspace</h4>` + nav("overview", navIc("home", "overview"), "Home") +
     nav("library", navIc("film", "library"), "All videos", (() => {
       const making = S.jobs.filter(j => ["queued", "running"].includes(j.status)).length,
             redo = S.jobs.filter(j => !["queued", "running"].includes(j.status) && j.clips.some(c => c.status === "queued" || c.status === "rendering")).length,
@@ -4264,7 +4364,6 @@ function drawAdd(variant) {
         <textarea id="o_desc" rows="3" maxlength="2000" placeholder="Left empty, the AI writes a different one for each clip. Write it once here and it is the description of every clip, exactly as typed." aria-label="Description for every clip">${esc(c?.description_text || "")}</textarea></label></div>
       <div class="ob"><div class="ot cap-head"><span>Captions</span>
         <label><input type="checkbox" id="o_captions" data-caption-toggle ${defCaps ? "checked" : ""}>Generate captions</label></div></div>
-      ${typeof musicModeBlock === "function" ? musicModeBlock(defMusicMode, "", 16) : ""}
       <div class="ob"><div class="ot">Part of the video</div><div class="range">
         <label>From<input id="o_from" type="number" min="0" placeholder="start" aria-label="From minute">min</label>${ic("arrowr")}
         <label>To<input id="o_to" type="number" min="0" placeholder="end" aria-label="Up to minute">min</label></div></div>
@@ -4272,10 +4371,6 @@ function drawAdd(variant) {
       ${autoUploadSeg()}
     </div></div>`}</form>`;
   drawAtt(); hqNote();
-  if (typeof loadMusicTracks === "function") {
-    if (!S.musicTracks?.length) loadMusicTracks().then(() => { const sel = $("#o_music_track"); if (sel) sel.innerHTML = musicTrackOptions(sel.value); syncMusicPickers(); });
-    else syncMusicPickers();
-  }
 }
 const LAYOUT_SHORT = {blur:"Blurred fill", zoom:"Zoomed in", crop:"Fill screen", left:"Keep left", right:"Keep right", fit:"Black bars", split:"Split screen", gameplay:"Gameplay + facecam", podcast:"Podcast split", track:"Follow speaker"};
 /* The language spoken in the video picks which speech model writes the transcript. Languages other than English
@@ -7050,8 +7145,7 @@ document.addEventListener("change", async e => {
     }
     if (t.id === "o_tpl") {
       if (t.value === "auto") {
-        const mm = $("#o_music_mode");
-        if (mm && mm.value !== "auto") { mm.value = "auto"; syncMusicPickers(); toast("Auto Style active — music matched automatically (your Tracks first).", "ok"); }
+        toast("Auto Style active — AI will pick style, effects, SFX & music per your Auto Style settings.", "ok");
       }
       return hqNote();
     }
@@ -7069,12 +7163,23 @@ document.addEventListener("change", async e => {
 
 /* ============================================================ settings */
 // With sign-in off there is no profile or password to manage. The AI section is for whoever runs the server.
-const setTabs = () => [
-  ...(S.status.user?.is_admin ? [["ai", "AI", "bolt", "Your AI service, model and key"], ["apps", "Connected apps", "plug", "Zernio, YouTube, Instagram, TikTok, X & more"]] : []),
-  ["music", "Music", "radio", "Your royalty-free tracks for clips"],
-  ...(S.status.user?.is_admin ? [["storage", "Storage", "folder", "Where videos, clips & auto-cleanup are kept"], ["logs", "Logs & Diagnostics", "list", "Events, exports & Telegram bug reports"]] : []),
-  ["updates", "Updates & App", "down", "APK updates, reminders & background battery"],
-  ...(S.status.user?.is_admin ? [["feedback", "Send feedback", "bug", "Message @om_n_15 on Telegram"]] : [])];
+const setTabs = () => {
+  const connCnt = (S.accounts || []).length;
+  const u = S.updCache || S.status.update || {};
+  const updTxt = u.has_update ? `v${u.latest || ""} ready` : "Up to date";
+  const updCls = u.has_update ? "acc" : "ok";
+  return [
+    ...(S.status.user?.is_admin ? [
+      ["ai", "AI", "bolt", "Providers, models & AI preferences", "PREFERENCES"],
+      ["apps", "Connected Apps", "plug", "Social platforms & upload connections", "PREFERENCES", connCnt ? `${connCnt} Connected` : "", connCnt ? "ok" : ""],
+      ["autostyle", "Auto Style", "palette", "Smart effects, SFX, music & AI rules", "PREFERENCES", "AI", "acc"],
+      ["storage", "Storage", "folder", "Cache, assets & disk usage", "PREFERENCES"]
+    ] : []),
+    ...(S.status.user?.is_admin ? [["logs", "Logs & Diagnostics", "list", "App logs, troubleshooting & system health", "SYSTEM"]] : []),
+    ["updates", "Updates & App", "down", "Version, updates & app preferences", "SYSTEM", updTxt, updCls],
+    ...(S.status.user?.is_admin ? [["feedback", "Send Feedback", "bug", "Report issues or suggest improvements", "SYSTEM"]] : [])
+  ];
+};
 function aiHints() {
   const k = S.ai, sel = $("#ai_provider"); if (!k || !sel) return;
   const pv = k.providers.find(x => x.id === sel.value) || k.providers[0], same = pv.id === k.provider;
@@ -7086,10 +7191,19 @@ function aiHints() {
 }
 async function drawSettings() {
   const box = $("#sform"); if (!box) return;
-  const tab = S.stab || setTabs()[0][0], me = S.status.user;
-  box.innerHTML = `<div class="set-layout"><nav class="set-nav" aria-label="Settings sections">${setTabs().map(([k, l, i, h]) =>
-      `<a href="${pathFor("settings", k)}" class="set-link ${k === tab ? "on" : ""}" data-act="settab" data-k="${k}">${ic(i)}<span><b>${l}</b><small>${h}</small></span></a>`).join("")}</nav>
-    <div class="set-body" id="setbody"><div class="set-load">Loading…</div></div></div>`;
+  const tabs = setTabs();
+  const tab = (tabs.some(x => x[0] === S.stab) ? S.stab : tabs[0][0]), me = S.status.user;
+  const activeTabMeta = tabs.find(x => x[0] === tab) || tabs[0];
+  let lastGrp = "";
+  const navHtml = tabs.map(([k, l, i, h, grp, badge, bcls]) => {
+    const grpHdr = grp && grp !== lastGrp ? `<div class="set-nav-grp">${esc(grp)}</div>` : "";
+    lastGrp = grp || lastGrp;
+    return `${grpHdr}<a href="${pathFor("settings", k)}" class="set-link ${k === tab ? "on" : ""}" data-act="settab" data-k="${k}">${ic(i)}<span class="set-lk-t"><b>${l}</b><small>${h}</small></span>${badge ? `<span class="set-badge ${bcls || ""}">${esc(badge)}</span>` : ""}</a>`;
+  }).join("");
+  box.innerHTML = `<div class="set-dash"><div class="set-dash-head"><div><h1>Settings</h1><p>Personalize your PeakExe experience</p></div></div>
+    <div class="set-layout"><nav class="set-nav" aria-label="Settings sections">${navHtml}</nav>
+    <div class="set-body" id="setbody"><div class="set-load">Loading…</div></div></div>
+    <div class="set-dash-foot">PeakExe • Settings • ${esc(activeTabMeta[1])}</div></div>`;
   const body = $("#setbody");
   try {
     if (tab === "ai") {
@@ -7160,6 +7274,45 @@ async function drawSettings() {
           <div class="seg keep-seg" role="group" aria-label="How long full videos are kept">${[[0, "Keep them"], [24, "Delete after 1 day"], [72, "After 3 days"], [168, "After 7 days"]].map(([h, l]) =>
             `<button type="button" data-act="keephours" data-h="${h}" aria-pressed="${(s.keep_hours || 0) === h}">${l}</button>`).join("")}</div>
           <p class="sub" style="margin-top:10px">${s.keep_hours ? "Each video's timeline shows how long its full video has left." : "Nothing is deleted unless you choose a time."}</p></section>`;
+    }
+    if (tab === "autostyle") {
+      const defAs = {
+        add_music: true, music_volume: 0.16,
+        add_sfx: true, sfx_volume: 0.45,
+        add_effects: true,
+        change_styles: true, switch_style: false,
+        intensity: "medium", use_ai: true
+      };
+      const cfg = Object.assign({}, defAs, await api("/api/autostyle").catch(() => ({})));
+      const mPct = Math.round((Number(cfg.music_volume ?? 0.16)) * 100);
+      const sPct = Math.round((Number(cfg.sfx_volume ?? 0.45)) * 100);
+      body.innerHTML = `<section class="set-sec"><h2>Auto Style Intelligence</h2>
+        <p class="help">Applies only when <b>Auto</b> style is selected. AI picks the best style, music, visual effects, and SFX only where they genuinely fit.</p>
+        <div class="as-grid">
+          <label class="as-row"><span class="as-row-t"><b>Use AI tokens for smart decisions</b><small>Analyze transcript, pacing &amp; emotion via your AI API key to place effects &amp; SFX accurately</small></span><label class="sw"><input type="checkbox" id="as_ai" ${cfg.use_ai ? "checked" : ""}></label></label>
+          <label class="as-row"><span class="as-row-t"><b>Change / pick style automatically</b><small>Match caption &amp; layout style to the video's energy and topic</small></span><label class="sw"><input type="checkbox" id="as_chg" ${cfg.change_styles ? "checked" : ""}></label></label>
+          <label class="as-row"><span class="as-row-t"><b>Switch style per clip</b><small>Allow each clip in the same video to use a different fitting style</small></span><label class="sw"><input type="checkbox" id="as_sw" ${cfg.switch_style ? "checked" : ""}></label></label>
+          <div class="as-row"><span class="as-row-t"><b>Enhancement intensity</b><small>Controls spacing and how selectively effects &amp; SFX are added (only when required)</small></span>
+            <select id="as_int" style="width:auto;min-width:140px;padding:8px 10px">${[["subtle", "Subtle (minimal)"], ["medium", "Medium (balanced)"], ["high", "High (dynamic)"]].map(([v, l]) => `<option value="${v}" ${cfg.intensity === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+        </div></section>
+        <section class="set-sec"><h2>Background Music</h2>
+          <div class="as-grid">
+            <label class="as-row"><span class="as-row-t"><b>Add background music</b><small>Automatically match &amp; duck music under speech</small></span><label class="sw"><input type="checkbox" id="as_music" ${cfg.add_music ? "checked" : ""}></label></label>
+            <div class="as-row"><span class="as-row-t"><b>Music volume</b><small>Target background level under speech</small></span>
+              <div style="display:flex;align-items:center;gap:10px"><input type="range" id="as_mvol" min="5" max="40" value="${mPct}" oninput="this.nextElementSibling.textContent=this.value+'%'"><b style="min-width:36px;text-align:right">${mPct}%</b></div></div>
+          </div></section>
+        <section class="set-sec"><h2>Visual Effects (Auto Style only)</h2>
+          <div class="as-grid">
+            <label class="as-row"><span class="as-row-t"><b>Add effects automatically</b><small>Zoom punch, Shake, Flash, Slow motion, and Speed up — added only where they fit</small></span><label class="sw"><input type="checkbox" id="as_fx" ${cfg.add_effects ? "checked" : ""}></label></label>
+          </div></section>
+        <section class="set-sec"><h2>Sounds &amp; SFX (Auto Style only)</h2>
+          <div class="as-grid">
+            <label class="as-row"><span class="as-row-t"><b>Add SFX &amp; reactions</b><small>Reactions (Ding, Bong, Glass ting, Wrong, Huh?, Bell, Ding ding, Tick tock, Sad horn), Transitions (Glitch, Scratch, Swoop up/down, Whoosh, Riser), and Pops &amp; clicks</small></span><label class="sw"><input type="checkbox" id="as_sfx" ${cfg.add_sfx ? "checked" : ""}></label></label>
+            <div class="as-row"><span class="as-row-t"><b>SFX volume</b><small>Accent level for reactions &amp; transitions</small></span>
+              <div style="display:flex;align-items:center;gap:10px"><input type="range" id="as_svol" min="10" max="100" value="${sPct}" oninput="this.nextElementSibling.textContent=this.value+'%'"><b style="min-width:36px;text-align:right">${sPct}%</b></div></div>
+          </div>
+          <div class="row" style="margin-top:16px"><button type="button" class="btn primary" data-act="autostylesave">${ic("check")}Save Auto Style settings</button></div>
+        </section>`;
     }
     if (tab === "music") {
       const r = await api("/api/music/tracks");
@@ -7365,17 +7518,38 @@ async function drawSettings() {
         return `<div class="appcard"><div class="apphead"><span class="applogo">${logo}</span>
           <div class="apptx"><b>${name}${accs.length ? `<span class="appn">${accs.length} connected</span>` : ""}</b><span>${desc}</span></div><div class="appact">${act}</div></div>${listOf(accs)}${panel}</div>`;
       };
-      const own = `${postSoon() ? soonBox() : ""}<p class="help"${postSoon() ? " hidden" : ""}>${zn ? "Direct platform OAuth keys (optional if using Zernio above). PeakExe never sees your passwords." : "Press Connect and sign in on the platform's own page. PeakExe never sees your passwords."}</p>`;
-      body.innerHTML = `<section class="set-sec"><h2>Connected apps</h2>${zn ? `<p class="help">All-in-one upload connection for YouTube, Instagram, TikTok, X, LinkedIn &amp; Threads.</p>
-        ${znCard(zn, conn.filter(a => a.via === "zernio"))}<h2 style="margin-top:34px">Or connect individual platforms</h2>` : ""}${own}
+      const own = `${postSoon() ? soonBox() : ""}<p class="help"${postSoon() ? " hidden" : ""}>${zn ? "Connect platforms directly without Zernio (Optional). PeakExe never asks for or stores your social passwords." : "Press Connect and sign in on the platform's own page."}</p>`;
+      const znBlock = zn ? (() => {
+        const znAccs = conn.filter(a => a.via === "zernio");
+        const znRows = znAccs.length ? `<div class="applist">${znAccs.map(a => `<div class="accrow">${schPlat(a.platform, true)}<div class="acctx"><b>${esc(a.name)}</b><span>${esc(a.detail || "Through Zernio")}</span></div><span class="pill ok"><i></i>Connected</span></div>`).join("")}</div>` : "";
+        return `<div class="zn-card-dark">
+          <div class="zn-rec">★ RECOMMENDED</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+            <div><h3 style="font-size:18px;color:#fff;margin:0">Zernio</h3><p class="sub" style="margin-top:2px">One API key. Six social platforms.</p></div>
+            ${zn.ready ? `<div class="row"><button class="btn sm" data-act="znsync">${ic("refresh")}Sync</button>${!zn.from_env ? `<button class="btn sm ghost" data-act="znforget">Remove</button>` : ""}</div>` : `<a class="btn sm" href="${esc(zn.link)}" target="_blank" rel="noopener">Get a free key ${ic("upright")}</a>`}
+          </div>
+          <div class="zn-plats">${ZN_NETS.map(([k, lbl]) => `<span class="zn-plat-pill">${schPlat(k)}<span>${esc(lbl)}</span></span>`).join("")}</div>
+          <div class="zn-key-row">
+            <input id="zn_key" type="password" aria-label="Zernio API key" placeholder="${zn.ready ? "Saved (" + esc(zn.hint) + ") — paste new key to replace" : "Paste your Zernio key here..."}" autocomplete="off" spellcheck="false">
+            <button class="btn primary" data-act="znsave">${zn.ready ? "Update Zernio →" : "Connect Zernio →"}</button>
+          </div>
+          ${znRows}
+          <div class="zn-sec-note">${ic("check")}<span>Secure API connection • No social passwords required</span></div>
+        </div>`;
+      })() : "";
+      body.innerHTML = `<section class="set-sec"><h2>Connected Apps</h2><p class="help">Manage your social publishing accounts</p>
+        ${znBlock}
+        <h2 style="margin-top:24px">Individual Connections</h2>${own}
         <div class="apps">
           ${card("youtube", "YouTube", yt, "#FF0000", "Shorts & custom daily slots")}
-          ${card("instagram", "Instagram", ig, "linear-gradient(45deg,#F58529,#DD2A7B,#8134AF)", "Reels on a Creator or Business account")}
-          ${card("tiktok", "TikTok", tt, "#000", "Videos or drafts")}
+          ${card("instagram", "Instagram", ig, "linear-gradient(45deg,#F58529,#DD2A7B,#8134AF)", "Reels & scheduled publishing")}
+          ${card("tiktok", "TikTok", tt, "#000", "Video publishing")}
+          ${card("linkedin", "LinkedIn", schPlat("linkedin", true), "#0A66C2", "Video & post publishing")}
           ${card("twitter", "X", schPlat("twitter", true), "#000", "Video posts")}
-          ${card("linkedin", "LinkedIn", schPlat("linkedin", true), "#0A66C2", "Video posts on your profile")}
           ${card("threads", "Threads", schPlat("threads", true), "#000", "Video posts on your profile")}
-        </div></section>${await ytCookiesCard(yt)}`;
+        </div>
+        <div class="sec-priv-card">${ic("check")}<div><b>Security &amp; Privacy</b><p>PeakExe never asks for or stores your social account passwords. API keys and OAuth tokens are securely stored and used only for publishing.</p></div></div>
+      </section>${await ytCookiesCard(yt)}`;
     }
   } catch (e) { body.innerHTML = `<div class="set-load">${esc(e.message)}</div>`; }
 }
@@ -10276,6 +10450,22 @@ document.addEventListener("click", async e => {
     }
     if (a === "pause") { await send("/api/settings", {paused:!S.overview.paused}, "PUT"); return loadOverview(); }
     if (a === "pcancel" || a === "pretry") { await api(`/api/posts/${d.id}/${a === "pcancel" ? "cancel" : "retry"}`, {method:"POST"}); return S.view === "schedule" ? loadSchedule() : loadOverview(); }
+    if (a === "autostylesave") {
+      const payload = {
+        use_ai: !!$("#as_ai")?.checked,
+        change_styles: !!$("#as_chg")?.checked,
+        switch_style: !!$("#as_sw")?.checked,
+        intensity: $("#as_int")?.value || "medium",
+        add_music: !!$("#as_music")?.checked,
+        music_volume: Number($("#as_mvol")?.value || 16) / 100,
+        add_effects: !!$("#as_fx")?.checked,
+        add_sfx: !!$("#as_sfx")?.checked,
+        sfx_volume: Number($("#as_svol")?.value || 45) / 100,
+      };
+      await send("/api/autostyle", payload, "PUT");
+      toast("Auto Style settings saved.", "ok");
+      return drawSettings();
+    }
     if (a === "ssave") { await saveSettings(); toast("Saved", "ok"); return drawSettings(); }
     if (a === "plansave") {
       const p = {}; $$("#sform [data-plan]").forEach(i => { (p[i.dataset.plan] ??= {})[i.dataset.f] = Number(i.value); });

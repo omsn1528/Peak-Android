@@ -186,7 +186,9 @@ def _split_lines(words, n, widest):
     return best[1]
 
 
-CAPTION_LEAD = 0.05  # subtle lead helps captions feel instantaneously responsive with speech onset
+CAPTION_LEAD = 0.03  # subtle lead helps captions feel instantaneously responsive with speech onset
+MAX_WORD_DUR = 0.85  # cap any single word so subtitles never stick/freeze on screen
+GROUP_HOLD_PAD = 0.14  # brief visual tail after the last spoken word ends
 
 
 def install_fonts():
@@ -614,10 +616,13 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         fn = f"\\fn{nfont}" if nfont != HOOK["font"] else ""
         ev.append(f"Dialogue: 4,{_ts(0)},{_ts(dur)},Note,,0,0,0,,{{\\an5\\pos({W // 2},{ny:.0f})\\fs{ns}{fn}}}{note}")
     f = _Font.get(st["font"])
-    inside = [dict(w, w=_clean(w["w"])) for w in words if w["s"] >= start - 0.05 and w["s"] < end]
+    inside = [dict(w, w=_clean(w["w"])) for w in words if w["s"] >= start - 0.02 and w["s"] < end]
     inside = sorted((w for w in inside if w["w"]), key=lambda w: w["s"])
+    for w in inside:
+        w["s"] = max(start, w["s"])
+        w["e"] = max(w["s"] + 0.06, min(end, min(w["e"], w["s"] + MAX_WORD_DUR)))
     for i, w in enumerate(inside[:-1]):
-        w["e"] = max(w["s"], min(w["e"], inside[i + 1]["s"]))
+        w["e"] = max(w["s"] + 0.04, min(w["e"], inside[i + 1]["s"]))
     groups = _groups(inside, st["per"])
     spots = None
     if places and groups:
@@ -625,7 +630,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     if script in SCRIPT_FONTS:
         for gi, g in enumerate(groups):
             g_start = max(0.0, g[0]["s"] - start)
-            g_end = min(g[-1]["e"] + 0.25, groups[gi + 1][0]["s"] if gi + 1 < len(groups) else end) - start
+            g_end = min(g[-1]["e"] + GROUP_HOLD_PAD, groups[gi + 1][0]["s"] if gi + 1 < len(groups) else end) - start
             if spots:
                 cap_y, until = spots[gi]
                 g_end = min(g_end, max(until, g_start + 0.1))
@@ -652,13 +657,17 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             if marks[0] - g_start >= 0.02:
                 ev.append(f"Dialogue: 1,{_ts(g_start)},{_ts(marks[0])},Cap,,0,0,0,,{{{pos}}}{line(-1)}")
             for i in range(len(g)):
-                a, b = marks[i], marks[i + 1]
+                a = marks[i]
+                w_end = min(g_end, max(a + 0.06, g[i]["e"] - start))
+                b = min(w_end + 0.12, marks[i + 1]) if i + 1 < len(g) else g_end
                 if b - a >= 0.02:
                     ev.append(f"Dialogue: 1,{_ts(a)},{_ts(b)},Cap,,0,0,0,,{{{pos}}}{line(i)}")
+                if marks[i + 1] - b >= 0.02:
+                    ev.append(f"Dialogue: 1,{_ts(b)},{_ts(marks[i + 1])},Cap,,0,0,0,,{{{pos}}}{line(-1)}")
         return head + "\n".join(ev) + "\n"
     for gi, g in enumerate(groups):
         g_start = max(0.0, g[0]["s"] - start)
-        g_end = min(g[-1]["e"] + 0.25, groups[gi + 1][0]["s"] if gi + 1 < len(groups) else end) - start
+        g_end = min(g[-1]["e"] + GROUP_HOLD_PAD, groups[gi + 1][0]["s"] if gi + 1 < len(groups) else end) - start
         if spots:
             cap_y, until = spots[gi]
             g_end = min(g_end, max(until, g_start + 0.1))
@@ -693,7 +702,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             pos = f"\\an5\\pos({x + wd / 2:.0f},{cy:.0f})\\fs{size}"
             x += wd + gap
             a = max(g_start, w["s"] - start)
-            b = (g[i + 1]["s"] - start) if i + 1 < len(g) else g_end
+            w_end = min(g_end, max(a + 0.06, w["e"] - start))
+            b = min(w_end + 0.12, g[i + 1]["s"] - start) if i + 1 < len(g) else g_end
+            b = max(a, min(b, g_end))
             base = st["strong"] if _key(w["w"]) in strong else st["base"]
             anim = st["anim"]
             if anim == "none":
@@ -1063,11 +1074,11 @@ def _render_in(work: Path, src: Path, out_dir: Path, name: str, start, end, layo
                    f"[{last}][e{i}]overlay={e['x']}:{e['y']}:shortest=1[ve{i}]")
             last, n = f"ve{i}", n + 1
     af_filter = (
-        "asetpts=PTS-STARTPTS,aresample=async=1,acompressor=threshold=-18dB:ratio=3:attack=10:release=120,alimiter=limit=0.92"
+        "asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0,acompressor=threshold=-18dB:ratio=3:attack=10:release=120,alimiter=limit=0.92"
         if android_bridge.is_android()
-        else "asetpts=PTS-STARTPTS,loudnorm=I=-14:TP=-1.5:LRA=11"
+        else "asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0,loudnorm=I=-14:TP=-1.5:LRA=11"
     )
-    base = ["ffmpeg", "-y", "-v", "error", "-ss", f"{start:.2f}", "-t", f"{end - start:.2f}", "-i", str(src), *more,
+    base = ["ffmpeg", "-y", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", "-i", str(src), *more,
             "-filter_complex", fc, "-map", f"[{last}]", "-map", "0:a:0", "-af", af_filter,
             "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
             "-r", str(config.OUT_FPS), "-fps_mode", "cfr", "-g", "30", "-keyint_min", "30", "-sc_threshold", "0",

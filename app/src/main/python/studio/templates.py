@@ -155,6 +155,66 @@ AUTO_ID = "auto"
 DEFAULT_ID = "b-bounce"
 _BY_ID = {t["id"]: t for t in BUILTIN}
 
+AUTO_INTENSITIES = ("subtle", "medium", "high")
+AUTO_EFFECTS = ("zoom_punch", "shake", "flash", "slow_motion", "speed_up")
+AUTO_SFX_GROUPS = {
+    "Reactions": ("ding", "bong", "glass-ting", "wrong", "huh", "bell", "ding-ding", "tick-tock", "sad-trombone"),
+    "Transitions": ("glitch", "scratch", "swoop-up", "swoop-down", "whoosh", "riser"),
+    "Pops and clicks": ("pop", "click", "drop", "pluck", "toggle"),
+}
+AUTO_STYLE_DEFAULTS = {
+    "add_music": True,
+    "add_sfx": True,
+    "add_effects": True,
+    "change_styles": True,
+    "switch_style": False,
+    "intensity": "medium",
+    "use_ai": True,
+    "music_volume": 0.16,
+    "sfx_volume": 0.45,
+}
+
+
+def clean_auto_settings(raw) -> dict:
+    """Validate and normalize Auto Style feature toggles and intensity settings."""
+    r = raw if isinstance(raw, dict) else {}
+    d = AUTO_STYLE_DEFAULTS
+    intensity = str(r.get("intensity", d["intensity"]) or d["intensity"]).strip().lower()
+    if intensity not in AUTO_INTENSITIES:
+        intensity = d["intensity"]
+    try:
+        mvol = max(0.0, min(0.6, float(r.get("music_volume", d["music_volume"]))))
+    except (TypeError, ValueError):
+        mvol = d["music_volume"]
+    try:
+        svol = max(0.0, min(1.0, float(r.get("sfx_volume", d["sfx_volume"]))))
+    except (TypeError, ValueError):
+        svol = d["sfx_volume"]
+    return {
+        "add_music": bool(r.get("add_music", d["add_music"])),
+        "add_sfx": bool(r.get("add_sfx", d["add_sfx"])),
+        "add_effects": bool(r.get("add_effects", d["add_effects"])),
+        "change_styles": bool(r.get("change_styles", d["change_styles"])),
+        "switch_style": bool(r.get("switch_style", d["switch_style"])),
+        "intensity": intensity,
+        "use_ai": bool(r.get("use_ai", d["use_ai"])),
+        "music_volume": round(mvol, 2),
+        "sfx_volume": round(svol, 2),
+    }
+
+
+def get_auto_settings() -> dict:
+    return clean_auto_settings(_read().get("auto_settings"))
+
+
+def save_auto_settings(raw) -> dict:
+    with _lock:
+        d = _read()
+        cleaned = clean_auto_settings(raw)
+        d["auto_settings"] = cleaned
+        _write(d)
+        return copy.deepcopy(cleaned)
+
 _lock = threading.RLock()
 _sample_lock = threading.Lock()
 _mem: dict = {}
@@ -278,7 +338,11 @@ def _read() -> dict:
         for t in raw.get("list") or []:
             if isinstance(t, dict) and re.fullmatch(r"t-[0-9a-f]{8}", str(t.get("id", ""))):
                 own.append({"id": t["id"], "name": _name(t.get("name")) or "My style", "look": clean_look(t.get("look"))})
-        got = {"list": own[:MAX_OWN], "default": str(raw.get("default") or "")}
+        got = {
+            "list": own[:MAX_OWN],
+            "default": str(raw.get("default") or ""),
+            "auto_settings": clean_auto_settings(raw.get("auto_settings")),
+        }
         _mem[u] = got
     return copy.deepcopy(got)
 
@@ -307,6 +371,9 @@ def all_templates() -> dict:
         "layouts": LAYOUT_NAMES,
         "em": {n: round(render._Font.get(n).em(1), 4) for n in FONTS},
         "hk": {n: round(render.hook_scale(n), 4) for n in FONTS},
+        "auto_settings": clean_auto_settings(d.get("auto_settings")),
+        "auto_effects": list(AUTO_EFFECTS),
+        "auto_sfx_groups": {k: list(v) for k, v in AUTO_SFX_GROUPS.items()},
         "sample_cam": _sample_cam_quiet(),
         "sample_v": sample_v(),
     }

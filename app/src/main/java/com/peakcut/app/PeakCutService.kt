@@ -27,7 +27,10 @@ class PeakCutService : Service() {
     companion object {
         const val CHANNEL_BG = "peakexe_bg"
         const val CHANNEL_ALERTS = "peakexe_alerts"
+        const val ACTION_OPEN = "com.peakcut.app.ACTION_OPEN"
+        const val ACTION_EXIT = "com.peakcut.app.ACTION_EXIT"
         const val NOTIF_ID = 101
+        private const val WAKELOCK_TIMEOUT_MS = 30 * 60 * 1000L
         @Volatile
         var instance: PeakCutService? = null
     }
@@ -36,11 +39,16 @@ class PeakCutService : Service() {
     private var wifiLock: WifiManager.WifiLock? = null
     @Volatile
     private var started = false
+    @Volatile
+    private var shuttingDown = false
+    @Volatile
+    private var activeWork = false
     private var alertSeq = 200
 
     override fun onCreate() {
         super.onCreate()
         instance = this
+        shuttingDown = false
         createChannels()
         val fgType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
@@ -49,7 +57,6 @@ class PeakCutService : Service() {
         val pm = getSystemService(POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PeakExe::ClipLock").apply {
             setReferenceCounted(false)
-            acquire(60 * 60 * 1000L)
         }
         try {
             val wm = applicationContext.getSystemService(WIFI_SERVICE) as WifiManager
@@ -61,46 +68,117 @@ class PeakCutService : Service() {
             }
             wifiLock = wm.createWifiLock(wifiMode, "PeakExe::WifiLock").apply {
                 setReferenceCounted(false)
-                acquire()
             }
         } catch (_: Exception) {}
+        acquirePowerLocks()
         bootPythonServer()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        renewWakeLock()
-        if (!started) bootPythonServer()
+        if (intent?.action == ACTION_EXIT) {
+            performFullExit()
+            return START_NOT_STICKY
+        }
+        if (shuttingDown) return START_NOT_STICKY
+        if (!started) {
+            acquirePowerLocks()
+            bootPythonServer()
+        } else if (activeWork) {
+            acquirePowerLocks()
+        }
         return START_STICKY
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // Keep the foreground service alive when swiped from recents so active renders finish.
-        renewWakeLock()
+        // Only keep wake locks when an active render/download job is running.
+        if (activeWork && !shuttingDown) {
+            acquirePowerLocks()
+        } else {
+            releasePowerLocks()
+        }
         super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {
-        wakeLock?.let { if (it.isHeld) it.release() }
-        wifiLock?.let { try { if (it.isHeld) it.release() } catch (_: Exception) {} }
+        releasePowerLocks()
         instance = null
         super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun renewWakeLock() {
+    private fun isIdleStatus(text: String): Boolean {
+        val t = text.lowercase()
+        return t.contains("is ready") || t.contains("startup error") || t.contains("stopped") || t.contains("idle")
+    }
+
+    private fun acquirePowerLocks() {
+        if (shuttingDown) return
         try {
-            wakeLock?.acquire(60 * 60 * 1000L)
+            if (wakeLock?.isHeld == false) wakeLock?.acquire(WAKELOCK_TIMEOUT_MS)
         } catch (_: Exception) {}
         try {
             if (wifiLock?.isHeld == false) wifiLock?.acquire()
         } catch (_: Exception) {}
     }
 
+    private fun releasePowerLocks() {
+        try {
+            wakeLock?.let { if (it.isHeld) it.release() }
+        } catch (_: Exception) {}
+        try {
+            wifiLock?.let { if (it.isHeld) it.release() }
+        } catch (_: Exception) {}
+    }
+
     fun updateStatus(text: String) {
-        renewWakeLock()
+        if (shuttingDown) return
+        val idle = isIdleStatus(text)
+        activeWork = !idle
+        if (idle) {
+            releasePowerLocks()
+        } else {
+            acquirePowerLocks()
+        }
         val nm = getSystemService(NotificationManager::class.java)
         nm.notify(NOTIF_ID, buildBgNotification(text))
+    }
+
+    private fun performFullExit() {
+        if (shuttingDown) return
+        shuttingDown = true
+        activeWork = false
+        releasePowerLocks()
+        try {
+            val nm = getSystemService(NotificationManager::class.java)
+            nm.cancelAll()
+        } catch (_: Exception) {}
+        try {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        } catch (_: Exception) {}
+        try {
+            MainActivity.finishAndExit()
+        } catch (_: Exception) {}
+        thread(name = "PeakExeShutdown", isDaemon = true) {
+            try {
+                if (Python.isStarted()) {
+                    val py = Python.getInstance()
+                    py.getModule("studio.android_entry").callAttr("stop")
+                }
+            } catch (_: Throwable) {}
+            try {
+                Thread.sleep(350L)
+            } catch (_: InterruptedException) {}
+            try {
+                stopSelf()
+            } catch (_: Exception) {}
+            try {
+                android.os.Process.killProcess(android.os.Process.myPid())
+            } catch (_: Exception) {}
+            try {
+                kotlin.system.exitProcess(0)
+            } catch (_: Exception) {}
+        }
     }
 
     fun notifyDone(title: String, body: String, jobId: String = "", isError: Boolean = false) {
@@ -224,8 +302,19 @@ class PeakCutService : Service() {
     }
 
     private fun buildBgNotification(text: String): Notification {
-        val pi = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java),
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            action = ACTION_OPEN
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val openPi = PendingIntent.getActivity(
+            this, 0, openIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val exitIntent = Intent(this, PeakCutService::class.java).apply {
+            action = ACTION_EXIT
+        }
+        val exitPi = PendingIntent.getService(
+            this, 1, exitIntent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         return NotificationCompat.Builder(this, CHANNEL_BG)
@@ -233,9 +322,13 @@ class PeakCutService : Service() {
             .setContentText(text)
             .setSmallIcon(R.drawable.ic_stat_peakexe)
             .setColor(0xFFFF5A1F.toInt())
-            .setContentIntent(pi)
+            .setContentIntent(openPi)
             .setOngoing(true)
             .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .addAction(0, "OPEN", openPi)
+            .addAction(0, "EXIT", exitPi)
             .build()
     }
 }
