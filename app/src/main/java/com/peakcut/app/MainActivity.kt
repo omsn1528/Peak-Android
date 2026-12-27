@@ -513,7 +513,7 @@ class MainActivity : AppCompatActivity() {
                             val entry = zis.nextEntry ?: break
                             if (!entry.isDirectory) {
                                 val norm = entry.name.replace('\\', '/').trimStart('/')
-                                if (norm.startsWith("studio/") && norm.endsWith(".py") || norm == "web/index.html") {
+                                if ((norm.startsWith("studio/") && norm.endsWith(".py")) || norm.startsWith("web/")) {
                                     val dst = File(otaTmp, norm)
                                     if (!dst.canonicalPath.startsWith(canonBase)) {
                                         throw RuntimeException("Blocked invalid path in patch.")

@@ -235,7 +235,7 @@ class PeakCutService : Service() {
                 val fontsDir = File(filesDir, "fonts")
                 val webDir = File(filesDir, "web")
                 val libDir = File(filesDir, "library")
-                if (!verStamp.exists() || verStamp.readText() != targetVer || !File(webDir, "index.html").exists() || !File(libDir, "library.json").exists()) {
+                if (!verStamp.exists() || verStamp.readText() != targetVer || !File(webDir, "index.html").exists() || !File(webDir, "brand/favicon.svg").exists() || !File(libDir, "library.json").exists()) {
                     copyAssetDir("fonts", fontsDir)
                     copyAssetDir("web", webDir)
                     copyAssetDir("library", libDir)

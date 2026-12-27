@@ -539,18 +539,44 @@ def healthz(request: Request):
     return {"ok": True}
 
 
+_BRAND_MIME = {
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".ico": "image/x-icon",
+    ".webp": "image/webp",
+    ".jpg": "image/jpeg",
+    ".mp4": "video/mp4",
+}
+
+
+def _web_file(rel: str) -> Path:
+    ota_web = os.environ.get("PEAKCUT_OTA_WEB", "").strip()
+    if ota_web:
+        cand = Path(ota_web) / rel
+        if cand.is_file():
+            return cand
+    return WEB / rel
+
+
 @app.get("/brand/{name}")
 def brand(name: str):
-    if not re.fullmatch(r"[\w\-]+\.(svg|png|ico|webp|jpg|mp4)", name) or not (WEB / "brand" / name).is_file():
+    if not re.fullmatch(r"[\w\-]+\.(svg|png|ico|webp|jpg|mp4)", name):
         raise HTTPException(404)
-    return FileResponse(WEB / "brand" / name, headers={"Cache-Control": "public, max-age=604800, stale-while-revalidate=86400"})
+    target = _web_file(f"brand/{name}")
+    if not target.is_file():
+        raise HTTPException(404)
+    mt = _BRAND_MIME.get(target.suffix.lower())
+    return FileResponse(target, media_type=mt, headers={"Cache-Control": "public, max-age=604800, stale-while-revalidate=86400"})
 
 
 @app.get("/assets/{name}")
 def asset(name: str):
-    if not re.fullmatch(r"[\w\-]+\.js", name) or not (WEB / name).is_file():
+    if not re.fullmatch(r"[\w\-]+\.js", name):
         raise HTTPException(404)
-    return FileResponse(WEB / name, media_type="text/javascript", headers={"Cache-Control": "public, max-age=86400, stale-while-revalidate=604800"})
+    target = _web_file(name)
+    if not target.is_file():
+        raise HTTPException(404)
+    return FileResponse(target, media_type="text/javascript", headers={"Cache-Control": "public, max-age=86400, stale-while-revalidate=604800"})
 
 
 @app.get("/favicon.ico")
