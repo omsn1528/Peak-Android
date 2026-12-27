@@ -3266,20 +3266,20 @@ def logs_export(
         except ValueError:
             pass
     import datetime
-    stamp = datetime.datetime.now().strftime("%H-%M-%S-%Y-%m-%d")
+    stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     if fmt == "zip":
         data = pxlog.export_zip_bytes()
         return Response(
             content=data,
             media_type="application/zip",
-            headers={"Content-Disposition": f'attachment; filename="{stamp}-peakexe-diagnostics.zip"', "Cache-Control": "no-store"},
+            headers={"Content-Disposition": f'attachment; filename="PeakCut_Diagnostics_{stamp}.zip"', "Cache-Control": "no-store"},
         )
     if fmt == "errors":
         txt = pxlog.export_text(errors_only=True)
         return Response(
             content=txt,
             media_type="text/plain; charset=utf-8",
-            headers={"Content-Disposition": f'attachment; filename="{stamp}-peakexe-errors.txt"', "Cache-Control": "no-store"},
+            headers={"Content-Disposition": f'attachment; filename="PeakCut_Errors_{stamp}.txt"', "Cache-Control": "no-store"},
         )
     if fmt == "text":
         txt = pxlog.export_text(errors_only=bool(error_only), since_ts=since_ts, until_ts=until_ts, feature=feature)
@@ -3289,7 +3289,7 @@ def logs_export(
     return Response(
         content=txt,
         media_type="text/plain; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{stamp}-peakexe-custom-logs.txt"', "Cache-Control": "no-store"},
+        headers={"Content-Disposition": f'attachment; filename="PeakCut_CustomLogs_{stamp}.txt"', "Cache-Control": "no-store"},
     )
 
 
