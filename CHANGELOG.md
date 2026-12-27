@@ -10,6 +10,10 @@ All notable changes to **PeakExe for Android** are documented in this file.
   - Lazily requests `READ_MEDIA_VIDEO` (Android 13+) / `READ_EXTERNAL_STORAGE` (Android 8–12) only when picking a local video, with graceful fallback to the standard picker if scoped storage blocks direct read.
   - Marks `source.external = True`, skips `_remap()` on reload, keeps `_source_files()` strictly job-dir-only so `slim()`/`tidy`/delete can **never** remove the user's original video, and adds read-only `_sole_source(job)` so manual re-clip, `storyboard()`, and `kept()` work seamlessly.
   - Security guards on `/api/upload/local`: shared-storage prefix allowlist (`/storage/emulated/0/`, `/sdcard/`, `/storage/`), blocks `/data/` and app data dir, and enforces `MAX_UPLOAD_MB`.
+- **In-App & Splash Version Badges (`index.html`, `MainActivity.kt`):** Every page header (`Home`, `All videos`, `Studio`, `Styles`, `Schedule`, `Settings`, etc.) and the startup splash (`Peak Exe v1.x.x / Starting engine…`) now show the live installed version (reflecting OTA patches automatically).
+
+### Fixed
+- **Local Video Upload Fallback (`MainActivity.kt`, `server.py`, `index.html`):** Fixed uploads silently doing nothing on Android WebView when Scoped Storage blocked direct path resolution (`$("#file").click()` inside `evaluateJavascript()` lacks a user gesture). Kotlin now streams the granted `content://` URI into `cacheDir/picked_videos/` on a background thread (`staged: true`) and sends it straight to `/api/upload/local` (which allowlists `PEAKCUT_CACHE_DIR/picked_videos/`). Fixed `drawAtt()` rendering `<video src="#t=1">` when `f.src` is empty.
 
 ---
 

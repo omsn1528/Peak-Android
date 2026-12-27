@@ -1234,11 +1234,19 @@ async def create_from_local_path(req: Request):
         raise HTTPException(400, "Could not resolve local video path.")
     p_str = str(p)
     allowed_roots = ("/storage/emulated/0/", "/sdcard/", "/storage/")
-    if not p_str.startswith(allowed_roots) or p_str.startswith("/data/"):
+    staged_root = ""
+    try:
+        cache_env = os.environ.get("PEAKCUT_CACHE_DIR", "").strip()
+        if cache_env:
+            staged_root = str((Path(cache_env) / "picked_videos").resolve())
+    except OSError:
+        staged_root = ""
+    in_staged = bool(staged_root and p_str.startswith(staged_root + os.sep))
+    if not in_staged and (not p_str.startswith(allowed_roots) or p_str.startswith("/data/")):
         raise HTTPException(400, "Only videos from shared device storage can be linked directly.")
     try:
         data_root = str(config.DATA_DIR.resolve())
-        if p_str.startswith(data_root):
+        if not in_staged and p_str.startswith(data_root):
             raise HTTPException(400, "Cannot link internal app data files.")
     except OSError:
         pass

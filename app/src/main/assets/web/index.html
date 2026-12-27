@@ -3646,7 +3646,9 @@ function drawShell() {  const nav = (v, icon, label, extra = "") => `<button cla
     : kk && kk.ready === false && S.view !== "usage" ? `<div class="vb" role="status">${ic("bolt")}<span>Add your AI key to let PeakExe pick the best moments and write clean captions.</span>${me?.is_admin && S.view !== "settings" ? `<button class="btn sm primary" data-act="go" data-v="settings" data-tab="ai">${ic("plus")}Add AI key</button>` : ""}</div>` : "");
   put($("#tpic"), pic); $("#tpic").classList.toggle("live", !!(c && (c.live_job || liveOn(c).length)));
   put($("#utabs"), tabs); moveInd(); $(".topbar").classList.toggle("tabbed", !!tabs);
-  put($("#title"), `<span>${esc(title)}</span>`); put($("#subtitle"), subHtml ?? esc(sub)); put($("#actions"), act);
+  const _uv = String(up?.display_version || up?.applied_ota || up?.current || updAppInfo().versionName || "").trim().replace(/^v/i, "");
+  const vTag = _uv && !c && title ? ` <span class="ver-pill" style="font-size:11px;font-weight:700;opacity:.62;margin-left:6px;vertical-align:middle;letter-spacing:.01em">v${esc(_uv)}</span>` : "";
+  put($("#title"), `<span>${esc(title)}</span>${vTag}`); put($("#subtitle"), subHtml ?? esc(sub)); put($("#actions"), act);
 }
 
 /* ---------------------------------------------------------------- Live now
@@ -4837,9 +4839,9 @@ function drawAtt() {
       side: l.sending ? `<span class="ok up">Sending</span>` : i.is_live ? `<span class="ok live"><i></i>Live now</span>` : `<span class="ok">${ic("check")}Ready</span>`,
       ask: i.is_live ? null : l.ask || ""}) + (i.is_live ? "" : setHtml(A, l, i.duration, i.frames));
   }).join("");
-  h += A.files.map(f => rowHtml(A, {id: f.id, kind: "file", thumb: `<video src="${f.src}#t=1" muted preload="metadata" playsinline></video>`,
+  h += A.files.map(f => rowHtml(A, {id: f.id, kind: "file", thumb: f.src ? `<video src="${f.src}#t=1" muted preload="metadata" playsinline></video>` : `${ic("film")}`,
     len: f.dur ? fmtLen(f.dur) : "", title: f.file.name,
-    sub: f.state === "error" ? `<em>${esc(f.err)}</em>` : fmtSize(f.file.size) + " · uploaded file",
+    sub: f.state === "error" ? `<em>${esc(f.err)}</em>` : fmtSize(f.file.size) + (f.localPath && !f.staged ? " · linked locally" : " · uploaded file"),
     side: f.state === "up" ? `<span class="ok up">${f.pct < 100 ? f.pct + "%" : "Starting"}</span>` : f.state === "error" ? "" : `<span class="ok">${ic("check")}Ready</span>`,
     bar: f.state === "up" ? f.pct : null, ask: f.state === "error" ? null : f.ask || ""}) + (f.state === "error" ? "" : setHtml(A, f, f.dur, f.frames))).join("");
   const n = batchUsed(A);
@@ -4906,8 +4908,9 @@ document.addEventListener("keydown", e => { const u = e.target.id === "url" ? pi
   if (u && e.key === "Enter" && looksLink(u)) { e.preventDefault(); clearTimeout(linkTimer); takeLink(att(), u, e.target); } });
 window.__peakexeLocalVideoPicked = res => {
   if (!res || res.cancelled) return;
+  if (res.loading) { toast(`Preparing ${res.name || "video"}…`, "ok"); return; }
   if (!res.ok || !res.path) {
-    if (res.fallback) $("#file").click();
+    toast(res.error || "Could not read selected video. Try again.", "bad");
     return;
   }
   const A = att();
@@ -4918,8 +4921,8 @@ window.__peakexeLocalVideoPicked = res => {
     toast(`You can send up to ${batchMax()} videos at a time. Start these, then add more.`, "bad");
     return;
   }
-  A.files.push({id: newId(), file: {name, size}, localPath: res.path, src: "", dur: 0, state: "ready", pct: 0, err: ""});
-  toast("Linked directly from storage — zero duplicate copy.", "ok");
+  A.files.push({id: newId(), file: {name, size}, localPath: res.path, staged: !!res.staged, src: "", dur: 0, state: "ready", pct: 0, err: ""});
+  toast(res.staged ? "Video ready to clip." : "Linked directly from storage — zero duplicate copy.", "ok");
   drawAtt();
 };
 document.addEventListener("click", e => {
@@ -4987,7 +4990,7 @@ async function sendBig(f, who, opts = jobOptions()) {
 function sendFile(f, who, opts = jobOptions()) {
   if (f.localPath) {
     f.pct = 100; paintUp(f);
-    return send("/api/upload/local", {path: f.localPath, name: f.file.name, options: opts, creator: who});
+    return send("/api/upload/local", {path: f.localPath, name: f.file.name, staged: !!f.staged, options: opts, creator: who});
   }
   if (S.status.upload_part_mb && f.file.size > S.status.upload_part_mb * 1048576) return sendBig(f, who, opts);
   return new Promise((ok, fail) => {

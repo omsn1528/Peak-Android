@@ -112,14 +112,41 @@ class MainActivity : AppCompatActivity() {
                     .put("path", f.absolutePath)
                     .put("name", displayName.ifBlank { f.name })
                     .put("size", f.length())
+                    .put("staged", false)
             )
         } else {
-            emitLocalVideoPicked(
-                org.json.JSONObject()
-                    .put("ok", false)
-                    .put("fallback", true)
-                    .put("name", displayName)
-            )
+            // Scoped storage blocked direct POSIX path access: stage directly from the granted URI
+            // on a background thread so upload always succeeds without bouncing back to a blocked JS file click.
+            val safeName = displayName.ifBlank { "video.mp4" }.replace(Regex("[^a-zA-Z0-9._-]"), "_").takeLast(90)
+            emitLocalVideoPicked(org.json.JSONObject().put("ok", false).put("loading", true).put("name", safeName))
+            thread(name = "PeakExeStageVideo", isDaemon = true) {
+                try {
+                    val stageDir = File(cacheDir, "picked_videos").apply { mkdirs() }
+                    val dst = File(stageDir, "${System.currentTimeMillis()}_$safeName")
+                    contentResolver.openInputStream(uri)?.use { inp ->
+                        dst.outputStream().buffered(256 * 1024).use { out -> inp.copyTo(out, 256 * 1024) }
+                    } ?: throw RuntimeException("Could not open selected video.")
+                    if (!dst.isFile || dst.length() < 1024L) {
+                        dst.delete()
+                        throw RuntimeException("Selected video appears empty or unreadable.")
+                    }
+                    emitLocalVideoPicked(
+                        org.json.JSONObject()
+                            .put("ok", true)
+                            .put("path", dst.absolutePath)
+                            .put("name", displayName.ifBlank { safeName })
+                            .put("size", dst.length())
+                            .put("staged", true)
+                    )
+                } catch (e: Exception) {
+                    android.util.Log.e("PeakExeUpload", "Stage video failed: ${e.message}", e)
+                    emitLocalVideoPicked(
+                        org.json.JSONObject()
+                            .put("ok", false)
+                            .put("error", e.message ?: "Could not read selected video.")
+                    )
+                }
+            }
         }
     }
 
@@ -922,9 +949,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showBootScreen() {
+        val verLabel = try {
+            val vName = packageManager.getPackageInfo(packageName, 0).versionName?.trim()?.removePrefix("v")?.removePrefix("V") ?: ""
+            val otaVer = getSharedPreferences("peakexe_prefs", Context.MODE_PRIVATE).getString("ota_version", "")?.trim()?.removePrefix("v")?.removePrefix("V") ?: ""
+            val shown = if (otaVer.isNotBlank()) otaVer else vName
+            if (shown.isNotBlank()) " v$shown" else ""
+        } catch (_: Exception) { "" }
+        val escVer = android.text.TextUtils.htmlEncode(verLabel)
         webView.loadDataWithBaseURL(
             null,
-            "<html><body style='margin:0;display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;background:#faf8f5;color:#111111'><div style='text-align:center;padding:24px'><h2 style='margin:0 0 6px'>Peak Exe</h2><p style='margin:0;color:#666666;font-size:14px'>Starting engine\u2026</p></div></body></html>",
+            "<html><body style='margin:0;display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;background:#faf8f5;color:#111111'><div style='text-align:center;padding:24px'><h2 style='margin:0 0 6px'>Peak Exe<span style='font-size:13px;font-weight:700;opacity:0.6'>$escVer</span></h2><p style='margin:0;color:#666666;font-size:14px'>Starting engine\u2026</p></div></body></html>",
             "text/html",
             "utf-8",
             null
