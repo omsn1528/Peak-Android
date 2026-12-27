@@ -3266,7 +3266,7 @@ def logs_export(
         except ValueError:
             pass
     import datetime
-    stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    stamp = datetime.datetime.now().strftime("%d%m%Y_%H%M%S")
     if fmt == "zip":
         data = pxlog.export_zip_bytes()
         return Response(
