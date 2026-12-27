@@ -151,15 +151,15 @@ def _yt(url, work):
                 missing = missing or e
                 if _DRM_PROTECTED.search(msg):
                     drm_hits += 1
-                    pxlog.log("warn", "download", f"yt_route_{name}", "drm_protected", error_msg=_scrub_urls(msg)[:160])
+                    pxlog.log("info", "download", f"yt_route_{name}", "drm_protected", error_msg=_scrub_urls(msg)[:160])
                     if drm_hits >= 2:
                         raise missing
                     continue
-                pxlog.log("warn", "download", f"yt_route_{name}", "retry_next", error_msg=_scrub_urls(msg)[:160])
+                pxlog.log("info", "download", f"yt_route_{name}", "retry_next", error_msg=_scrub_urls(msg)[:160])
                 continue
             if _BOT_CHECK.search(msg) or _DATA_REFUSED.search(msg) or _RELOAD_OR_CHALLENGE.search(msg) or (extra.get("proxy") and _PROXY_DOWN.search(msg)):
                 _ROUTE_REFUSED[name] = time.time() + YT_PAUSE
-                pxlog.log("warn", "download", f"yt_route_{name}", "retry_next", error_msg=msg[:160])
+                pxlog.log("info", "download", f"yt_route_{name}", "retry_next", error_msg=msg[:160])
                 continue
             raise
         _ROUTE_LAST = name
@@ -763,7 +763,7 @@ def download_audio_range(url: str, job_dir: Path, start: float = 0.0, end: float
                     pxlog.log("info", "download", "audio_range", "ok", context={"start": ss, "end": end})
                     return out, ss
         except Exception as e:
-            pxlog.log("warn", "download", "audio_range_fallback", "fallback", error_msg=_scrub_urls(str(e))[:300])
+            pxlog.log("info", "download", "audio_range_fallback", "fallback", error_msg=_scrub_urls(str(e))[:300])
     return download_audio(url, job_dir, on_progress), 0.0
 
 
@@ -815,9 +815,9 @@ def download(url: str, job_dir: Path, height=720) -> Path:
             f"bv*[height<={h}][vcodec^=avc1]"
             f"/bv*[height<={h}]"
             f"/bestvideo[height<={h}]"
-            f"/b[height<={h}][ext=mp4]/b[height<={h}]"
+            f"/b[height<={h}][ext=mp4]/b[height<={h}]/b/best"
         )
-        a_fmt = "ba[ext=m4a][abr<=128]/ba[ext=m4a]/ba[abr<=128]/ba/bestaudio"
+        a_fmt = "ba[ext=m4a][abr<=128]/ba[ext=m4a]/ba[abr<=128]/ba/bestaudio/b/best"
         try:
             muxed_flag = [False]
 
@@ -873,7 +873,7 @@ def download(url: str, job_dir: Path, height=720) -> Path:
             # Fallback to single pre-muxed progressive stream strictly capped at requested height
             try:
                 def work_single(x):
-                    with _ydl({"format": f"b[height<={h}][ext=mp4]/b[height<={h}]",
+                    with _ydl({"format": f"b[height<={h}][ext=mp4]/b[height<={h}]/b/best",
                                "format_sort": [f"res:{h}", "vcodec:h264", "acodec:m4a"],
                                "outtmpl": str(job_dir / "source.%(ext)s"), **x}) as ydl:
                         ydl.download([url])
@@ -959,7 +959,7 @@ def download_section(url: str, out_dir: Path, stem: str, start: float, end: floa
                 except Exception as e:
                     with _SECTION_LOCK:
                         _SECTION_DIRECT_FAILED.add(job_key)
-                    pxlog.log("warn", "download", "section_direct_fallback", "fallback", error_msg=_scrub_urls(str(e))[:300])
+                    pxlog.log("info", "download", "section_direct_fallback", "fallback", error_msg=_scrub_urls(str(e))[:300])
                     piece.unlink(missing_ok=True)
             # 2) Fallback: download full video once at chosen quality under per-job lock
             with _dl_lock(job_dir):

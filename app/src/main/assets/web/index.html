@@ -10340,8 +10340,7 @@ document.addEventListener("click", async e => {
     if (a === "updcheck") {
       b.disabled = true; const was = b.innerHTML; b.textContent = "Checking…";
       try {
-        const u = await maybeAutoCheckUpdate(true);
-        if (u && !u.has_update) toast(`You're on the latest version (v${u.current || ""}).`, "ok");
+        await maybeAutoCheckUpdate(true);
         if (S.view === "settings") drawSettings();
       } finally { b.disabled = false; b.innerHTML = was; }
       return;

@@ -866,6 +866,13 @@ class MainActivity : AppCompatActivity() {
                 }
                 else -> {
                     val msg = intent?.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "App not installed (code $status)"
+                    if (msg.contains("VERIFICATION_FAILURE", ignoreCase = true) && lastDownloadedApkPath.isNotEmpty()) {
+                        val f = File(lastDownloadedApkPath)
+                        if (f.exists() && f.length() > 1024 * 1024) {
+                            launchSystemApkInstaller(f)
+                            return
+                        }
+                    }
                     val savedNote = if (lastDownloadedApkPath.isNotEmpty()) " (APK kept at $lastDownloadedApkPath)" else ""
                     emitUpdateProgress("error", 0, 0, 0, "Install failed: $msg$savedNote", lastDownloadedApkPath)
                     Toast.makeText(this@MainActivity, "Install failed: $msg$savedNote", Toast.LENGTH_LONG).show()
@@ -901,22 +908,26 @@ class MainActivity : AppCompatActivity() {
                     session.commit(callback.intentSender)
                 }
             } catch (_: Exception) {
-                runOnUiThread {
-                    try {
-                        val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", apkFile)
-                        val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                            setDataAndType(uri, "application/vnd.android.package-archive")
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        startActivity(installIntent)
-                    } catch (e: Exception) {
-                        Toast.makeText(
-                            this,
-                            "Could not launch APK installer: ${e.message ?: e.javaClass.simpleName}",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
+                if (apkFile.exists()) launchSystemApkInstaller(apkFile)
+            }
+        }
+    }
+
+    private fun launchSystemApkInstaller(apkFile: File) {
+        runOnUiThread {
+            try {
+                val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", apkFile)
+                val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
+                startActivity(installIntent)
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this,
+                    "Could not launch APK installer: ${e.message ?: e.javaClass.simpleName}",
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
     }
