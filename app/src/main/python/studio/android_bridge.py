@@ -192,6 +192,12 @@ def app_update_info() -> dict:
                 abi = "arm64-v8a" if struct.calcsize("P") >= 8 else "armeabi-v7a"
             except Exception:
                 abi = "arm64-v8a"
+        ota_ver = ""
+        try:
+            prefs = _ctx.getSharedPreferences("peakexe_prefs", 0)
+            ota_ver = str(prefs.getString("ota_version", "") or "").strip()
+        except Exception:
+            ota_ver = ""
         return {
             "versionCode": vcode,
             "versionName": vname,
@@ -199,6 +205,7 @@ def app_update_info() -> dict:
             "certSha256": cert_hex,
             "canInstall": can_inst,
             "abi": abi,
+            "otaVersion": ota_ver,
         }
     except Exception:
         return {}

@@ -88,7 +88,7 @@ def _routes() -> list:
     else:
         out = [
             ("android_vr", {"extractor_args": {"youtube": {"player_client": ["android_vr"]}}}),
-            ("android", {"extractor_args": {"youtube": {"player_client": ["android", "android_sdkless"]}}}),
+            ("android", {"extractor_args": {"youtube": {"player_client": ["android"]}}}),
             ("ios", {"extractor_args": {"youtube": {"player_client": ["ios", "tv"]}}}),
             ("tv_web", {"extractor_args": {"youtube": {"player_client": ["tv_simply", "web_safari"]}}}),
             ("mweb", {"extractor_args": {"youtube": {"player_client": ["mweb", "web"]}}}),
@@ -267,7 +267,8 @@ class _YdlLogger:
                 if key in _YDL_SEEN_NOTICES:
                     return
                 _YDL_SEEN_NOTICES.add(key)
-                break
+                pxlog.log("info", "download", "yt_dlp", "notice", error_msg=s[:300])
+                return
         pxlog.log("warn", "download", "yt_dlp", "warning", error_msg=s[:300])
     def error(self, m):
         s = _scrub_urls(str(m or "")).strip()
@@ -859,11 +860,14 @@ def download(url: str, job_dir: Path, height=720) -> Path:
                 af = _biggest(job_dir, "source_a")
                 try:
                     run(["ffmpeg", "-y", "-v", "error", "-i", str(vf), "-i", str(af),
+                         "-map", "0:v:0", "-map", "1:a:0?",
                          "-c", "copy", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(out)])
                 except Exception:
                     run(["ffmpeg", "-y", "-v", "error", "-i", str(vf), "-i", str(af),
+                         "-map", "0:v:0", "-map", "1:a:0?",
                          "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
-                         "-c:a", "aac", "-b:a", "128k", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(out)])
+                         "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
+                         "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", "-shortest", str(out)])
                 finally:
                     vf.unlink(missing_ok=True)
                     af.unlink(missing_ok=True)
@@ -982,18 +986,44 @@ def download_section(url: str, out_dir: Path, stem: str, start: float, end: floa
         trim_sw_vcodec = ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p"]
         trim_head = ["ffmpeg", "-y", "-v", "error", "-ss", f"{ss:.2f}",
                      "-t", f"{dur:.2f}", "-i", str(existing),
+                     "-map", "0:v:0", "-map", "0:a:0?",
                      "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2,setpts=PTS-STARTPTS", "-af", "asetpts=PTS-STARTPTS"]
-        trim_tail = ["-c:a", "aac", "-b:a", "128k", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(piece)]
-        try:
-            run([*trim_head, *(trim_mc_vcodec if use_mc_trim else trim_sw_vcodec), *trim_tail])
-        except Exception as e_trim:
-            if use_mc_trim:
+        trim_tail = ["-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
+                     "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(piece)]
+        # Retry up to 2 times with progressive fallbacks: mediacodec -> software libx264 -> accurate-seek re-download.
+        last_err = None
+        for attempt in range(3):
+            try:
+                if attempt == 0 and use_mc_trim:
+                    run([*trim_head, *trim_mc_vcodec, *trim_tail])
+                elif attempt <= 1:
+                    run([*trim_head, *trim_sw_vcodec, *trim_tail])
+                else:
+                    # Final retry: accurate post-input seek with safe fps/audio normalization
+                    safe_cmd = [
+                        "ffmpeg", "-y", "-v", "error", "-i", str(existing),
+                        "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}",
+                        "-map", "0:v:0", "-map", "0:a:0?",
+                        "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2,setpts=PTS-STARTPTS",
+                        "-af", "asetpts=PTS-STARTPTS",
+                        *trim_sw_vcodec, *trim_tail,
+                    ]
+                    run(safe_cmd)
+                if piece.is_file() and piece.stat().st_size >= 1000:
+                    last_err = None
+                    break
+            except Exception as e_trim:
+                last_err = e_trim
                 piece.unlink(missing_ok=True)
-                pxlog.log("warn", "download", "trim_mc_fallback", "fallback", error_msg=_scrub_urls(str(e_trim))[:300])
-                run([*trim_head, *trim_sw_vcodec, *trim_tail])
-                android_bridge.disable_mediacodec()
-            else:
-                raise
+                if attempt == 0 and use_mc_trim:
+                    pxlog.log("warn", "download", "trim_mc_fallback", "fallback", error_msg=_scrub_urls(str(e_trim))[:300])
+                    android_bridge.disable_mediacodec()
+                else:
+                    pxlog.log("warn", "download", "trim_retry", "retry",
+                              context={"attempt": attempt + 1}, error_msg=_scrub_urls(str(e_trim))[:300])
+                    time.sleep(0.8 * (attempt + 1))
+        if last_err is not None:
+            raise last_err
         if not piece.is_file() or piece.stat().st_size < 1000:
             raise RuntimeError("Could not trim clip segment from video.")
         return piece

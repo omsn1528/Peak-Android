@@ -1377,8 +1377,8 @@ def listen(audio: tuple, pcm, dur: float, a: float, b: float, min_len: int, max_
     clean = lambda v: re.sub(r"[^a-z\-]", "", str(v or "").lower())[:8]                    # noqa: E731
     lang = clean(out.get("spoken")) or clean(out.get("language")) or clean(spoken)
     timing, own = list(local), None
-    if retime and lang and not lang.startswith("en"):
-        try:                                          # the local model only knows English: exact times for other languages
+    if retime and lang and not lang.startswith("en") and len(timing) < 3:
+        try:                                          # only re-time non-English if local transcription produced too few words
             exact = retime(lang.split("-")[0])
             if exact and lang.startswith(("hi", "ur")):
                 # Hindi and Urdu captions are Hinglish: the exact words said, each spelled in Roman letters on its own
@@ -1389,24 +1389,17 @@ def listen(audio: tuple, pcm, dur: float, a: float, b: float, min_len: int, max_
         except Exception:  # noqa: BLE001 - the local model's times, as before
             pass
     used_local = bool(own)
-    if not own:
-        placed = _place([w for w in words], timing, 0.0, dur)
-        words = placed
-    else:
+    if own:
         words = own
-    # Verify/snap word timings against actual 16 kHz PCM speech islands whenever anchors didn't lock cleanly or Gemini timing was used
+    elif len(timing) >= 3:
+        words = timing
+    else:
+        words = _place([w for w in words], timing, 0.0, dur)
+    # Avoid double-snapping words that already came from transcribe.transcribe() (already snapped per chunk).
     try:
         from . import transcribe
-        if pcm is not None and len(pcm) >= 1600:
-            if used_local or not timing or len(words) < 3 or not transcribe._groq_key():
-                words = transcribe.snap_words_to_audio(words, pcm, offset_s=0.0, chunk_dur=dur)
-            else:
-                key = lambda w: re.sub(r"\W", "", w.lower())  # noqa: E731
-                a_k = [key(w["w"]) for w in words]
-                b_k = [key(w["w"]) for w in timing if 0 <= w["s"] <= dur]
-                matched = sum(m.size for m in difflib.SequenceMatcher(None, a_k, b_k, autojunk=False).get_matching_blocks())
-                if matched < max(2, int(len(words) * 0.75)):
-                    words = transcribe.snap_words_to_audio(words, pcm, offset_s=0.0, chunk_dur=dur)
+        if pcm is not None and len(pcm) >= 1600 and not timing:
+            words = transcribe.snap_words_to_audio(words, pcm, offset_s=0.0, chunk_dur=dur)
     except Exception:  # noqa: BLE001
         pass
     inside = [w for w in words if s - 0.4 <= w["s"] < e]

@@ -585,7 +585,6 @@ def build_ass(words, start, end, hook, style_name, highlight, hook_y, cap_y, not
     if roman.has_cyrillic(hook) and not _in_script(hook, script):
         hl = hook_look or templates.clean_look({})["hook"]
         hook_look = dict(hl, font=cyrillic_font(hl["font"], hook))
-    words = [dict(w, s=w["s"] - CAPTION_LEAD, e=w["e"] - CAPTION_LEAD) for w in words]
     strong = {_key(h) for h in highlight if _key(h)}
     head = f"""[Script Info]
 ScriptType: v4.00+
@@ -618,11 +617,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         fn = f"\\fn{nfont}" if nfont != HOOK["font"] else ""
         ev.append(f"Dialogue: 4,{_ts(0)},{_ts(dur)},Note,,0,0,0,,{{\\an5\\pos({W // 2},{ny:.0f})\\fs{ns}{fn}}}{note}")
     f = _Font.get(st["font"])
-    inside = [dict(w, w=_clean(w["w"])) for w in words if ((w["s"] + w["e"]) * 0.5) >= start + 0.04 and w["s"] < end - 0.04]
+    inside = [dict(w, w=_clean(w["w"])) for w in words if ((w["s"] + w["e"]) * 0.5) >= start and w["s"] < end - 0.02]
     inside = sorted((w for w in inside if w["w"]), key=lambda w: w["s"])
     for w in inside:
-        w["s"] = max(start, w["s"])
-        w["e"] = max(w["s"] + 0.06, min(end, min(w["e"], w["s"] + MAX_WORD_DUR)))
+        w["s"] = max(start, w["s"] - CAPTION_LEAD)
+        w["e"] = max(w["s"] + 0.06, min(end, min(w["e"] - CAPTION_LEAD, w["s"] + MAX_WORD_DUR)))
     for i, w in enumerate(inside[:-1]):
         w["e"] = max(w["s"] + 0.04, min(w["e"], inside[i + 1]["s"]))
     groups = _groups(inside, st["per"])
@@ -1136,9 +1135,9 @@ def _render_in(work: Path, src: Path, out_dir: Path, name: str, start, end, layo
     dur_s = max(0.2, end - start)
     afade = f",afade=t=in:st=0:d=0.14,afade=t=out:st={max(0.0, dur_s - 0.16):.2f}:d=0.16" if dur_s > 0.4 else ""
     af_filter = (
-        f"asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0{afade},acompressor=threshold=-18dB:ratio=3:attack=10:release=120,alimiter=limit=0.92"
+        f"asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0,acompressor=threshold=-18dB:ratio=3:attack=10:release=120,alimiter=limit=0.92{afade}"
         if android_bridge.is_android()
-        else f"asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0{afade},loudnorm=I=-14:TP=-1.5:LRA=11"
+        else f"asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0,loudnorm=I=-14:TP=-1.5:LRA=11{afade}"
     )
     base = ["ffmpeg", "-y", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", "-i", str(src), *more,
             "-filter_complex", fc, "-map", f"[{last}]", "-map", "0:a:0", "-af", af_filter,

@@ -22,12 +22,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Package OTA zip (studio/*.py + web/index.html)
+      - name: Validate Python & JS syntax before packaging
+        run: |
+          python3 -m py_compile app/src/main/python/studio/*.py
+          for f in app/src/main/assets/web/*.js; do
+            [ -f "$f" ] && node --check "$f"
+          done
+
+      - name: Package OTA zip (studio/*.py + web/*)
         run: |
           VER="${{ inputs.ota_version }}"
           mkdir -p ota_stage/studio ota_stage/web release-ota
           cp app/src/main/python/studio/*.py ota_stage/studio/
-          cp app/src/main/assets/web/index.html ota_stage/web/index.html
+          cp -r app/src/main/assets/web/* ota_stage/web/
           ZIP_NAME="PeakExe-ota-v${VER}.zip"
           (cd ota_stage && zip -r "../release-ota/${ZIP_NAME}" studio web)
           ls -lh "release-ota/${ZIP_NAME}"

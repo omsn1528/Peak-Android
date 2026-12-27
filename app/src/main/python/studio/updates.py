@@ -50,8 +50,8 @@ def current_version() -> str:
     app = android_bridge.app_update_info()
     if app.get("versionName"):
         return str(app["versionName"]).split("-")[0].strip().lstrip("vV")
-    raw = str(getattr(pxlog, "APP_VERSION", "1.2.10")).split("-")[0].strip().lstrip("vV")
-    return raw or "1.2.10"
+    raw = str(getattr(pxlog, "APP_VERSION", "1.3.0")).split("-")[0].strip().lstrip("vV")
+    return raw or "1.3.0"
 
 
 def _local_meta() -> dict:
@@ -78,6 +78,29 @@ def _is_arm32(here: dict) -> bool:
     return abi in ("armeabi-v7a", "armeabi", "arm32")
 
 
+def _ota_fields(d: dict, here: dict) -> dict:
+    ota_ver = str(d.get("otaVersion") or "").strip().lstrip("vV")
+    ota_min_code = int(d.get("otaMinCode") or 0)
+    ota_url = str(d.get("otaUrl") or "").strip()
+    ota_sha = _norm_sha(d.get("otaSha256") or "")
+    ota_size = int(d.get("otaSize") or 0)
+    cur_code = int(here.get("current_code") or 0)
+    applied_ota = str((android_bridge.app_update_info() or {}).get("otaVersion") or "").strip().lstrip("vV")
+    eff_ver = applied_ota if _ver_tuple(applied_ota) > _ver_tuple(here["current"]) else here["current"]
+    has_ota = bool(
+        ota_url and ota_sha and ota_ver
+        and (ota_min_code <= 0 or cur_code >= ota_min_code)
+        and _ver_tuple(ota_ver) > _ver_tuple(eff_ver)
+    )
+    return {
+        "has_ota": has_ota,
+        "ota_version": ota_ver,
+        "ota_url": ota_url,
+        "ota_sha256": ota_sha,
+        "ota_size": ota_size,
+    }
+
+
 def _check_manifest(here: dict, now: float) -> dict | None:
     url = f"https://github.com/{REPO}/releases/download/latest/latest-update.json?ts={int(now)}"
     r = _http_client().get(url)
@@ -99,6 +122,7 @@ def _check_manifest(here: dict, now: float) -> dict | None:
             return {
                 **here,
                 "has_update": False,
+                **_ota_fields(d, here),
                 "latest": latest_ver or here["current"],
                 "versionCode": cur_code,
                 "buildDate": str(d.get("arm32BuildDate") or d.get("buildDate") or here["installed_build_date"]),
@@ -113,6 +137,7 @@ def _check_manifest(here: dict, now: float) -> dict | None:
         return {
             **here,
             "has_update": False,
+            **_ota_fields(d, here),
             "latest": latest_ver or here["current"],
             "versionCode": remote_code or cur_code,
             "buildDate": str((d.get("arm32BuildDate") if arm32 else None) or d.get("buildDate") or here["installed_build_date"]),
@@ -165,25 +190,10 @@ def _check_manifest(here: dict, now: float) -> dict | None:
         notes = [str(x).strip()[:160] for x in raw_notes if str(x).strip()]
     else:
         notes = [re.sub(r"^[-*#\s]+", "", ln).strip()[:160] for ln in str(raw_notes or "").splitlines() if ln.strip()]
-    ota_ver = str(d.get("otaVersion") or "").strip().lstrip("vV")
-    ota_min_code = int(d.get("otaMinCode") or 0)
-    ota_url = str(d.get("otaUrl") or "").strip()
-    ota_sha = _norm_sha(d.get("otaSha256") or "")
-    ota_size = int(d.get("otaSize") or 0)
-    cur_code = int(here.get("versionCode") or 0)
-    has_ota = bool(
-        ota_url and ota_sha and ota_ver
-        and (ota_min_code <= 0 or cur_code >= ota_min_code)
-        and _ver_tuple(ota_ver) > _ver_tuple(here["current"])
-    )
     return {
         **here,
         "has_update": bool(apk_url),
-        "has_ota": has_ota,
-        "ota_version": ota_ver,
-        "ota_url": ota_url,
-        "ota_sha256": ota_sha,
-        "ota_size": ota_size,
+        **_ota_fields(d, here),
         "latest": latest_ver or here["current"],
         "versionCode": remote_code,
         "buildDate": str(d.get("buildDate") or ""),

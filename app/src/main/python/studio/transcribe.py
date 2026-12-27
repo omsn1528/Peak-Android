@@ -256,7 +256,8 @@ def _snap_window(words: list[dict], samples, dur: float) -> list[dict]:
     good_ratio = hits / max(1, len(words))
     mid_ratio = mid_hits / max(1, len(words))
     shift_err = max(abs(w_start - v_start), abs(w_end - v_end))
-    # Only replace original word timings when they are genuinely misaligned with voiced speech.
+    # Never overwrite valid provider timestamps with uniform _place_in_islands() distribution
+    # on music/SFX or intro/tail clips; only synthesize spread timings if input is degenerate.
     if good_ratio >= 0.70 and mid_ratio >= 0.62:
         if shift_err > 0.12 and abs(w_start - v_start) <= 0.90 and abs(w_end - v_end) <= 0.90:
             w_span = max(0.2, w_end - w_start)
@@ -269,7 +270,9 @@ def _snap_window(words: list[dict], samples, dur: float) -> list[dict]:
                 aligned.append({"w": w["w"], "s": ns, "e": ne})
             return _cap_word_durations(aligned, dur)
         return words
-    return _place_in_islands(words, islands)
+    if len(words) >= 2 and (w_end - w_start) < max(0.15, len(words) * 0.05):
+        return _place_in_islands(words, islands)
+    return words
 
 
 def snap_words_to_audio(words: list[dict], samples, offset_s: float = 0.0, chunk_dur: float | None = None) -> list[dict]:
