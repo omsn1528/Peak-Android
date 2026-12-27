@@ -935,9 +935,8 @@ class MainActivity : AppCompatActivity() {
                 val verName = info.versionName ?: ""
                 val prevCode = prefs.getLong("last_version_code", -1L)
                 if (prevCode != curCode) {
-                    prefs.edit().putLong("last_version_code", curCode).apply()
                     if (prevCode > 0 && curCode > prevCode && verName.isNotBlank()) {
-                        for (i in 0 until 20) {
+                        for (i in 0 until 40) {
                             val svc = PeakCutService.getInstance()
                             if (svc != null) {
                                 svc.notifyDone(
@@ -946,10 +945,13 @@ class MainActivity : AppCompatActivity() {
                                     "app_update_$curCode",
                                     false
                                 )
+                                prefs.edit().putLong("last_version_code", curCode).apply()
                                 break
                             }
                             Thread.sleep(250)
                         }
+                    } else {
+                        prefs.edit().putLong("last_version_code", curCode).apply()
                     }
                 }
             } catch (_: Exception) {}

@@ -775,7 +775,7 @@ def download_audio(url: str, job_dir: Path, on_progress=None) -> Path:
         if on_progress and d.get("status") == "downloading" and total:
             on_progress(d.get("downloaded_bytes", 0) / total)
 
-    fmt = "ba[ext=m4a]/ba/bestaudio/b[ext=mp4]/ba/b/best"
+    fmt = "ba[ext=m4a]/ba/bestaudio/b[ext=mp4]/b/best"
 
     def _run(extra, frags=None):
         opts = {
@@ -816,9 +816,9 @@ def download(url: str, job_dir: Path, height=720) -> Path:
             f"bv*[height<={h}][vcodec^=avc1]"
             f"/bv*[height<={h}]"
             f"/bestvideo[height<={h}]"
-            f"/b[height<={h}][ext=mp4]/b[height<={h}]/bv*+ba/b"
+            f"/b[height<={h}][ext=mp4]/b[height<={h}]/b"
         )
-        a_fmt = "ba[ext=m4a][abr<=128]/ba[ext=m4a]/ba[abr<=128]/ba/bestaudio/ba/b"
+        a_fmt = "ba[ext=m4a][abr<=128]/ba[ext=m4a]/ba[abr<=128]/ba/bestaudio/b"
         try:
             muxed_flag = [False]
 
@@ -874,7 +874,7 @@ def download(url: str, job_dir: Path, height=720) -> Path:
             # Fallback to single pre-muxed progressive stream strictly capped at requested height
             try:
                 def work_single(x):
-                    with _ydl({"format": f"b[height<={h}][ext=mp4]/b[height<={h}]/bv*+ba/b",
+                    with _ydl({"format": f"b[height<={h}][ext=mp4]/b[height<={h}]/b",
                                "format_sort": [f"res:{h}", "vcodec:h264", "acodec:m4a"],
                                "outtmpl": str(job_dir / "source.%(ext)s"), **x}) as ydl:
                         ydl.download([url])
