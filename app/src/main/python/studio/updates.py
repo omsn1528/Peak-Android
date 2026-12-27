@@ -50,8 +50,8 @@ def current_version() -> str:
     app = android_bridge.app_update_info()
     if app.get("versionName"):
         return str(app["versionName"]).split("-")[0].strip().lstrip("vV")
-    raw = str(getattr(pxlog, "APP_VERSION", "1.4.1")).split("-")[0].strip().lstrip("vV")
-    return raw or "1.4.1"
+    raw = str(getattr(pxlog, "APP_VERSION", "1.4.2")).split("-")[0].strip().lstrip("vV")
+    return raw or "1.4.2"
 
 
 def _local_meta() -> dict:
@@ -97,12 +97,18 @@ def _ota_fields(d: dict, here: dict) -> dict:
         and (ota_min_code <= 0 or cur_code >= ota_min_code)
         and _ver_tuple(ota_ver) > _ver_tuple(eff_ver)
     )
+    raw_ota_notes = d.get("otaChangelog")
+    if isinstance(raw_ota_notes, list):
+        ota_notes = [str(x).strip()[:160] for x in raw_ota_notes if str(x).strip()][:8]
+    else:
+        ota_notes = [re.sub(r"^[-*•#\s]+", "", ln).strip()[:160] for ln in str(raw_ota_notes or "").replace(";", "\n").splitlines() if ln.strip()][:8]
     return {
         "has_ota": has_ota,
         "ota_version": ota_ver,
         "ota_url": ota_url,
         "ota_sha256": ota_sha,
         "ota_size": ota_size,
+        "ota_notes": ota_notes,
     }
 
 

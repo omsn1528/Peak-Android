@@ -3409,10 +3409,12 @@ function openUpdateModal(u = S.updCache || S.status?.update, isManual = false) {
   const targetVer = isOtaOnly ? (u.ota_version || u.latest || "") : (u.latest || "");
   const otaKb = Math.max(1, Math.round((u.ota_size || 150000) / 1024));
   const otaSizeTxt = otaKb >= 1024 ? `${(otaKb / 1024).toFixed(2)} MB` : `~${otaKb} KB`;
-  const notes = Array.isArray(u.notes) && u.notes.length ? u.notes : (u.body ? String(u.body).split(/\n+/).map(x => x.replace(/^[•\-*\s]+/, "").trim()).filter(Boolean) : []);
+  const notes = isOtaOnly && Array.isArray(u.ota_notes) && u.ota_notes.length
+    ? u.ota_notes
+    : (Array.isArray(u.notes) && u.notes.length ? u.notes : (u.body ? String(u.body).split(/\n+/).map(x => x.replace(/^[•\-*\s]+/, "").trim()).filter(Boolean) : []));
   const curBuild = curCode > 0 ? ` (build ${curCode})` : "";
   const remBuild = u.versionCode > 0 ? ` (build ${u.versionCode})` : "";
-  const clOpen = isManual || !S.updClHidden;
+  const clOpen = isOtaOnly || isManual || !S.updClHidden;
   d.innerHTML = `<div class="dlg dfu" id="dfudlg">
     <div class="dfu-head"><div><h2>${isOtaOnly ? `Quick Patch · v${esc(targetVer)}` : `Update available · v${esc(targetVer)}`}</h2>
       <p class="dfu-sub">${isOtaOnly ? `In-app OTA patch · No full APK reinstall needed` : `${esc(u.track === "debug" ? "Debug APK" : "Signed Release APK")} · ${esc(u.tag || "latest")} (current v${esc(curVer)})`}</p></div>
@@ -7643,7 +7645,32 @@ async function drawSettings() {
     if (tab === "feedback") {
       body.innerHTML = `<section class="set-sec"><h2>Send feedback</h2>
         <p class="help">Found a bug or want a feature? Tapping below automatically copies your latest app &amp; device details to your clipboard and opens Telegram (<b>@om_n_15</b>) so you can paste and send.</p>
-        <button type="button" class="btn primary" data-act="feedback">${ic("send")}Message @om_n_15 on Telegram</button></section>`;
+        <button type="button" class="btn primary" data-act="feedback">${ic("send")}Message @om_n_15 on Telegram</button></section>
+        <section class="set-sec"><h2>Coming soon in PeakExe</h2>
+          <p class="help">These features are currently in development and will roll out in upcoming updates. Have a priority request? Tell us on Telegram above!</p>
+          <div style="display:grid;gap:10px;margin-top:12px">
+            <div class="bat-card" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px 14px">
+              <div><b style="display:block;font-size:14px">${ic("radio")} Live clipping</b><span class="sub" style="display:block;margin-top:3px">Save a streamer and PeakExe clips them automatically the moment they go live.</span></div>
+              <span class="pill warn" style="flex-shrink:0">Soon</span>
+            </div>
+            <div class="bat-card" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px 14px">
+              <div><b style="display:block;font-size:14px">${ic("flame")} Trending live now &amp; all live streams</b><span class="sub" style="display:block;margin-top:3px">Browse trending live broadcasts and clip top moments in one tap.</span></div>
+              <span class="pill warn" style="flex-shrink:0">Soon</span>
+            </div>
+            <div class="bat-card" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px 14px">
+              <div><b style="display:block;font-size:14px">${ic("search")} Famous streamers &amp; find any streamer</b><span class="sub" style="display:block;margin-top:3px">Search and follow creators across YouTube, Twitch, and Kick.</span></div>
+              <span class="pill warn" style="flex-shrink:0">Soon</span>
+            </div>
+            <div class="bat-card" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px 14px">
+              <div><b style="display:block;font-size:14px">${ic("money")} Campaigns paying now</b><span class="sub" style="display:block;margin-top:3px">Earn per view by clipping eligible brand campaigns right from PeakExe.</span></div>
+              <span class="pill warn" style="flex-shrink:0">Soon</span>
+            </div>
+            <div class="bat-card" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px 14px">
+              <div><b style="display:block;font-size:14px">${ic("palette")} PeakCut 2.0 UI port &amp; customization</b><span class="sub" style="display:block;margin-top:3px">Upgraded 2.0 interface, more customizable controls, and ongoing fixes.</span></div>
+              <span class="pill warn" style="flex-shrink:0">Soon</span>
+            </div>
+          </div>
+        </section>`;
     }
     if (tab === "dataflow") {
       const dfRel = "https://github.com/omsn1528/df_v3/releases/tag/latest";

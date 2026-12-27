@@ -2,6 +2,19 @@
 
 All notable changes to **PeakExe for Android** are documented in this file.
 
+## [1.4.2] - 2026-12-28
+
+### Added
+- **Separate Groq Whisper Caption Key (`ai.py`, `server.py`, `transcribe.py`, `index.html`):** Keep Gemini as your main AI for clip picking/hooks/Hinglish spelling while using a free Groq `whisper-large-v3-turbo` key for true acoustic word-level timestamps (~30–80 ms accuracy, 1–2s per clip). Saved via atomic `save_groq_key()` (never overwrites or exposes the raw key; UI shows only `has_groq_key` + last 4 chars).
+- **OTA Popup Changelog (`ota-patch.yml`, `updates.py`, `index.html`):** Added `ota_notes` → `otaChangelog` support so every future OTA popup card displays concise, auto-expanded patch notes directly in the app.
+- **"Coming soon in PeakExe" Roadmap Card (`index.html`):** Added under **Settings → Send Feedback** highlighting live clipping, trending live now & all live streams, famous/find any streamer, campaigns paying now, and the PeakCut 2.0 UI port & customization.
+
+### Fixed
+- **Groq Rate-Limit & Gemini Blank-Hole Guards (`transcribe.py`):** Raised Groq chunk target from `24s` → `40s` (cuts daily RPD usage ~1.5×), honors `429 retry-after` with graceful fallback to Gemini, and retries any Gemini chunk (`>= 8s`) returning `< 0.9 words/sec`.
+- **Complete Clip & Video Storage Deletion (`account.py`, `jobs.py`):** Deleting a video with *"Also delete its clips"* ticked removes the entire job directory plus any app-staged fallback file in `cacheDir/picked_videos/` (never touching external user gallery videos). Card/modal clip delete now removes all matching sidecars (`mp4`, `jpg`, `jpeg`, `png`, `webp`, `ass`, `json`, `srt`, `vtt`, `part`, `*.src.*`).
+
+---
+
 ## [1.4.1] - 2026-12-27
 
 ### Fixed

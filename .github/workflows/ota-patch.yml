@@ -12,6 +12,11 @@ on:
         required: false
         default: "130"
         type: string
+      ota_notes:
+        description: "Short to-the-point changelog items separated by ';' (shown in the in-app popup)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: write
@@ -61,11 +66,14 @@ jobs:
           import json
           p = "release-ota/latest-update.json"
           d = json.load(open(p))
+          raw_notes = """${{ inputs.ota_notes }}""".strip()
+          ota_notes = [x.strip() for x in raw_notes.replace("\n", ";").split(";") if x.strip()][:8]
           d["otaVersion"] = "${VER}"
           d["otaMinCode"] = int("${MIN_CODE}" or 0)
           d["otaUrl"] = "${OTA_URL}"
           d["otaSha256"] = "${OTA_SHA}"
           d["otaSize"] = int("${OTA_SIZE}")
+          d["otaChangelog"] = ota_notes
           json.dump(d, open(p, "w"), indent=2)
           PY
           gh release upload latest "$ZIP_PATH" "release-ota/latest-update.json" --clobber

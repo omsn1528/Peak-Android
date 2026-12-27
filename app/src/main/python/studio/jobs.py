@@ -671,6 +671,17 @@ def delete(jid):
     if job:
         ctx.bump(job["user"])
         shutil.rmtree(job["dir"], ignore_errors=True)
+        # Clean up any app-staged fallback video in cacheDir/picked_videos/, never user gallery/external files.
+        try:
+            cache_env = os.environ.get("PEAKCUT_CACHE_DIR", "").strip()
+            src_path = str((job.get("source") or {}).get("path") or "").strip()
+            if cache_env and src_path:
+                staged_root = (Path(cache_env) / "picked_videos").resolve()
+                sp = Path(src_path).resolve()
+                if str(sp).startswith(str(staged_root) + os.sep) and sp.is_file():
+                    sp.unlink(missing_ok=True)
+        except OSError:
+            pass
     return bool(job)
 
 

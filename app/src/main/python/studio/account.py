@@ -27,22 +27,29 @@ def delete_clip(jid: str, cid: str) -> bool:
     job["clips"] = [c for c in job["clips"] if c["id"] != cid]
     jobs.save(job)
     d = Path(job["dir"])
+    clips_dir = d / "clips"
+    stems = {cid}
     for name in (clip.get("file"), clip.get("cover")):
         if name:
-            (d / "clips" / Path(str(name)).name).unlink(missing_ok=True)
-    for stem in {cid, Path(str(clip.get("file") or cid)).stem}:
-        for ext in ("ass", "json"):
-            (d / "clips" / f"{stem}.{ext}").unlink(missing_ok=True)
+            nm = Path(str(name)).name
+            stems.add(Path(nm).stem)
+            (clips_dir / nm).unlink(missing_ok=True)
+    for stem in stems:
+        for ext in ("mp4", "jpg", "jpeg", "png", "webp", "ass", "json", "srt", "vtt", "part"):
+            (clips_dir / f"{stem}.{ext}").unlink(missing_ok=True)
+        for left in clips_dir.glob(f"{stem}.*"):
+            if left.is_file():
+                left.unlink(missing_ok=True)
     src = clip.get("src")
     if src:
         p = Path(src)
         try:
-            mine = p.resolve().parent in ((d / "clips").resolve(), d.resolve()) and p.name.startswith(f"{cid}.src")
+            mine = p.resolve().parent in (clips_dir.resolve(), d.resolve()) and p.name.startswith(f"{cid}.src")
         except OSError:
             mine = False
         if mine:
             p.unlink(missing_ok=True)
-    for left in (d / "clips").glob(f"{cid}.src.*"):
+    for left in clips_dir.glob(f"{cid}.src.*"):
         left.unlink(missing_ok=True)
     pxlog.log("info", "clips", "delete_clip", "ok", job_id=jid, context={"clip_id": cid})
     ctx.bump()
