@@ -1408,7 +1408,7 @@ def listen(audio: tuple, pcm, dur: float, a: float, b: float, min_len: int, max_
         e = _quiet(pcm, e, max(e - 0.1, inside[-1]["e"]), min(dur, max(e, inside[-1]["e"]) + 0.45))
     hook = hook_text(out.get("hook")) if heading and isinstance(out.get("hook"), str) else ""
     return {"start": round(max(0.0, s), 2), "end": round(min(dur, e), 2), "lang": lang,
-            "words": [w for w in words if s - 0.2 <= w["s"] < e], "hook": hook if 2 <= len(hook.split()) <= 10 else ""}
+            "words": [w for w in words if s <= w["s"] < e], "hook": hook if 2 <= len(hook.split()) <= 10 else ""}
 
 
 FIX_SCHEMA = {"type": "ARRAY", "items": {"type": "STRING"}}

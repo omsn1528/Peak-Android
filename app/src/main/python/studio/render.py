@@ -188,7 +188,8 @@ def _split_lines(words, n, widest):
 
 CAPTION_LEAD = 0.05  # 50ms lead compensates for 30fps frame quantization so captions appear right on speech onset
 MAX_WORD_DUR = 0.85  # cap any single word so subtitles never stick/freeze on screen
-GROUP_HOLD_PAD = 0.14  # brief visual tail after the last spoken word ends
+GROUP_HOLD_PAD = 0.35  # brief visual tail after the last spoken word ends
+GROUP_BRIDGE_GAP = 0.65  # bridge short gaps between consecutive groups so captions don't flicker
 
 
 def install_fonts():
@@ -230,14 +231,30 @@ def _key(word):
 def _groups(words, per):
     out, cur = [], []
     for w in words:
-        if cur and (len(cur) >= per or sum(len(x["w"]) for x in cur) + len(w["w"]) > 16
-                    or w["s"] - cur[-1]["e"] > 0.45 or cur[-1]["w"][-1:] in ".?!"):
+        if cur and (len(cur) >= per or sum(len(x["w"]) for x in cur) + len(w["w"]) > 18
+                    or w["s"] - cur[-1]["e"] > 0.60 or cur[-1]["w"][-1:] in ".?!"):
             out.append(cur)
             cur = []
         cur.append(w)
     if cur:
         out.append(cur)
+    # Rebalance 1-word orphan groups by borrowing the last word from a neighbor with >= 3 words.
+    for i in range(1, len(out)):
+        if len(out[i]) == 1 and len(out[i - 1]) >= 3:
+            out[i].insert(0, out[i - 1].pop())
+    if len(out) >= 2 and len(out[0]) == 1 and len(out[1]) >= 3:
+        out[0].append(out[1].pop(0))
     return out
+
+
+def _group_end(g, nxt, end_t):
+    raw_end = g[-1]["e"]
+    if nxt is not None:
+        nxt_s = nxt[0]["s"]
+        if nxt_s - raw_end <= GROUP_BRIDGE_GAP:
+            return max(raw_end, nxt_s)
+        return min(raw_end + GROUP_HOLD_PAD, nxt_s)
+    return min(raw_end + GROUP_HOLD_PAD, end_t)
 
 
 def geometry(src_w, src_h, layout):
@@ -619,6 +636,15 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     f = _Font.get(st["font"])
     inside = [dict(w, w=_clean(w["w"])) for w in words if ((w["s"] + w["e"]) * 0.5) >= start and w["s"] < end - 0.02]
     inside = sorted((w for w in inside if w["w"]), key=lambda w: w["s"])
+    try:
+        from . import pxlog
+        pxlog.log("info", "stt", "caption_trace", "ok", context={
+            "start": round(start, 2), "end": round(end, 2), "raw_n": len(words), "kept_n": len(inside),
+            "head": [[w["w"], round(w["s"] - start, 2), round(w["e"] - start, 2)] for w in inside[:5]],
+            "tail": [[w["w"], round(w["s"] - start, 2), round(w["e"] - start, 2)] for w in inside[-3:]],
+        })
+    except Exception:
+        pass
     for w in inside:
         w["s"] = max(start, w["s"] - CAPTION_LEAD)
         w["e"] = max(w["s"] + 0.06, min(end, min(w["e"] - CAPTION_LEAD, w["s"] + MAX_WORD_DUR)))
@@ -631,7 +657,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     if script in SCRIPT_FONTS:
         for gi, g in enumerate(groups):
             g_start = max(0.0, g[0]["s"] - start)
-            g_end = min(g[-1]["e"] + GROUP_HOLD_PAD, groups[gi + 1][0]["s"] if gi + 1 < len(groups) else end) - start
+            g_end = _group_end(g, groups[gi + 1] if gi + 1 < len(groups) else None, end) - start
             if spots:
                 cap_y, until = spots[gi]
                 g_end = min(g_end, max(until, g_start + 0.1))
@@ -668,7 +694,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         return head + "\n".join(ev) + "\n"
     for gi, g in enumerate(groups):
         g_start = max(0.0, g[0]["s"] - start)
-        g_end = min(g[-1]["e"] + GROUP_HOLD_PAD, groups[gi + 1][0]["s"] if gi + 1 < len(groups) else end) - start
+        g_end = _group_end(g, groups[gi + 1] if gi + 1 < len(groups) else None, end) - start
         if spots:
             cap_y, until = spots[gi]
             g_end = min(g_end, max(until, g_start + 0.1))
@@ -1133,7 +1159,8 @@ def _render_in(work: Path, src: Path, out_dir: Path, name: str, start, end, layo
                    f"[{last}][e{i}]overlay={e['x']}:{e['y']}:shortest=1[ve{i}]")
             last, n = f"ve{i}", n + 1
     dur_s = max(0.2, end - start)
-    afade = f",afade=t=in:st=0:d=0.14,afade=t=out:st={max(0.0, dur_s - 0.16):.2f}:d=0.16" if dur_s > 0.4 else ""
+    # Sample-exact head + tail fades (areverse avoids AAC duration-rounding mismatches on tail cuts)
+    afade = ",afade=t=in:st=0:d=0.14,areverse,afade=t=in:st=0:d=0.22,areverse" if dur_s > 0.5 else ""
     af_filter = (
         f"asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0,acompressor=threshold=-18dB:ratio=3:attack=10:release=120,alimiter=limit=0.92{afade}"
         if android_bridge.is_android()

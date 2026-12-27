@@ -7270,15 +7270,24 @@ const setTabs = () => {
 };
 function fillAiModelSelect(models) {
   const pick = $("#ai_model_pick"); if (!pick) return;
+  const fbPick = $("#ai_fallback_pick");
   const list = Array.isArray(models) ? models : [];
-  const cur = ($("#ai_model")?.value || "").split(",").map(s => s.trim()).filter(Boolean)[0] || "";
+  const parts = ($("#ai_model")?.value || "").split(",").map(s => s.trim()).filter(Boolean);
+  const cur = parts[0] || "";
+  const curFb = parts.slice(1).find(m => m.toLowerCase() !== cur.toLowerCase()) || "";
   if (!list.length) {
     pick.innerHTML = `<option value="">Tap Find models to load…</option>`;
+    if (fbPick) fbPick.innerHTML = `<option value="">Auto fallback (default)</option>`;
     return;
   }
   const hasCur = cur && list.includes(cur);
-  pick.innerHTML = `<option value="">${hasCur ? "Switch primary model…" : `Pick a model (${list.length})…`}</option>`
+  pick.innerHTML = `<option value="">${hasCur ? "Switch primary model…" : `Pick primary model (${list.length})…`}</option>`
     + list.map(m => `<option value="${esc(m)}" ${m === cur ? "selected" : ""}>${esc(m)}</option>`).join("");
+  if (fbPick) {
+    const fbOpts = list.filter(m => m.toLowerCase() !== cur.toLowerCase());
+    fbPick.innerHTML = `<option value="">Auto fallback (default)</option>`
+      + fbOpts.map(m => `<option value="${esc(m)}" ${m === curFb ? "selected" : ""}>${esc(m)}</option>`).join("");
+  }
 }
 async function loadAiModels(silent) {
   const prov = $("#ai_provider")?.value || "";
@@ -7348,9 +7357,10 @@ async function drawSettings() {
             <label class="f" id="ai_basewrap">Address<input id="ai_base" value="${esc(k.base_url || "")}" spellcheck="false"><span class="hint">Where the service answers. Only needed for a custom service.</span></label>
           </div>
           <div class="row" style="margin-top:14px"><button class="btn primary" data-act="aisave">${ic("check")}Save &amp; Test Key</button>${k.ready ? `<button class="btn" data-act="aitest">Test again</button>` : ""}</div></section>
-        <section class="set-sec"><h2>Available Models</h2><p class="help">A fast, inexpensive model is best. Pick from the dropdown or add fallbacks separated by commas.</p>
+        <section class="set-sec"><h2>Available Models</h2><p class="help">Pick a <b>primary</b> model and a different <b>fallback</b> model — PeakExe switches automatically on 429/503.</p>
           <div class="ai-form">
-            <label class="f">Model list<span class="with"><select id="ai_model_pick" aria-label="Available AI models"><option value="">Tap Find models to load…</option></select><button class="btn" type="button" data-act="aimodels">Find models</button></span></label>
+            <label class="f">Primary model<span class="with"><select id="ai_model_pick" aria-label="Primary AI model"><option value="">Tap Find models to load…</option></select><button class="btn" type="button" data-act="aimodels">Find models</button></span></label>
+            <label class="f">Fallback model (different)<select id="ai_fallback_pick" aria-label="Fallback AI model"><option value="">Auto fallback (default)</option></select></label>
             <label class="f">Selected model(s)<span class="with"><input id="ai_model" value="${esc(k.models.join(", "))}" spellcheck="false"><button class="btn" type="button" data-act="aifallback" title="Append the dropdown model as a fallback">+ Fallback</button></span></label>
           </div>
           <div class="ai-state" style="margin-top:14px;margin-bottom:0">${k.ready ? `<span class="pill ok">${ic("check")}AI is ready to use!</span><span class="sub">${esc(k.label)} · ${esc(k.models[0] || "")}</span>` : `<span class="pill warn">Not set up</span><span class="sub">Choose a provider, paste your key, and tap Save.</span>`}</div>
@@ -10016,8 +10026,23 @@ document.addEventListener("change", async e => {
   if (t.id === "ai_model_pick") {
     const picked = t.value.trim(); if (!picked || !$("#ai_model")) return;
     const parts = $("#ai_model").value.split(",").map(s => s.trim()).filter(Boolean);
-    const rest = parts.slice(1).filter(m => m !== picked);
+    const rest = parts.slice(1).filter(m => m.toLowerCase() !== picked.toLowerCase());
     $("#ai_model").value = [picked, ...rest].join(", ");
+    fillAiModelSelect((S.aiModels && S.aiModels[$("#ai_provider")?.value || ""]) || []);
+    return;
+  }
+  if (t.id === "ai_fallback_pick") {
+    if (!$("#ai_model")) return;
+    const fb = t.value.trim();
+    const parts = $("#ai_model").value.split(",").map(s => s.trim()).filter(Boolean);
+    const primary = parts[0] || "";
+    const extra = parts.slice(2).filter(m => m.toLowerCase() !== primary.toLowerCase() && m.toLowerCase() !== fb.toLowerCase());
+    if (fb && primary && fb.toLowerCase() === primary.toLowerCase()) {
+      toast("Fallback model must be different from primary.", "bad");
+      fillAiModelSelect((S.aiModels && S.aiModels[$("#ai_provider")?.value || ""]) || []);
+      return;
+    }
+    $("#ai_model").value = [primary, ...(fb ? [fb] : []), ...extra].filter(Boolean).join(", ");
     return;
   }
   if (t.dataset.sel) {
