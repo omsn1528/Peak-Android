@@ -618,6 +618,99 @@ def _ffmpeg_headers_args(headers: dict | None, *, is_hls: bool = False) -> list[
     return args
 
 
+def _local_http_proxy(streams: dict[str, tuple[str, dict]]):
+    """Context manager: local 127.0.0.1 HTTP->HTTPS Range proxy so FFmpegKit (built without TLS) can seek HTTPS URLs."""
+    import contextlib
+    import http.server
+    import threading
+    import httpx
+
+    @contextlib.contextmanager
+    def _cm():
+        client = httpx.Client(follow_redirects=True, timeout=httpx.Timeout(30.0, connect=10.0))
+
+        class _ProxyHandler(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, format, *args):
+                return
+
+            def _handle(self, send_body: bool):
+                key = self.path.split("?", 1)[0].lstrip("/")
+                entry = streams.get(key)
+                if not entry or not entry[0]:
+                    self.send_response(404)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                target_url, base_hdrs = entry
+                req_hdrs = {
+                    str(k): str(v)
+                    for k, v in (base_hdrs or {}).items()
+                    if v is not None and str(k).lower() not in ("host", "connection", "accept-encoding")
+                }
+                req_hdrs["Accept-Encoding"] = "identity"
+                for hname in ("Range", "If-Range"):
+                    val = self.headers.get(hname)
+                    if val:
+                        req_hdrs[hname] = val
+                try:
+                    method = "GET" if send_body else "HEAD"
+                    with client.stream(method, target_url, headers=req_hdrs) as resp:
+                        self.send_response(resp.status_code)
+                        for hk in ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"):
+                            hv = resp.headers.get(hk)
+                            if hv:
+                                self.send_header(hk, hv)
+                        self.send_header("Connection", "close")
+                        self.end_headers()
+                        if send_body:
+                            for chunk in resp.iter_bytes(65536):
+                                if chunk:
+                                    self.wfile.write(chunk)
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
+                except Exception:
+                    try:
+                        self.send_response(502)
+                        self.send_header("Content-Length", "0")
+                        self.end_headers()
+                    except Exception:
+                        pass
+
+            def do_GET(self):
+                self._handle(True)
+
+            def do_HEAD(self):
+                self._handle(False)
+
+        class _Server(http.server.ThreadingHTTPServer):
+            daemon_threads = True
+            allow_reuse_address = True
+
+        srv = _Server(("127.0.0.1", 0), _ProxyHandler)
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        base = f"http://127.0.0.1:{srv.server_address[1]}"
+        try:
+            yield {k: f"{base}/{k}" for k in streams}
+        finally:
+            try:
+                srv.shutdown()
+            except Exception:
+                pass
+            try:
+                srv.server_close()
+            except Exception:
+                pass
+            try:
+                client.close()
+            except Exception:
+                pass
+
+    return _cm()
+
+
 def _extract_streams(url: str, height: int = 720) -> tuple[str, str, dict, dict]:
     """Return direct (video_url, audio_url, video_headers, audio_headers) without downloading."""
     h = max(360, min(int(height or 720), 1080))
@@ -657,14 +750,15 @@ def download_audio_range(url: str, job_dir: Path, start: float = 0.0, end: float
                 af = info_d["requested_formats"][-1]
                 a_url = af.get("url") or ""
                 a_hdrs = {**a_hdrs, **(af.get("http_headers") or {})}
-            if a_url:
+            if a_url and ".m3u8" not in a_url.lower():
                 out = job_dir / "audio_src.m4a"
                 ss = max(0.0, float(start or 0.0))
-                cmd = ["ffmpeg", "-y", "-v", "error", *_ffmpeg_headers_args(a_hdrs, is_hls=(".m3u8" in a_url.lower())), "-ss", f"{ss:.2f}"]
-                if end is not None and float(end) > ss:
-                    cmd += ["-t", f"{float(end) - ss:.2f}"]
-                cmd += ["-i", a_url, "-vn", "-c:a", "aac", "-b:a", "96k", str(out)]
-                run(cmd, timeout=300)
+                with _local_http_proxy({"a": (a_url, a_hdrs)}) as urls:
+                    cmd = ["ffmpeg", "-y", "-v", "error", *_ffmpeg_headers_args(None, is_hls=False), "-ss", f"{ss:.2f}"]
+                    if end is not None and float(end) > ss:
+                        cmd += ["-t", f"{float(end) - ss:.2f}"]
+                    cmd += ["-i", urls["a"], "-vn", "-c:a", "aac", "-b:a", "96k", str(out)]
+                    run(cmd, timeout=300)
                 if out.is_file() and out.stat().st_size > 2000:
                     pxlog.log("info", "download", "audio_range", "ok", context={"start": ss, "end": end})
                     return out, ss
@@ -826,35 +920,39 @@ def download_section(url: str, out_dir: Path, stem: str, start: float, end: floa
             if not skip_direct:
                 try:
                     v_url, a_url, v_hdrs, a_hdrs = _extract_streams(url, h)
-                    if v_url:
+                    v_hls = bool(v_url and ".m3u8" in v_url.lower())
+                    a_hls = bool(a_url and ".m3u8" in a_url.lower())
+                    if v_url and not v_hls and not a_hls:
                         use_mc = android_bridge.mediacodec_ok()
                         mc_vcodec = ["-c:v", "h264_mediacodec", "-b:v", "4500k", "-pix_fmt", "yuv420p"]
                         sw_vcodec = ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p"]
                         vcodec = mc_vcodec if use_mc else sw_vcodec
-                        v_hls = ".m3u8" in v_url.lower()
                         vf_str = "scale=trunc(iw/2)*2:trunc(ih/2)*2,setpts=PTS-STARTPTS"
+                        proxy_map = {"v": (v_url, v_hdrs)}
                         if a_url:
-                            a_hls = ".m3u8" in a_url.lower()
-                            cmd_head = ["ffmpeg", "-y", "-v", "error",
-                                        *_ffmpeg_headers_args(v_hdrs, is_hls=v_hls), "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", v_url,
-                                        *_ffmpeg_headers_args(a_hdrs or v_hdrs, is_hls=a_hls), "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", a_url,
-                                        "-map", "0:v:0", "-map", "1:a:0", "-vf", vf_str, "-af", "asetpts=PTS-STARTPTS"]
-                        else:
-                            cmd_head = ["ffmpeg", "-y", "-v", "error",
-                                        *_ffmpeg_headers_args(v_hdrs, is_hls=v_hls), "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", v_url,
-                                        "-vf", vf_str, "-af", "asetpts=PTS-STARTPTS"]
-                        cmd_tail = ["-c:a", "aac", "-b:a", "128k", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(piece)]
-                        try:
-                            run([*cmd_head, *vcodec, *cmd_tail], timeout=90)
-                        except Exception as e_mc:
-                            if use_mc and _is_codec_error(str(e_mc)):
-                                piece.unlink(missing_ok=True)
-                                pxlog.log("warn", "download", "section_direct_mc_fallback", "fallback",
-                                          error_msg=_scrub_urls(str(e_mc))[:300])
-                                run([*cmd_head, *sw_vcodec, *cmd_tail], timeout=90)
-                                android_bridge.disable_mediacodec()
+                            proxy_map["a"] = (a_url, a_hdrs or v_hdrs)
+                        with _local_http_proxy(proxy_map) as urls:
+                            if a_url:
+                                cmd_head = ["ffmpeg", "-y", "-v", "error",
+                                            *_ffmpeg_headers_args(None, is_hls=False), "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", urls["v"],
+                                            *_ffmpeg_headers_args(None, is_hls=False), "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", urls["a"],
+                                            "-map", "0:v:0", "-map", "1:a:0", "-vf", vf_str, "-af", "asetpts=PTS-STARTPTS"]
                             else:
-                                raise
+                                cmd_head = ["ffmpeg", "-y", "-v", "error",
+                                            *_ffmpeg_headers_args(None, is_hls=False), "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", urls["v"],
+                                            "-vf", vf_str, "-af", "asetpts=PTS-STARTPTS"]
+                            cmd_tail = ["-c:a", "aac", "-b:a", "128k", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(piece)]
+                            try:
+                                run([*cmd_head, *vcodec, *cmd_tail], timeout=90)
+                            except Exception as e_mc:
+                                if use_mc and _is_codec_error(str(e_mc)):
+                                    piece.unlink(missing_ok=True)
+                                    pxlog.log("warn", "download", "section_direct_mc_fallback", "fallback",
+                                              error_msg=_scrub_urls(str(e_mc))[:300])
+                                    run([*cmd_head, *sw_vcodec, *cmd_tail], timeout=90)
+                                    android_bridge.disable_mediacodec()
+                                else:
+                                    raise
                         if piece.is_file() and piece.stat().st_size > 10000:
                             pxlog.log("info", "download", "section_direct", "ok", context={"height": h, "dur": round(dur, 1)})
                             return piece

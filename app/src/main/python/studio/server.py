@@ -3266,11 +3266,13 @@ def logs_export(
         except ValueError:
             pass
     if fmt == "zip":
+        import datetime
+        stamp = datetime.datetime.now().strftime("%H-%M-%S-%Y-%m-%d")
         data = pxlog.export_zip_bytes()
         return Response(
             content=data,
             media_type="application/zip",
-            headers={"Content-Disposition": 'attachment; filename="peakexe-diagnostics.zip"', "Cache-Control": "no-store"},
+            headers={"Content-Disposition": f'attachment; filename="{stamp}-peakexe-diagnostics.zip"', "Cache-Control": "no-store"},
         )
     if fmt == "errors":
         txt = pxlog.export_text(errors_only=True)
