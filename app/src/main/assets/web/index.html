@@ -4904,10 +4904,28 @@ document.addEventListener("input", e => { if (e.target.id === "url") onLink(e.ta
   if (e.target.closest?.("#cform") && e.target.dataset.k && !/checkbox|radio/.test(e.target.type)) dirty(true); });
 document.addEventListener("keydown", e => { const u = e.target.id === "url" ? pickLink(e.target.value.trim()) || e.target.value.trim() : "";
   if (u && e.key === "Enter" && looksLink(u)) { e.preventDefault(); clearTimeout(linkTimer); takeLink(att(), u, e.target); } });
+window.__peakexeLocalVideoPicked = res => {
+  if (!res || res.cancelled) return;
+  if (!res.ok || !res.path) {
+    if (res.fallback) $("#file").click();
+    return;
+  }
+  const A = att();
+  const name = res.name || res.path.split("/").pop() || "video.mp4";
+  const size = Number(res.size || 0);
+  if (A.files.some(x => x.localPath === res.path || (x.file.name === name && x.file.size === size))) return;
+  if (batchUsed(A) >= batchMax()) {
+    toast(`You can send up to ${batchMax()} videos at a time. Start these, then add more.`, "bad");
+    return;
+  }
+  A.files.push({id: newId(), file: {name, size}, localPath: res.path, src: "", dur: 0, state: "ready", pct: 0, err: ""});
+  toast("Linked directly from storage — zero duplicate copy.", "ok");
+  drawAtt();
+};
 document.addEventListener("click", e => {
   const r = e.target.closest("[data-rm]"), A = att(); if (!r || A.busy) return;
   if (r.dataset.rm === "link") A.links = A.links.filter(l => l.id !== r.dataset.id);
-  else { const i = A.files.findIndex(f => f.id === r.dataset.id); if (i >= 0) { URL.revokeObjectURL(A.files[i].src); A.files.splice(i, 1); } }
+  else { const i = A.files.findIndex(f => f.id === r.dataset.id); if (i >= 0) { if (A.files[i].src) URL.revokeObjectURL(A.files[i].src); A.files.splice(i, 1); } }
   if (!A.links.some(l => l.state === "wait")) A.queued = false;
   drawAtt();
 });
@@ -4967,6 +4985,10 @@ async function sendBig(f, who, opts = jobOptions()) {
   }
 }
 function sendFile(f, who, opts = jobOptions()) {
+  if (f.localPath) {
+    f.pct = 100; paintUp(f);
+    return send("/api/upload/local", {path: f.localPath, name: f.file.name, options: opts, creator: who});
+  }
   if (S.status.upload_part_mb && f.file.size > S.status.upload_part_mb * 1048576) return sendBig(f, who, opts);
   return new Promise((ok, fail) => {
     const x = new XMLHttpRequest(), fd = new FormData();
@@ -10085,7 +10107,10 @@ document.addEventListener("click", async e => {
       return v1 === "c" ? go("c:" + v2, tab) : go(v1);
     }
     if (a === "tab") return setTab(d.t);
-    if (a === "pickfile") return $("#file").click();
+    if (a === "pickfile") {
+      if (window.PeakExeAndroid?.pickLocalVideo) return window.PeakExeAndroid.pickLocalVideo();
+      return $("#file").click();
+    }
     if (a === "regetfile") {            // the file of a video YouTube would not hand over: into the box on Home
 
       if (S.view !== "overview") go("overview");

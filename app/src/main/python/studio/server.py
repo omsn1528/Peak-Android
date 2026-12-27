@@ -1212,6 +1212,74 @@ def create_from_file(file: UploadFile = File(...), options: str = Form("{}"), cr
     return jobs.public(job)
 
 
+@app.post("/api/upload/local")
+async def create_from_local_path(req: Request):
+    """Android zero-copy upload: clip directly from an existing readable device path without duplicating the video."""
+    from . import android_bridge
+    if not android_bridge.is_android():
+        raise HTTPException(400, "Local path clipping is only available on Android.")
+    _need_verified()
+    _job_slots()
+    try:
+        body = await req.json()
+    except Exception:
+        raise HTTPException(400, "Invalid request body.")
+    raw_path = str((body or {}).get("path") or "").strip()
+    if not raw_path:
+        raise HTTPException(400, "Missing local video path.")
+    p = Path(raw_path).expanduser()
+    try:
+        p = p.resolve()
+    except OSError:
+        raise HTTPException(400, "Could not resolve local video path.")
+    p_str = str(p)
+    allowed_roots = ("/storage/emulated/0/", "/sdcard/", "/storage/")
+    if not p_str.startswith(allowed_roots) or p_str.startswith("/data/"):
+        raise HTTPException(400, "Only videos from shared device storage can be linked directly.")
+    try:
+        data_root = str(config.DATA_DIR.resolve())
+        if p_str.startswith(data_root):
+            raise HTTPException(400, "Cannot link internal app data files.")
+    except OSError:
+        pass
+    if not p.is_file() or not os.access(p, os.R_OK):
+        raise HTTPException(400, "Selected video file is not readable on this device.")
+    if p.stat().st_size > config.MAX_UPLOAD_MB * 1024 * 1024:
+        raise HTTPException(413, f"That file is too big. The limit is {config.MAX_UPLOAD_MB} MB.")
+    raw_name = str((body or {}).get("name") or p.name).strip() or p.name
+    name, ext = _upload_name(raw_name)
+    if ext not in VIDEO_TYPES:
+        ext = p.suffix.lower()
+    if ext not in VIDEO_TYPES:
+        raise HTTPException(400, "Select a video file (mp4, mov, mkv, webm, m4v, ts or flv).")
+    creator = str((body or {}).get("creator") or "").strip()
+    if creator and not creators.get(creator):
+        raise HTTPException(404, "No such streamer")
+    opts = (body or {}).get("options") or {}
+    if isinstance(opts, str):
+        try:
+            opts = json.loads(opts)
+        except ValueError:
+            opts = {}
+    if not isinstance(opts, dict):
+        opts = {}
+    try:
+        with _create_lock:
+            _job_slots()
+            job = jobs.create(
+                {"type": "file", "path": str(p), "name": name, "external": True},
+                opts,
+                enqueue=False,
+                creator=creator or None,
+            )
+    except (ValueError, TypeError):
+        raise HTTPException(400, "Those options aren't valid.")
+    job["source"]["path"] = str(p)
+    job["source"]["external"] = True
+    jobs.enqueue(job)
+    return jobs.public(job)
+
+
 # ---------------------------------------------------------------- big files, sent in pieces
 # The page cuts a large file into pieces, sends each one, and asks for them to be joined. Each piece is small enough
 # for anything standing in front of the app. Nothing is trusted from the page: the sizes are fixed when the upload

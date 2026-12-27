@@ -473,9 +473,10 @@ def _load_file(f: Path, uid: str):
     job.setdefault("kind", "video")
     job.setdefault("creator", None)
     job.setdefault("options", {}).setdefault("captions", True)
-    if job.get("source_path"):
+    is_ext = bool((job.get("source") or {}).get("external"))
+    if job.get("source_path") and not is_ext:
         job["source_path"] = _remap(job["source_path"], f.parent)
-    if job.get("source", {}).get("path"):
+    if job.get("source", {}).get("path") and not is_ext:
         job["source"]["path"] = _remap(job["source"]["path"], f.parent)
     if job.get("status") in ("queued", "running") and job.get("kind") != "live":
         # Picked up again as soon as the server is back (jobs.start), from the last finished part of the transcript.
@@ -1443,6 +1444,19 @@ def _source_files(job) -> list:
         if key and Path(key).is_file() and Path(key).parent == d:
             found.add(Path(key))
     return [p for p in found if p.suffix.lower() not in (".json", ".txt")]
+
+
+def _sole_source(job) -> Path | None:
+    """Read-only lookup for the original video (including zero-copy external paths). NEVER pass this to unlink/tidy."""
+    local = _source_files(job)
+    if local:
+        return local[0]
+    src = job.get("source") or {}
+    if src.get("external") and src.get("path"):
+        p = Path(src["path"])
+        if p.is_file():
+            return p
+    return None
 
 
 def tidies_sources() -> bool:
@@ -2568,7 +2582,7 @@ def add_range(jid, a, b, hook=""):
         raise ValueError("A clip can be 3 hours at most.")
     d = Path(job["dir"])
     piece = None
-    if not _source_files(job) and (job.get("source") or {}).get("type") != "url":
+    if not _sole_source(job) and (job.get("source") or {}).get("type") != "url":
         piece = next((c for c in job["clips"] if c.get("src") and Path(c["src"]).is_file() and c.get("src_offset") is not None
                       and float(c["src_offset"]) - 0.5 <= a and b <= float(c.get("src_end") or c["end"]) + 0.5), None)
         if not piece:
@@ -2627,12 +2641,12 @@ def add_range(jid, a, b, hook=""):
 def storyboard(job) -> dict:
     if job.get("sb") or job.get("kind") == "live" or job.get("status") != "done":
         return job.get("sb") or {}
-    files = _source_files(job)
-    if not files or job.get("sb_tried"):
+    src_file = _sole_source(job)
+    if not src_file or job.get("sb_tried"):
         return {}
     job["sb_tried"] = True
     try:
-        job["sb"] = media.mosaics(files[0], Path(job["dir"]) / "sb", float(job.get("duration") or media.probe(files[0])["duration"]))
+        job["sb"] = media.mosaics(src_file, Path(job["dir"]) / "sb", float(job.get("duration") or media.probe(src_file)["duration"]))
     except Exception:  # noqa: BLE001
         traceback.print_exc()
     save(job)
@@ -2640,9 +2654,10 @@ def storyboard(job) -> dict:
 
 
 def kept(job) -> dict:
-    whole = bool(_source_files(job)) or ((job.get("source") or {}).get("type") == "url" and not job.get("video_deleted"))
+    has_src = _sole_source(job) is not None
+    whole = has_src or ((job.get("source") or {}).get("type") == "url" and not job.get("video_deleted"))
     parts = sorted([round(float(c["src_offset"]), 2), round(float(c.get("src_end") or c["end"]), 2)]
                    for c in job.get("clips", []) if c.get("src") and Path(c["src"]).is_file() and c.get("src_offset") is not None)
     g = gone_at(job)
-    return {"whole": whole, "parts": parts, "here": bool(_source_files(job)), "tidy": tidies_sources(),
+    return {"whole": whole, "parts": parts, "here": has_src, "tidy": tidies_sources(),
             "until": round(g) if g else None}

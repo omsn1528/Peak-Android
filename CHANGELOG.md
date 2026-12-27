@@ -2,6 +2,17 @@
 
 All notable changes to **PeakExe for Android** are documented in this file.
 
+## [1.4.0] - 2026-12-27
+
+### Added
+- **Direct Zero-Copy Local Video Path Reuse (`MainActivity.kt`, `server.py`, `jobs.py`, `index.html`):** Picking a local video on Android now links directly to the existing readable device path via `POST /api/upload/local` instead of copying the entire file into app storage.
+  - Resolves `file://`, `externalstorage.documents` (`primary:`), `downloads.documents` (`raw:` & numeric IDs), `media.documents` (`video:<id>` Gallery/Photos), and `MediaStore.Video.Media.DATA`.
+  - Lazily requests `READ_MEDIA_VIDEO` (Android 13+) / `READ_EXTERNAL_STORAGE` (Android 8–12) only when picking a local video, with graceful fallback to the standard picker if scoped storage blocks direct read.
+  - Marks `source.external = True`, skips `_remap()` on reload, keeps `_source_files()` strictly job-dir-only so `slim()`/`tidy`/delete can **never** remove the user's original video, and adds read-only `_sole_source(job)` so manual re-clip, `storyboard()`, and `kept()` work seamlessly.
+  - Security guards on `/api/upload/local`: shared-storage prefix allowlist (`/storage/emulated/0/`, `/sdcard/`, `/storage/`), blocks `/data/` and app data dir, and enforces `MAX_UPLOAD_MB`.
+
+---
+
 ## [1.3.0] - 2026-12-27
 
 ### Added

@@ -90,7 +90,165 @@ class MainActivity : AppCompatActivity() {
         fileCallback = null
     }
 
+    private val mediaPermLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        localVideoPicker.launch(arrayOf("video/*"))
+    }
+
+    private val localVideoPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) {
+            emitLocalVideoPicked(org.json.JSONObject().put("ok", false).put("cancelled", true))
+            return@registerForActivityResult
+        }
+        try {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (_: Exception) {}
+        val resolved = resolveReadableVideoPath(uri)
+        val displayName = queryDisplayName(uri)
+        if (resolved != null) {
+            val f = File(resolved)
+            emitLocalVideoPicked(
+                org.json.JSONObject()
+                    .put("ok", true)
+                    .put("path", f.absolutePath)
+                    .put("name", displayName.ifBlank { f.name })
+                    .put("size", f.length())
+            )
+        } else {
+            emitLocalVideoPicked(
+                org.json.JSONObject()
+                    .put("ok", false)
+                    .put("fallback", true)
+                    .put("name", displayName)
+            )
+        }
+    }
+
+    private fun queryDisplayName(uri: Uri): String {
+        return try {
+            contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) ?: "" else ""
+            } ?: ""
+        } catch (_: Exception) { "" }
+    }
+
+    private fun resolveReadableVideoPath(uri: Uri): String? {
+        if (uri.scheme.equals("file", ignoreCase = true)) {
+            val p = uri.path ?: return null
+            val f = File(p)
+            return if (f.isFile && f.canRead()) f.absolutePath else null
+        }
+        // 1) ExternalStorageProvider primary:/path
+        try {
+            if (uri.authority == "com.android.externalstorage.documents" && android.provider.DocumentsContract.isDocumentUri(this, uri)) {
+                val docId = android.provider.DocumentsContract.getDocumentId(uri)
+                val parts = docId.split(":", limit = 2)
+                if (parts.size == 2 && parts[0].equals("primary", ignoreCase = true)) {
+                    val f = File("/storage/emulated/0", parts[1])
+                    if (f.isFile && f.canRead()) return f.absolutePath
+                }
+            }
+        } catch (_: Exception) {}
+        // 2) DownloadsProvider raw:/path or numeric public_downloads id
+        try {
+            if (uri.authority == "com.android.providers.downloads.documents" && android.provider.DocumentsContract.isDocumentUri(this, uri)) {
+                val docId = android.provider.DocumentsContract.getDocumentId(uri)
+                if (docId.startsWith("raw:")) {
+                    val f = File(docId.removePrefix("raw:"))
+                    if (f.isFile && f.canRead()) return f.absolutePath
+                } else {
+                    val idLong = docId.removePrefix("msf:").toLongOrNull()
+                    if (idLong != null) {
+                        val contentUri = android.content.ContentUris.withAppendedId(
+                            Uri.parse("content://downloads/public_downloads"), idLong
+                        )
+                        contentResolver.query(contentUri, arrayOf(android.provider.MediaStore.Video.Media.DATA), null, null, null)?.use { c ->
+                            if (c.moveToFirst()) {
+                                val idx = c.getColumnIndex(android.provider.MediaStore.Video.Media.DATA)
+                                if (idx >= 0) {
+                                    val p = c.getString(idx)
+                                    if (!p.isNullOrBlank()) {
+                                        val f = File(p)
+                                        if (f.isFile && f.canRead()) return f.absolutePath
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+        // 3) MediaDocumentsProvider video:<id> (Gallery / Photos picker)
+        try {
+            if (uri.authority == "com.android.providers.media.documents" && android.provider.DocumentsContract.isDocumentUri(this, uri)) {
+                val docId = android.provider.DocumentsContract.getDocumentId(uri)
+                val parts = docId.split(":", limit = 2)
+                if (parts.size == 2 && parts[0].equals("video", ignoreCase = true)) {
+                    val idLong = parts[1].toLongOrNull()
+                    if (idLong != null) {
+                        contentResolver.query(
+                            android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                            arrayOf(android.provider.MediaStore.Video.Media.DATA),
+                            "${android.provider.MediaStore.Video.Media._ID}=?",
+                            arrayOf(idLong.toString()),
+                            null
+                        )?.use { c ->
+                            if (c.moveToFirst()) {
+                                val idx = c.getColumnIndex(android.provider.MediaStore.Video.Media.DATA)
+                                if (idx >= 0) {
+                                    val p = c.getString(idx)
+                                    if (!p.isNullOrBlank()) {
+                                        val f = File(p)
+                                        if (f.isFile && f.canRead()) return f.absolutePath
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+        // 4) MediaStore _data column fallback
+        try {
+            contentResolver.query(uri, arrayOf(android.provider.MediaStore.Video.Media.DATA), null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    val idx = c.getColumnIndex(android.provider.MediaStore.Video.Media.DATA)
+                    if (idx >= 0) {
+                        val p = c.getString(idx)
+                        if (!p.isNullOrBlank()) {
+                            val f = File(p)
+                            if (f.isFile && f.canRead()) return f.absolutePath
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+        return null
+    }
+
+    private fun emitLocalVideoPicked(payload: org.json.JSONObject) {
+        val js = "window.__peakexeLocalVideoPicked && window.__peakexeLocalVideoPicked(${payload});"
+        runOnUiThread {
+            if (::webView.isInitialized) webView.evaluateJavascript(js, null)
+        }
+    }
+
     inner class AndroidAppBridge {
+        @JavascriptInterface
+        fun pickLocalVideo() {
+            runOnUiThread {
+                val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    Manifest.permission.READ_MEDIA_VIDEO
+                } else {
+                    Manifest.permission.READ_EXTERNAL_STORAGE
+                }
+                if (ContextCompat.checkSelfPermission(this@MainActivity, perm) != PackageManager.PERMISSION_GRANTED) {
+                    mediaPermLauncher.launch(perm)
+                } else {
+                    localVideoPicker.launch(arrayOf("video/*"))
+                }
+            }
+        }
+
         @JavascriptInterface
         fun copyText(text: String) {
             runOnUiThread {
