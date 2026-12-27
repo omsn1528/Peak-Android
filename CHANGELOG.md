@@ -2,6 +2,20 @@
 
 All notable changes to **PeakExe for Android** are documented in this file.
 
+## [1.3.0] - 2026-12-27
+
+### Added
+- **OTA Update Diagnostics & Cold Restart (`PeakCutService.kt`, `MainActivity.kt`):** Added full `ota.*` lifecycle logging (`apply_ok`, `apply_failed`, `boot_load_ota`, `boot_confirmed`, `boot_retry`, `boot_rollback`, `boot_cleared_newer_apk`) to both Logcat (`PeakExeOTA`) and **Logs & Diagnostics**, buffered until after `sys.path.insert` so OTA modules are never shadowed. Upgraded `restartApp()` to schedule a `+500ms` `AlarmManager` cold restart and `Process.killProcess()`.
+- **Permanent Versioned Releases & OTA Archive (`android-release.yml`, `build-armeabi-v7a.yml`, `ota-patch.yml`):** Removed the old-release deletion loop so every APK release (`v1.3.0`, `v1.4.0`, …) is preserved alongside rolling `latest`, scoped `latest` asset cleanup to `PeakExe-*-64bit-*.apk` only, added `py_compile` + `node --check` pre-publish gates, defaulted `min_version_code` to `130`, and archived OTA zips to permanent `ota-v<ver>` tags.
+
+### Fixed
+- **Missing Logo & Empty-State Images (`server.py`, `PeakCutService.kt`, `MainActivity.kt`):** Added explicit `_BRAND_MIME` types (`.svg` → `image/svg+xml`, etc.), `_web_file()` OTA-first fallback for `/brand/*` and `/assets/*`, boot check for `brand/favicon.svg`, full `web/*` OTA extraction, and one-time `webView.clearCache(true)` on `versionCode` change (`last_cache_clear_code`).
+- **OTA UI, Version Badge & Rollback (`index.html`, `updates.py`, `android_bridge.py`, `PeakCutService.kt`):** Fixed OTA-only updates being hidden when `has_update` was `false`, redesigned the OTA-only **Quick Patch** modal card (clean size/version/skip labels), exposed `otaVersion` from `peakexe_prefs` to stop repeat-offer loops, displayed `applied_ota` in the version badge (`v1.3.x · OTA`), fixed `otaMinCode` reading `current_code`, and replaced single-flag rollback with a 2-strike `ota_boot_fails` counter.
+- **Caption Sync & Audio Cuts (`transcribe.py`, `brain.py`, `render.py`):** Stopped `_snap_window()` from overwriting real word timings with `_place_in_islands()` on music/SFX or intro/tail clips, stopped `brain.listen()` from double-snapping or discarding valid `local` Hindi words, moved `CAPTION_LEAD` (`0.05s`) subtraction after the start-word filter, and placed `afade` after `alimiter`.
+- **`download.section` Retries & Stream Safety (`media.py`):** Added 2 automatic trim retries (`h264_mediacodec` → `libx264` → accurate post-input seek) with `-map 0:v:0 -map 0:a:0?` and `-ar 48000 -ac 2`, added optional audio mapping + `-shortest` to `split_merge`, removed leftover `android_sdkless`, and downgraded benign `yt-dlp` notices from `WARN` to `INFO`.
+
+---
+
 ## [1.2.10] - 2026-12-27
 
 ### Added

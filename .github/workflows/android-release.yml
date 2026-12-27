@@ -203,12 +203,16 @@ jobs:
           git tag -f latest HEAD
           git push -f origin refs/tags/latest
           python3 - <<'PY'
+          import os
           from pathlib import Path
+          ver_name = os.environ["VER_NAME"].strip().lstrip("vV")
           cl = Path("CHANGELOG.md").read_text(encoding="utf-8") if Path("CHANGELOG.md").exists() else ""
           sec = ""
           if "## [" in cl:
               parts = cl.split("## [", 2)
               sec = "## [" + parts[1].split("\n---", 1)[0].strip()
+          if not sec.startswith(f"## [{ver_name}]"):
+              raise SystemExit(f"CHANGELOG.md top section does not match versionName {ver_name}: {sec.splitlines()[0] if sec else 'missing'}")
           sums = Path("release-artifacts/SHA256SUMS.txt").read_text(encoding="utf-8").strip()
           reqs = (
               "### Android Requirements\n"
