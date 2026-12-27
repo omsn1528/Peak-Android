@@ -2,6 +2,14 @@
 
 All notable changes to **PeakExe for Android** are documented in this file.
 
+## [1.2.7] - 2026-12-27
+
+### Fixed
+- **FFmpegKit `Protocol not found` (`PX-236951-3CBC`):** Added `_local_http_proxy()` in `media.py` (`127.0.0.1` HTTP→HTTPS Range proxy using `httpx`) so `download_section()` and `download_audio_range()` stream over plain HTTP into `FFmpegKit` (which is built without TLS) while Python handles TLS, redirects, YouTube headers, and `Range:` seeks.
+- **Timestamped Diagnostics Zip:** Updated `server.py` to export diagnostics as `{HH-MM-SS-YYYY-MM-DD}-peakexe-diagnostics.zip`.
+
+---
+
 ## [1.2.6] - 2026-12-26
 
 ### Fixed
