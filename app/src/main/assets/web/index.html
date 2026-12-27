@@ -3403,42 +3403,50 @@ function openUpdateModal(u = S.updCache || S.status?.update, isManual = false) {
   if (d.open && !S.updSheetOpen) return;
   S.updSheetOpen = true; S.updActive = u; S.updNeedsPerm = false;
   const local = updAppInfo();
-  const curVer = u.current || local.versionName || S.status?.app_version || "";
+  const isOtaOnly = !u.has_update && !!u.has_ota;
+  const curVer = u.display_version || u.applied_ota || u.current || local.versionName || S.status?.app_version || "";
   const curCode = u.current_code > 0 ? u.current_code : (local.versionCode || 0);
+  const targetVer = isOtaOnly ? (u.ota_version || u.latest || "") : (u.latest || "");
+  const otaKb = Math.max(1, Math.round((u.ota_size || 150000) / 1024));
+  const otaSizeTxt = otaKb >= 1024 ? `${(otaKb / 1024).toFixed(2)} MB` : `~${otaKb} KB`;
   const notes = Array.isArray(u.notes) && u.notes.length ? u.notes : (u.body ? String(u.body).split(/\n+/).map(x => x.replace(/^[•\-*\s]+/, "").trim()).filter(Boolean) : []);
   const curBuild = curCode > 0 ? ` (build ${curCode})` : "";
   const remBuild = u.versionCode > 0 ? ` (build ${u.versionCode})` : "";
   const clOpen = isManual || !S.updClHidden;
   d.innerHTML = `<div class="dlg dfu" id="dfudlg">
-    <div class="dfu-head"><div><h2>Update available · v${esc(u.latest || "")}</h2>
-      <p class="dfu-sub">${esc(u.track === "debug" ? "Debug APK" : "Signed Release APK")} · ${esc(u.tag || "latest")} (current v${esc(curVer)})</p></div>
+    <div class="dfu-head"><div><h2>${isOtaOnly ? `Quick Patch · v${esc(targetVer)}` : `Update available · v${esc(targetVer)}`}</h2>
+      <p class="dfu-sub">${isOtaOnly ? `In-app OTA patch · No full APK reinstall needed` : `${esc(u.track === "debug" ? "Debug APK" : "Signed Release APK")} · ${esc(u.tag || "latest")} (current v${esc(curVer)})`}</p></div>
       <button type="button" class="btn icon ghost sm" id="dfu_x" aria-label="Close">${ic("x")}</button></div>
     <div class="dfu-kv">
-      <span>Installed version</span><b>v${esc(curVer)}${esc(curBuild)}</b>
+      <span>Installed</span><b>v${esc(curVer)}${esc(curBuild)}${u.applied_ota && u.applied_ota !== u.current ? " · OTA" : ""}</b>
+      ${isOtaOnly ? `
+      <span>Available patch</span><b>v${esc(targetVer)}</b>
+      <span>Patch size</span><b>${esc(otaSizeTxt)}</b>
+      <span>Applies via</span><b>Quick restart (keeps data &amp; settings)</b>` : `
       ${local.buildDate || u.installed_build_date ? `<span>Installed build date</span><b>${esc(local.buildDate || u.installed_build_date)}</b>` : ""}
       <span>Available update</span><b>v${esc(u.latest || "")}${esc(remBuild)}</b>
       ${u.apk_name ? `<span>APK file</span><b style="word-break:break-all">${esc(u.apk_name)}</b>` : ""}
       <span>Package size</span><b>${esc(updFmtMb(u.apk_size))}</b>
-      ${u.buildDate ? `<span>Build date</span><b>${esc(u.buildDate)}</b>` : ""}
+      ${u.buildDate ? `<span>Build date</span><b>${esc(u.buildDate)}</b>` : ""}`}
     </div>
-    ${u.signatureCompatible === false ? `<div class="dfu-warn"><b>Signature differs from this install.</b> Back up any saved settings before upgrading if Android asks you to uninstall this test build once.</div>` : ""}
+    ${!isOtaOnly && u.signatureCompatible === false ? `<div class="dfu-warn"><b>Signature differs from this install.</b> Back up any saved settings before upgrading if Android asks you to uninstall this test build once.</div>` : ""}
     ${notes.length ? `<button type="button" class="dfu-cltoggle" id="dfu_clt">${clOpen ? "Hide changelog ▲" : "Show changelog ▼"}</button>
       <ul class="dfu-cl" id="dfu_cl" ${clOpen ? "" : "hidden"}>${notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
     <div class="dfu-rem" id="dfu_rem"><span>Remind me later</span><div class="dfu-chips">
       <button type="button" class="dfu-chip" data-upd-s="tomorrow">Tomorrow</button>
       <button type="button" class="dfu-chip" data-upd-s="days3">In 3 days</button>
       <button type="button" class="dfu-chip" data-upd-s="week">Next week</button>
-      <button type="button" class="dfu-chip" data-upd-s="skip">Skip v${esc(u.latest || "")}</button>
+      <button type="button" class="dfu-chip" data-upd-s="skip">Skip v${esc(targetVer)}</button>
     </div></div>
     <div class="dfu-prog" id="dfu_prog" hidden>
       <div class="dfu-pbar"><i id="dfu_pfill"></i></div>
-      <div class="dfu-pmeta"><span id="dfu_pmsg">Downloading update…</span><span id="dfu_ppct">0%</span></div>
+      <div class="dfu-pmeta"><span id="dfu_pmsg">${isOtaOnly ? "Downloading patch…" : "Downloading update…"}</span><span id="dfu_ppct">0%</span></div>
       <div class="sub" id="dfu_saved" hidden style="margin-top:6px;word-break:break-all"></div>
     </div>
     <div class="dlg-foot" style="margin-top:4px;flex-wrap:wrap">
-      <button type="button" class="btn ghost" id="dfu_gh" style="margin-right:auto">Download on GitHub ↗</button>
+      <button type="button" class="btn ghost" id="dfu_gh" style="margin-right:auto">${isOtaOnly ? "Release notes ↗" : "Download on GitHub ↗"}</button>
       <button type="button" class="btn" id="dfu_left">Later</button>
-      ${u.has_ota && window.PeakExeAndroid?.downloadAndApplyOta ? `<button type="button" class="btn${u.has_update ? "" : " primary"}" id="dfu_ota"${u.has_update ? "" : " autofocus"}>Quick Patch v${esc(u.ota_version || "")} (~${Math.max(1, Math.round((u.ota_size || 150000) / 1024))} KB)</button>` : ""}
+      ${u.has_ota && window.PeakExeAndroid?.downloadAndApplyOta ? `<button type="button" class="btn${isOtaOnly ? " primary" : ""}" id="dfu_ota"${isOtaOnly ? " autofocus" : ""}>${isOtaOnly ? `Install Patch v${esc(targetVer)}` : `Quick Patch v${esc(u.ota_version || "")} (${esc(otaSizeTxt)})`}</button>` : ""}
       ${u.has_update ? `<button type="button" class="btn primary" id="dfu_go" autofocus>Update now</button>` : ""}
     </div>
   </div>`;

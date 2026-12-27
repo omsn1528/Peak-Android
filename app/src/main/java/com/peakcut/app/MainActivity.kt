@@ -545,12 +545,26 @@ class MainActivity : AppCompatActivity() {
                     }
                     getSharedPreferences("peakexe_prefs", Context.MODE_PRIVATE).edit()
                         .putBoolean("ota_boot_pending", false)
+                        .putInt("ota_boot_fails", 0)
                         .putString("ota_version", otaVersion)
                         .apply()
+                    runOnUiThread { try { webView.clearCache(true) } catch (_: Exception) {} }
+                    android.util.Log.i("PeakExeOTA", "Applied OTA v$otaVersion ($extracted files, $downloaded bytes, sha=$gotSha)")
+                    try {
+                        com.chaquo.python.Python.getInstance().getModule("studio.pxlog")
+                            .callAttr("log", "info", "ota", "apply_ok", "ok",
+                                com.chaquo.python.Kwarg("error_msg", "Applied OTA v$otaVersion ($extracted files, $downloaded bytes)"))
+                    } catch (_: Exception) {}
                     emitUpdateProgress("ota_ready", 100, downloaded, downloaded, "Patch v$otaVersion applied — tap Restart to launch.")
                 } catch (_: InterruptedException) {
                     emitUpdateProgress("cancelled", 0, 0, 0, "Patch cancelled.")
                 } catch (e: Exception) {
+                    android.util.Log.e("PeakExeOTA", "OTA apply failed: ${e.message}", e)
+                    try {
+                        com.chaquo.python.Python.getInstance().getModule("studio.pxlog")
+                            .callAttr("log", "error", "ota", "apply_failed", "failed",
+                                com.chaquo.python.Kwarg("error_msg", e.message ?: e.javaClass.simpleName))
+                    } catch (_: Exception) {}
                     if (otaTmp.exists()) otaTmp.deleteRecursively()
                     emitUpdateProgress("error", 0, 0, 0, e.message ?: e.javaClass.simpleName)
                 } finally {

@@ -135,8 +135,9 @@ class PeakCutService : Service() {
             releasePowerLocks()
             try {
                 val prefs = getSharedPreferences("peakexe_prefs", MODE_PRIVATE)
-                if (prefs.getBoolean("ota_boot_pending", false)) {
-                    prefs.edit().putBoolean("ota_boot_pending", false).apply()
+                if (prefs.getBoolean("ota_boot_pending", false) || prefs.getInt("ota_boot_fails", 0) > 0) {
+                    prefs.edit().putBoolean("ota_boot_pending", false).putInt("ota_boot_fails", 0).apply()
+                    logOtaEvent("info", "boot_confirmed", "ok", "OTA v${prefs.getString("ota_version", "")} booted cleanly", flushNow = true)
                 }
             } catch (_: Exception) {}
         } else {
@@ -248,6 +249,7 @@ class PeakCutService : Service() {
                 val py = Python.getInstance()
                 prepareOtaSysPath(py)
                 val entry = py.getModule("studio.android_entry")
+                flushOtaLogs(py)
                 entry.callAttr(
                     "start",
                     applicationContext,
@@ -263,35 +265,84 @@ class PeakCutService : Service() {
         }
     }
 
+    private val pendingOtaLogs = mutableListOf<Triple<String, String, String>>()
+
+    private fun logOtaEvent(level: String, op: String, status: String, msg: String = "", flushNow: Boolean = false) {
+        android.util.Log.i("PeakExeOTA", "[$level] $op ($status): $msg")
+        if (flushNow) {
+            try {
+                Python.getInstance().getModule("studio.pxlog").callAttr(
+                    "log", level, "ota", op, status,
+                    com.chaquo.python.Kwarg("error_msg", msg)
+                )
+            } catch (_: Exception) {}
+        } else {
+            pendingOtaLogs.add(Triple(level, op, "$status|$msg"))
+        }
+    }
+
+    private fun flushOtaLogs(py: Python) {
+        if (pendingOtaLogs.isEmpty()) return
+        val px = try { py.getModule("studio.pxlog") } catch (_: Exception) { return }
+        for ((lvl, op, sm) in pendingOtaLogs) {
+            val parts = sm.split("|", limit = 2)
+            val st = parts.getOrNull(0) ?: "ok"
+            val msg = parts.getOrNull(1) ?: ""
+            try {
+                px.callAttr("log", lvl, "ota", op, st, com.chaquo.python.Kwarg("error_msg", msg))
+            } catch (_: Exception) {}
+        }
+        pendingOtaLogs.clear()
+    }
+
     private fun prepareOtaSysPath(py: Python) {
         try {
             val prefs = getSharedPreferences("peakexe_prefs", MODE_PRIVATE)
             val otaDir = File(filesDir, "ota")
             val metaFile = File(otaDir, "ota_meta.json")
-            if (prefs.getBoolean("ota_boot_pending", false)) {
-                otaDir.deleteRecursively()
-                prefs.edit().putBoolean("ota_boot_pending", false).remove("ota_version").apply()
+            if (!otaDir.isDirectory || !metaFile.isFile) {
+                if (prefs.getString("ota_version", "").orEmpty().isNotEmpty()) {
+                    prefs.edit().remove("ota_version").remove("ota_boot_fails").putBoolean("ota_boot_pending", false).apply()
+                    logOtaEvent("warn", "boot_missing_dir", "cleared", "ota dir or meta missing; cleared stale ota_version")
+                }
                 return
             }
-            if (!otaDir.isDirectory || !metaFile.isFile) return
+            val fails = prefs.getInt("ota_boot_fails", 0)
+            if (prefs.getBoolean("ota_boot_pending", false)) {
+                val nextFails = fails + 1
+                if (nextFails >= 2) {
+                    otaDir.deleteRecursively()
+                    prefs.edit().putBoolean("ota_boot_pending", false).putInt("ota_boot_fails", 0).remove("ota_version").apply()
+                    logOtaEvent("error", "boot_rollback", "rolled_back", "Rolled back OTA after $nextFails failed boots")
+                    return
+                }
+                prefs.edit().putInt("ota_boot_fails", nextFails).apply()
+                logOtaEvent("warn", "boot_retry", "warn", "Previous OTA boot did not mark ready (attempt $nextFails/2)")
+            }
             val info = packageManager.getPackageInfo(packageName, 0)
             val curCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
             val meta = org.json.JSONObject(metaFile.readText())
             val baseCode = meta.optLong("baseVersionCode", -1L)
+            val otaVer = meta.optString("otaVersion", "")
             if (baseCode in 1 until curCode) {
                 otaDir.deleteRecursively()
-                prefs.edit().remove("ota_version").apply()
+                prefs.edit().remove("ota_version").putBoolean("ota_boot_pending", false).putInt("ota_boot_fails", 0).apply()
+                logOtaEvent("info", "boot_cleared_newer_apk", "ok", "Cleared old OTA $otaVer (baseCode=$baseCode < curCode=$curCode)")
                 return
             }
             if (File(otaDir, "studio").isDirectory) {
-                prefs.edit().putBoolean("ota_boot_pending", true).apply()
+                prefs.edit().putBoolean("ota_boot_pending", true).putString("ota_version", otaVer).apply()
                 py.getModule("sys").get("path")?.callAttr("insert", 0, otaDir.absolutePath)
                 val otaWeb = File(otaDir, "web")
                 if (File(otaWeb, "index.html").isFile) {
                     android.system.Os.setenv("PEAKCUT_OTA_WEB", otaWeb.absolutePath, true)
                 }
+                logOtaEvent("info", "boot_load_ota", "ok", "Loaded OTA v$otaVer from ${otaDir.absolutePath} (baseCode=$baseCode, web=${File(otaWeb, "index.html").isFile})")
+            } else {
+                logOtaEvent("warn", "boot_no_studio", "warn", "OTA dir exists without studio/: ${otaDir.absolutePath}")
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            logOtaEvent("error", "boot_exception", "failed", e.message ?: e.javaClass.simpleName)
             try { File(filesDir, "ota").deleteRecursively() } catch (_: Exception) {}
         }
     }
