@@ -265,7 +265,7 @@ class PeakCutService : Service() {
 
     private fun prepareOtaSysPath(py: Python) {
         try {
-            val prefs = getSharedPreferences("peakexe_prefs", Context.MODE_PRIVATE)
+            val prefs = getSharedPreferences("peakexe_prefs", MODE_PRIVATE)
             val otaDir = File(filesDir, "ota")
             val metaFile = File(otaDir, "ota_meta.json")
             if (prefs.getBoolean("ota_boot_pending", false)) {
