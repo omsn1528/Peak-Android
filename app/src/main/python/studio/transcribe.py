@@ -343,7 +343,17 @@ def _transcribe_groq(samples, wav_data: bytes, offset_s: float, chunk_dur: float
         files=files,
         timeout=90,
     )
-    if r.status_code != 200:
+    if r.status_code == 429:
+        ra = r.headers.get("retry-after")
+        try:
+            wait = min(5.0, max(0.0, float(ra))) if ra else 0.0
+        except (TypeError, ValueError):
+            wait = 0.0
+        pxlog.log("warn", "stt", "groq_rate_limited", "fallback", api_provider="groq", http_status=429,
+                  error_msg=f"retry-after={ra or 'none'} — falling back to Gemini")
+        if wait > 0:
+            time.sleep(wait)
+    elif r.status_code != 200:
         pxlog.log("error", "stt", "groq_transcribe", "failed", api_provider="groq", http_status=r.status_code, error_msg=r.text[:300])
     r.raise_for_status()
     raw_words = _clean_words(r.json().get("words") or [], 0.0, chunk_dur)
@@ -468,7 +478,7 @@ def transcribe(audio, on_progress=None, lang: str = DEFAULT_LANG) -> list:
         return []
     t0 = time.time()
     gkey = _groq_key()
-    chunk_samples = (24 if gkey else 18) * 16000
+    chunk_samples = (40 if gkey else 18) * 16000
     cuts = [0]
     while cuts[-1] + chunk_samples + 4 * 16000 < total_samples:
         nxt = _find_split_sample(audio, cuts[-1] + chunk_samples, cuts[-1] + 6 * 16000, total_samples - 2 * 16000)
@@ -489,9 +499,21 @@ def transcribe(audio, on_progress=None, lang: str = DEFAULT_LANG) -> list:
                 words.extend(_transcribe_groq(chunk, wav_data, off, dur, lang, gkey))
             except Exception as e:
                 pxlog.log("warn", "stt", "groq_fallback_gemini", "fallback", error_msg=str(e)[:200])
-                words.extend(_transcribe_gemini(chunk, wav_data, off, dur, lang))
+                got_c = _transcribe_gemini(chunk, wav_data, off, dur, lang)
+                words.extend(got_c)
         else:
-            words.extend(_transcribe_gemini(chunk, wav_data, off, dur, lang))
+            got_c = _transcribe_gemini(chunk, wav_data, off, dur, lang)
+            # Chunk-density guard: if a >=8s Gemini chunk returns too few words (<0.9 words/sec), retry once.
+            if dur >= 8.0 and len(got_c) < max(3, int(dur * 0.9)):
+                try:
+                    retry_c = _transcribe_gemini(chunk, wav_data, off, dur, lang)
+                    if len(retry_c) > len(got_c):
+                        pxlog.log("info", "stt", "gemini_chunk_retry_ok", "ok",
+                                  context={"chunk": idx + 1, "before": len(got_c), "after": len(retry_c)})
+                        got_c = retry_c
+                except Exception:
+                    pass
+            words.extend(got_c)
         if on_progress:
             on_progress((idx + 1) / parts)
     pxlog.log("info", "stt", "transcribe", "ok",

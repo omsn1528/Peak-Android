@@ -2678,6 +2678,15 @@ def autostyle_put(request: Request, body: dict = Body(...)):
     return templates.save_auto_settings(body)
 
 
+@app.put("/api/ai/groq")
+def ai_groq_put(request: Request, body: dict = Body(...)):
+    _admin(request)
+    try:
+        return ai.save_groq_key("" if body.get("remove") else str(body.get("groq_key") or ""))
+    except (ValueError, TypeError) as e:
+        raise HTTPException(400, str(e))
+
+
 @app.put("/api/ai")
 def ai_put(request: Request, body: dict = Body(...)):
     _admin(request)

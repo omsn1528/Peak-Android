@@ -79,7 +79,8 @@ def current() -> dict:
     return {"provider": ALIASES.get(p, p),
             "models": list(d["models"]) if d.get("provider") else list(config.AI_MODELS),
             "base_url": (str(d.get("base_url") or "") if d.get("provider") else config.AI_BASE_URL).rstrip("/"),
-            "key": str(d["key"]) if d.get("provider") and "key" in d else config.ai_key()}
+            "key": str(d["key"]) if d.get("provider") and "key" in d else config.ai_key(),
+            "groq_key": str(d.get("groq_key") or "").strip()}
 
 
 def provider() -> str:
@@ -112,8 +113,10 @@ def public() -> dict:
     """What the settings page may see. The key itself never leaves the server: only whether there is one, and
     its last four characters so the owner can tell which key it is."""
     c = current()
+    gk = c.get("groq_key") or ""
     return {"provider": c["provider"], "models": c["models"], "base_url": c["base_url"], "has_key": bool(c["key"]),
             "key_hint": c["key"][-4:] if len(c["key"]) >= 12 else "", "ready": ready(), "label": label(),
+            "has_groq_key": bool(gk), "groq_key_hint": gk[-4:] if len(gk) >= 8 else "",
             "saved_here": bool(_from_dashboard().get("provider")),
             "providers": [{"id": k, "label": v[0], "address": v[1], "needs_key": k not in NO_KEY, "key_url": v[3], "example": v[4]}
                           for k, v in PROVIDERS.items()]}
@@ -144,7 +147,11 @@ def save(provider_id: str, model_ids, address: str = "", new_key=None) -> dict:
     with _lock:
         f = _file()
         tmp = f.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"provider": p, "models": ms, "base_url": address, "key": k}), encoding="utf-8")
+        payload = {"provider": p, "models": ms, "base_url": address, "key": k}
+        existing_gk = str(_from_dashboard().get("groq_key") or "").strip()
+        if existing_gk:
+            payload["groq_key"] = existing_gk
+        tmp.write_text(json.dumps(payload), encoding="utf-8")
         try:
             os.chmod(tmp, 0o600)        # the key is only for whoever runs the server
         except OSError:
@@ -152,6 +159,28 @@ def save(provider_id: str, model_ids, address: str = "", new_key=None) -> dict:
         tmp.replace(f)
         _saved["at"] = None
     pxlog.log("info", "config", "save_ai_settings", "ok", api_provider=p, context={"models": ms})
+    return public()
+
+
+def save_groq_key(new_key: str) -> dict:
+    """Atomically set or clear only `groq_key` without touching the primary AI provider, model, or key."""
+    gk = str(new_key or "").strip()[:400]
+    with _lock:
+        f = _file()
+        cur_data = dict(_from_dashboard())
+        if gk:
+            cur_data["groq_key"] = gk
+        else:
+            cur_data.pop("groq_key", None)
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text(json.dumps(cur_data), encoding="utf-8")
+        try:
+            os.chmod(tmp, 0o600)
+        except OSError:
+            pass
+        tmp.replace(f)
+        _saved["at"] = None
+    pxlog.log("info", "config", "save_groq_key", "ok", context={"set": bool(gk)})
     return public()
 
 

@@ -7364,6 +7364,14 @@ async function drawSettings() {
             <label class="f">Selected model(s)<span class="with"><input id="ai_model" value="${esc(k.models.join(", "))}" spellcheck="false"><button class="btn" type="button" data-act="aifallback" title="Append the dropdown model as a fallback">+ Fallback</button></span></label>
           </div>
           <div class="ai-state" style="margin-top:14px;margin-bottom:0">${k.ready ? `<span class="pill ok">${ic("check")}AI is ready to use!</span><span class="sub">${esc(k.label)} · ${esc(k.models[0] || "")}</span>` : `<span class="pill warn">Not set up</span><span class="sub">Choose a provider, paste your key, and tap Save.</span>`}</div>
+        </section>
+        <section class="set-sec"><h2>Caption Key (Groq Whisper)</h2>
+          <p class="help">Optional free key from <b>console.groq.com</b> for true word-level acoustic timestamps (~30–80 ms accuracy, 1–2s per clip) while keeping Gemini as your main AI. Falls back to Gemini automatically if rate-limited.</p>
+          <div class="ai-form">
+            <label class="f">Groq API Key<input id="ai_groq_key" type="password" autocomplete="off" spellcheck="false" placeholder="${k.has_groq_key ? `Saved (ends in ${esc(k.groq_key_hint || "****")})` : "gsk_..."}"></label>
+          </div>
+          <div class="ai-state" style="margin-top:12px">${k.has_groq_key ? `<span class="pill ok">${ic("check")}High-accuracy sync active</span><span class="sub">whisper-large-v3-turbo · ends in ${esc(k.groq_key_hint || "****")}</span>` : `<span class="pill warn">Using Gemini timestamps</span><span class="sub">Add a free Groq key for exact word sync.</span>`}</div>
+          <div class="row" style="margin-top:12px;gap:8px"><button class="btn primary" type="button" data-act="aigroqsave">${ic("check")}Save Caption Key</button>${k.has_groq_key ? `<button class="btn ghost" type="button" data-act="aigroqrm">Remove</button>` : ""}</div>
         </section>`;
       aiHints();
       const pvCur = k.providers.find(x => x.id === k.provider);
@@ -10092,6 +10100,19 @@ document.addEventListener("click", async e => {
         $("#ai_model").value = parts.join(", ");
         toast(`Added ${picked} as fallback.`, "ok");
       } else toast(`${picked} is already in your model list — pick a different fallback.`, "");
+      return;
+    }
+    if (a === "aigroqsave" || a === "aigroqrm") {
+      const val = a === "aigroqrm" ? "" : ($("#ai_groq_key")?.value || "").trim();
+      if (a === "aigroqsave" && !val) return toast("Paste your Groq API key (gsk_...).", "bad");
+      b.disabled = true;
+      try {
+        S.ai = await send("/api/ai/groq", a === "aigroqrm" ? {remove: true} : {groq_key: val}, "PUT");
+        if ($("#ai_groq_key")) $("#ai_groq_key").value = "";
+        await drawSettings();
+        toast(a === "aigroqrm" ? "Groq caption key removed." : "Groq Whisper caption key saved — high-accuracy sync is now active!", "ok");
+      } catch (err) { toast(err.message || "Could not save Groq key.", "bad"); }
+      b.disabled = false;
       return;
     }
     if (a === "aisave" || a === "aitest") {
