@@ -868,7 +868,7 @@ class MainActivity : AppCompatActivity() {
                         val info = packageManager.getPackageInfo(packageName, 0)
                         val ver = info.versionName ?: ""
                         if (ver.isNotBlank()) {
-                            PeakCutService.getInstance()?.notifyDone(
+                            PeakCutService.instance?.notifyDone(
                                 "PeakExe Updated",
                                 "PeakExe has been updated to V$ver",
                                 "app_update_ok",
@@ -937,7 +937,7 @@ class MainActivity : AppCompatActivity() {
                 if (prevCode != curCode) {
                     if (prevCode > 0 && curCode > prevCode && verName.isNotBlank()) {
                         for (i in 0 until 40) {
-                            val svc = PeakCutService.getInstance()
+                            val svc = PeakCutService.instance
                             if (svc != null) {
                                 svc.notifyDone(
                                     "PeakExe Updated",
