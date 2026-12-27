@@ -223,8 +223,11 @@ jobs:
           # Keep all previous versioned releases & APKs intact; update the rolling 'latest' release
           # for the in-app updater manifest AND create/update a permanent release for v${VER_NAME}.
           if gh release view latest -R "$REPO" >/dev/null 2>&1; then
+            # Only replace old 64-bit APK assets; preserve arm32 APKs and OTA zips on 'latest'.
             for asset in $(gh release view latest -R "$REPO" --json assets -q '.assets[].name'); do
-              gh release delete-asset latest "$asset" -R "$REPO" -y || true
+              case "$asset" in
+                PeakExe-*-64bit-*.apk) gh release delete-asset latest "$asset" -R "$REPO" -y || true ;;
+              esac
             done
             gh release upload latest release-artifacts/PeakExe-*.apk release-artifacts/SHA256SUMS.txt release-artifacts/latest-update.json -R "$REPO" --clobber
             gh release edit latest -R "$REPO" --title "PeakExe v${VER_NAME} (build ${VER_CODE})" --notes-file release-artifacts/RELEASE_NOTES.md --draft=false --prerelease=false --latest

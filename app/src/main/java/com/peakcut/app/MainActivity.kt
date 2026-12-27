@@ -673,7 +673,17 @@ class MainActivity : AppCompatActivity() {
 
         webView = WebView(this).apply {
             setBackgroundColor(Color.parseColor("#FAF8F5"))
-            clearCache(false)
+            val cacheCleared = try {
+                val pInfo = packageManager.getPackageInfo(packageName, 0)
+                val vCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pInfo.longVersionCode else @Suppress("DEPRECATION") pInfo.versionCode.toLong()
+                val prefs = getSharedPreferences("peakexe_prefs", Context.MODE_PRIVATE)
+                val lastCode = prefs.getLong("last_cache_clear_code", -1L)
+                if (lastCode != vCode) {
+                    prefs.edit().putLong("last_cache_clear_code", vCode).apply()
+                    true
+                } else false
+            } catch (_: Exception) { false }
+            clearCache(cacheCleared)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.allowFileAccess = true

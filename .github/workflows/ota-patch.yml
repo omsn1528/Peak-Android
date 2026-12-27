@@ -4,13 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       ota_version:
-        description: "OTA patch version (e.g. 1.2.10)"
+        description: "OTA patch version (e.g. 1.3.1)"
         required: true
         type: string
       min_version_code:
         description: "Minimum APK versionCode compatible with this patch (0 = any)"
         required: false
-        default: "120"
+        default: "130"
         type: string
 
 permissions:
@@ -49,7 +49,13 @@ jobs:
           ZIP_PATH="release-ota/${ZIP_NAME}"
           OTA_SHA=$(sha256sum "$ZIP_PATH" | awk '{print $1}')
           OTA_SIZE=$(stat -c%s "$ZIP_PATH")
-          OTA_URL="https://github.com/${{ github.repository }}/releases/download/latest/${ZIP_NAME}"
+          OTA_TAG="ota-v${VER}"
+          OTA_URL="https://github.com/${{ github.repository }}/releases/download/${OTA_TAG}/${ZIP_NAME}"
+          if gh release view "$OTA_TAG" >/dev/null 2>&1; then
+            gh release upload "$OTA_TAG" "$ZIP_PATH" --clobber
+          else
+            gh release create "$OTA_TAG" "$ZIP_PATH" --title "PeakExe OTA v${VER}" --notes "In-app OTA patch v${VER} (min versionCode ${MIN_CODE})." --latest=false
+          fi
           gh release download latest -p "latest-update.json" --clobber -D release-ota
           python3 - <<PY
           import json
