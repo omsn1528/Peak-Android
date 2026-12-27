@@ -2,6 +2,20 @@
 
 All notable changes to **PeakExe for Android** are documented in this file.
 
+## [1.2.8] - 2026-12-27
+
+### Added
+- **DataFlow Companion App Page:** Added **Settings → Track Data Usage** with DataFlow's vector logo, verified feature cards (daily & custom-window tracking, Multi-SIM, Smart High Usage Detection, usage insights), and direct links to `omsn1528/df_v3` GitHub & Releases.
+- **Post-Update Notification & Manual GitHub Fallback:** Added `PeakExe has been updated to V{version}` notification on upgrade (`MainActivity.kt`) and a **Download on GitHub ↗** button on the Update modal (`index.html`).
+
+### Fixed
+- **YouTube Download & Logging (`media.py`):** Added `/b` format fallbacks (without `+ba` on Android), streamlined YouTube client routes (`direct` → `web_embedded,default` → `android_sdkless` → `ios`), and wired `_YdlLogger` so all `yt-dlp` warnings & errors are scrubbed and logged.
+- **MIUI / HyperOS APK Installer Fallback (`MainActivity.kt`):** Automatically falls back to the standard Android package installer when `PackageInstaller` returns `INSTALL_FAILED_VERIFICATION_FAILURE`.
+- **Single Update-Check Toast (`index.html`):** Removed the duplicate "You're on the latest version" toast when tapping **Check for updates**.
+- **Timestamped Log Exports (`server.py`):** Standardized exported log filenames to `PeakCut_Diagnostics_ddmmyyyy_HHMMSS.zip`, `PeakCut_Errors_ddmmyyyy_HHMMSS.txt`, and `PeakCut_CustomLogs_ddmmyyyy_HHMMSS.txt`.
+
+---
+
 ## [1.2.7] - 2026-12-27
 
 ### Fixed
