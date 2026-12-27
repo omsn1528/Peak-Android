@@ -83,8 +83,7 @@ def _routes() -> list:
         out = [
             ("direct", {}),
             ("web_embedded", {"extractor_args": {"youtube": {"player_client": ["web_embedded", "default"]}}}),
-            ("android_sdkless", {"extractor_args": {"youtube": {"player_client": ["android_sdkless", "android"]}}}),
-            ("ios", {"cookiefile": None, "extractor_args": {"youtube": {"player_client": ["ios", "mediaconnect"]}}}),
+            ("ios", {"cookiefile": None, "extractor_args": {"youtube": {"player_client": ["ios"]}}}),
         ]
     else:
         out = [

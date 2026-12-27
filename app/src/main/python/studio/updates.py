@@ -165,9 +165,25 @@ def _check_manifest(here: dict, now: float) -> dict | None:
         notes = [str(x).strip()[:160] for x in raw_notes if str(x).strip()]
     else:
         notes = [re.sub(r"^[-*#\s]+", "", ln).strip()[:160] for ln in str(raw_notes or "").splitlines() if ln.strip()]
+    ota_ver = str(d.get("otaVersion") or "").strip().lstrip("vV")
+    ota_min_code = int(d.get("otaMinCode") or 0)
+    ota_url = str(d.get("otaUrl") or "").strip()
+    ota_sha = _norm_sha(d.get("otaSha256") or "")
+    ota_size = int(d.get("otaSize") or 0)
+    cur_code = int(here.get("versionCode") or 0)
+    has_ota = bool(
+        ota_url and ota_sha and ota_ver
+        and (ota_min_code <= 0 or cur_code >= ota_min_code)
+        and _ver_tuple(ota_ver) > _ver_tuple(here["current"])
+    )
     return {
         **here,
         "has_update": bool(apk_url),
+        "has_ota": has_ota,
+        "ota_version": ota_ver,
+        "ota_url": ota_url,
+        "ota_sha256": ota_sha,
+        "ota_size": ota_size,
         "latest": latest_ver or here["current"],
         "versionCode": remote_code,
         "buildDate": str(d.get("buildDate") or ""),

@@ -133,6 +133,12 @@ class PeakCutService : Service() {
         activeWork = !idle
         if (idle) {
             releasePowerLocks()
+            try {
+                val prefs = getSharedPreferences("peakexe_prefs", Context.MODE_PRIVATE)
+                if (prefs.getBoolean("ota_boot_pending", false)) {
+                    prefs.edit().putBoolean("ota_boot_pending", false).apply()
+                }
+            } catch (_: Exception) {}
         } else {
             acquirePowerLocks()
         }
@@ -240,6 +246,7 @@ class PeakCutService : Service() {
                     Python.start(AndroidPlatform(applicationContext))
                 }
                 val py = Python.getInstance()
+                prepareOtaSysPath(py)
                 val entry = py.getModule("studio.android_entry")
                 entry.callAttr(
                     "start",
@@ -253,6 +260,39 @@ class PeakCutService : Service() {
             } finally {
                 started = false
             }
+        }
+    }
+
+    private fun prepareOtaSysPath(py: Python) {
+        try {
+            val prefs = getSharedPreferences("peakexe_prefs", Context.MODE_PRIVATE)
+            val otaDir = File(filesDir, "ota")
+            val metaFile = File(otaDir, "ota_meta.json")
+            if (prefs.getBoolean("ota_boot_pending", false)) {
+                otaDir.deleteRecursively()
+                prefs.edit().putBoolean("ota_boot_pending", false).remove("ota_version").apply()
+                return
+            }
+            if (!otaDir.isDirectory || !metaFile.isFile) return
+            val info = packageManager.getPackageInfo(packageName, 0)
+            val curCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
+            val meta = org.json.JSONObject(metaFile.readText())
+            val baseCode = meta.optLong("baseVersionCode", -1L)
+            if (baseCode in 1 until curCode) {
+                otaDir.deleteRecursively()
+                prefs.edit().remove("ota_version").apply()
+                return
+            }
+            if (File(otaDir, "studio").isDirectory) {
+                prefs.edit().putBoolean("ota_boot_pending", true).apply()
+                py.getModule("sys").get("path")?.callAttr("insert", 0, otaDir.absolutePath)
+                val otaWeb = File(otaDir, "web")
+                if (File(otaWeb, "index.html").isFile) {
+                    android.system.Os.setenv("PEAKCUT_OTA_WEB", otaWeb.absolutePath, true)
+                }
+            }
+        } catch (_: Exception) {
+            try { File(filesDir, "ota").deleteRecursively() } catch (_: Exception) {}
         }
     }
 

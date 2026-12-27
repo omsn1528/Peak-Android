@@ -1,0 +1,58 @@
+name: Publish OTA Hot-Patch
+
+on:
+  workflow_dispatch:
+    inputs:
+      ota_version:
+        description: "OTA patch version (e.g. 1.2.10)"
+        required: true
+        type: string
+      min_version_code:
+        description: "Minimum APK versionCode compatible with this patch (0 = any)"
+        required: false
+        default: "120"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  ota-patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Package OTA zip (studio/*.py + web/index.html)
+        run: |
+          VER="${{ inputs.ota_version }}"
+          mkdir -p ota_stage/studio ota_stage/web release-ota
+          cp app/src/main/python/studio/*.py ota_stage/studio/
+          cp app/src/main/assets/web/index.html ota_stage/web/index.html
+          ZIP_NAME="PeakExe-ota-v${VER}.zip"
+          (cd ota_stage && zip -r "../release-ota/${ZIP_NAME}" studio web)
+          ls -lh "release-ota/${ZIP_NAME}"
+
+      - name: Update latest-update.json & upload OTA asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER="${{ inputs.ota_version }}"
+          MIN_CODE="${{ inputs.min_version_code }}"
+          ZIP_NAME="PeakExe-ota-v${VER}.zip"
+          ZIP_PATH="release-ota/${ZIP_NAME}"
+          OTA_SHA=$(sha256sum "$ZIP_PATH" | awk '{print $1}')
+          OTA_SIZE=$(stat -c%s "$ZIP_PATH")
+          OTA_URL="https://github.com/${{ github.repository }}/releases/download/latest/${ZIP_NAME}"
+          gh release download latest -p "latest-update.json" --clobber -D release-ota
+          python3 - <<PY
+          import json
+          p = "release-ota/latest-update.json"
+          d = json.load(open(p))
+          d["otaVersion"] = "${VER}"
+          d["otaMinCode"] = int("${MIN_CODE}" or 0)
+          d["otaUrl"] = "${OTA_URL}"
+          d["otaSha256"] = "${OTA_SHA}"
+          d["otaSize"] = int("${OTA_SIZE}")
+          json.dump(d, open(p, "w"), indent=2)
+          PY
+          gh release upload latest "$ZIP_PATH" "release-ota/latest-update.json" --clobber

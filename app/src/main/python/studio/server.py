@@ -430,7 +430,9 @@ def _page(name, shared=False):
     """A page. The browser keeps its copy and asks each time whether it has changed; when it has not, the answer
     is a few bytes ("not modified") instead of the whole page again. Signed-in pages are never kept by anything
     in between (a proxy or CDN), only by the person's own browser."""
-    return FileResponse(WEB / name, headers={"Cache-Control": ("public" if shared else "private") + ", no-cache"})
+    ota_web = os.environ.get("PEAKCUT_OTA_WEB", "").strip()
+    target = (Path(ota_web) / name) if ota_web and (Path(ota_web) / name).is_file() else (WEB / name)
+    return FileResponse(target, headers={"Cache-Control": ("public" if shared else "private") + ", no-cache"})
 
 
 _LANDING: dict = {}

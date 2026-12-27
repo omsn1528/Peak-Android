@@ -3438,6 +3438,7 @@ function openUpdateModal(u = S.updCache || S.status?.update, isManual = false) {
     <div class="dlg-foot" style="margin-top:4px;flex-wrap:wrap">
       <button type="button" class="btn ghost" id="dfu_gh" style="margin-right:auto">Download on GitHub ↗</button>
       <button type="button" class="btn" id="dfu_left">Later</button>
+      ${u.has_ota && window.PeakExeAndroid?.downloadAndApplyOta ? `<button type="button" class="btn" id="dfu_ota">Quick Patch (~${Math.max(1, Math.round((u.ota_size || 150000) / 1024))} KB)</button>` : ""}
       <button type="button" class="btn primary" id="dfu_go" autofocus>Update now</button>
     </div>
   </div>`;
@@ -3459,6 +3460,10 @@ function openUpdateModal(u = S.updCache || S.status?.update, isManual = false) {
     else window.open(ghUrl, "_blank", "noopener");
   };
   $("#dfu_go").onclick = () => {
+    if (S.updOtaReady && window.PeakExeAndroid?.restartApp) {
+      window.PeakExeAndroid.restartApp();
+      return;
+    }
     if (S.updNeedsPerm && window.PeakExeAndroid?.openInstallPermissionSettings) {
       window.PeakExeAndroid.openInstallPermissionSettings();
       return;
@@ -3480,7 +3485,24 @@ function openUpdateModal(u = S.updCache || S.status?.update, isManual = false) {
     $("#dfu_go").textContent = "Downloading…";
     window.PeakExeAndroid.downloadAndInstallApk(u.apk_url, u.apk_name || `PeakExe-v${u.latest || "update"}.apk`, u.apk_sha256 || "");
   };
-  d.oncancel = ev => { if (S.updDownloading) { ev.preventDefault(); return; } updSnooze("later", u); S.updSheetOpen = false; S.updNeedsPerm = false; drawShell(); };
+  if ($("#dfu_ota")) {
+    $("#dfu_ota").onclick = () => {
+      if (!u.ota_url || !u.ota_sha256) return toast("Quick patch unavailable.", "bad");
+      updClearSnooze();
+      S.updNeedsPerm = false;
+      S.updOtaReady = false;
+      S.updDownloading = true;
+      $("#dfu_rem").hidden = true;
+      $("#dfu_prog").hidden = false;
+      $("#dfu_x").disabled = true;
+      $("#dfu_left").textContent = "Cancel";
+      $("#dfu_ota").disabled = true;
+      $("#dfu_go").disabled = true;
+      $("#dfu_go").textContent = "Patching…";
+      window.PeakExeAndroid.downloadAndApplyOta(u.ota_url, u.ota_sha256, u.ota_version || u.latest || "");
+    };
+  }
+  d.oncancel = ev => { if (S.updDownloading) { ev.preventDefault(); return; } updSnooze("later", u); S.updSheetOpen = false; S.updNeedsPerm = false; S.updOtaReady = false; drawShell(); };
   d.onclose = () => { S.updSheetOpen = false; S.updDownloading = false; S.updNeedsPerm = false; };
   d.showModal();
 }
@@ -3497,7 +3519,15 @@ window.__peakexeUpdateProgress = p => {
   if (msg) msg.textContent = p?.message || (dlMb && totMb ? `${dlMb} MB / ${totMb} MB` : dlMb ? `${dlMb} MB downloaded` : "Downloading update…");
   if (ppct) ppct.textContent = rawPct < 0 ? "…" : pct + "%";
   if (saved && p?.savedPath) { saved.hidden = false; saved.textContent = `APK saved at: ${p.savedPath} (kept 24h if install fails)`; }
-  if (st === "ready" || st === "needs_permission") {
+  if (st === "ota_ready") {
+    S.updDownloading = false;
+    S.updNeedsPerm = false;
+    S.updOtaReady = true;
+    if (goBtn) { goBtn.disabled = false; goBtn.textContent = "Restart to apply"; }
+    if (leftBtn) leftBtn.textContent = "Later";
+    if (xBtn) xBtn.disabled = false;
+    toast("Quick patch ready! Tap Restart to apply.", "ok");
+  } else if (st === "ready" || st === "needs_permission") {
     S.updDownloading = false;
     S.updNeedsPerm = st === "needs_permission";
     if (goBtn) { goBtn.disabled = false; goBtn.textContent = st === "needs_permission" ? "Grant permission" : "Install APK"; }

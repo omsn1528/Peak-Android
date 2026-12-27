@@ -438,6 +438,144 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun downloadAndApplyOta(otaUrl: String, expectedSha256: String, otaVersion: String) {
+            if (updatingApk) return
+            if (!otaUrl.startsWith("https://")) {
+                emitUpdateProgress("error", 0, 0, 0, "Invalid OTA URL.")
+                return
+            }
+            val wantSha = expectedSha256.trim().lowercase().replace(Regex("[^a-f0-9]"), "")
+            if (wantSha.length != 64) {
+                emitUpdateProgress("error", 0, 0, 0, "Missing OTA security checksum.")
+                return
+            }
+            updatingApk = true
+            apkDownloadCancelled.set(false)
+            emitUpdateProgress("downloading", 0, 0, 0, "Downloading quick patch…")
+            thread(name = "PeakExeOtaDownload", isDaemon = true) {
+                val tmpZip = File(cacheDir, "ota_patch.zip.part")
+                val otaTmp = File(filesDir, "ota_tmp")
+                try {
+                    val conn = (URL(otaUrl).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 15000
+                        readTimeout = 30000
+                        instanceFollowRedirects = false
+                        setRequestProperty("User-Agent", "PeakExe-Android")
+                    }
+                    var curConn = conn
+                    var redirects = 0
+                    while (curConn.responseCode in 300..399 && redirects < 5) {
+                        val loc = curConn.getHeaderField("Location") ?: break
+                        curConn.disconnect()
+                        if (!loc.startsWith("https://")) throw RuntimeException("Blocked non-HTTPS redirect")
+                        curConn = (URL(loc).openConnection() as HttpURLConnection).apply {
+                            connectTimeout = 15000
+                            readTimeout = 30000
+                            instanceFollowRedirects = false
+                            setRequestProperty("User-Agent", "PeakExe-Android")
+                        }
+                        redirects++
+                    }
+                    if (curConn.responseCode !in 200..299) {
+                        throw RuntimeException("Patch download failed (HTTP ${curConn.responseCode})")
+                    }
+                    val total = curConn.contentLengthLong
+                    val digest = java.security.MessageDigest.getInstance("SHA-256")
+                    var downloaded = 0L
+                    curConn.inputStream.use { inp ->
+                        tmpZip.outputStream().use { out ->
+                            val buf = ByteArray(16 * 1024)
+                            while (true) {
+                                if (apkDownloadCancelled.get()) throw InterruptedException()
+                                val n = inp.read(buf)
+                                if (n <= 0) break
+                                out.write(buf, 0, n)
+                                digest.update(buf, 0, n)
+                                downloaded += n
+                                val pct = if (total > 0) ((downloaded * 100) / total).toInt().coerceIn(0, 99) else -1
+                                emitUpdateProgress("downloading", pct, downloaded, total, "")
+                            }
+                        }
+                    }
+                    if (total > 0 && downloaded != total) {
+                        throw RuntimeException("Incomplete patch download ($downloaded / $total bytes).")
+                    }
+                    val gotSha = digest.digest().joinToString("") { "%02x".format(it) }
+                    if (gotSha != wantSha) {
+                        throw RuntimeException("Patch checksum mismatch.")
+                    }
+                    if (otaTmp.exists()) otaTmp.deleteRecursively()
+                    otaTmp.mkdirs()
+                    val canonBase = otaTmp.canonicalPath + File.separator
+                    var extracted = 0
+                    java.util.zip.ZipInputStream(tmpZip.inputStream().buffered()).use { zis ->
+                        while (true) {
+                            val entry = zis.nextEntry ?: break
+                            if (!entry.isDirectory) {
+                                val norm = entry.name.replace('\\', '/').trimStart('/')
+                                if (norm.startsWith("studio/") && norm.endsWith(".py") || norm == "web/index.html") {
+                                    val dst = File(otaTmp, norm)
+                                    if (!dst.canonicalPath.startsWith(canonBase)) {
+                                        throw RuntimeException("Blocked invalid path in patch.")
+                                    }
+                                    dst.parentFile?.mkdirs()
+                                    dst.outputStream().use { out -> zis.copyTo(out) }
+                                    extracted++
+                                }
+                            }
+                            zis.closeEntry()
+                        }
+                    }
+                    if (extracted == 0) {
+                        throw RuntimeException("Patch archive contained no valid files.")
+                    }
+                    val info = packageManager.getPackageInfo(packageName, 0)
+                    val curCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
+                    File(otaTmp, "ota_meta.json").writeText(
+                        org.json.JSONObject()
+                            .put("baseVersionCode", curCode)
+                            .put("otaVersion", otaVersion)
+                            .toString()
+                    )
+                    val otaDir = File(filesDir, "ota")
+                    if (otaDir.exists()) otaDir.deleteRecursively()
+                    if (!otaTmp.renameTo(otaDir)) {
+                        otaTmp.copyRecursively(otaDir, overwrite = true)
+                        otaTmp.deleteRecursively()
+                    }
+                    getSharedPreferences("peakexe_prefs", Context.MODE_PRIVATE).edit()
+                        .putBoolean("ota_boot_pending", false)
+                        .putString("ota_version", otaVersion)
+                        .apply()
+                    emitUpdateProgress("ota_ready", 100, downloaded, downloaded, "Patch v$otaVersion applied — tap Restart to launch.")
+                } catch (_: InterruptedException) {
+                    emitUpdateProgress("cancelled", 0, 0, 0, "Patch cancelled.")
+                } catch (e: Exception) {
+                    if (otaTmp.exists()) otaTmp.deleteRecursively()
+                    emitUpdateProgress("error", 0, 0, 0, e.message ?: e.javaClass.simpleName)
+                } finally {
+                    tmpZip.delete()
+                    updatingApk = false
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun restartApp() {
+            runOnUiThread {
+                try {
+                    stopService(Intent(this@MainActivity, PeakCutService::class.java))
+                } catch (_: Exception) {}
+                val launch = packageManager.getLaunchIntentForPackage(packageName)?.apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                }
+                if (launch != null) startActivity(launch)
+                finishAffinity()
+                kotlin.system.exitProcess(0)
+            }
+        }
+
+        @JavascriptInterface
         fun shareToInstagram(mediaUrl: String, captionText: String) {
             runOnUiThread {
                 if (captionText.isNotBlank()) {

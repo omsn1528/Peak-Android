@@ -248,7 +248,9 @@ def geometry(src_w, src_h, layout):
     if layout in ("blur", "fit"):
         fg_h = min(H, max(2, int(round(W * src_h / src_w / 2)) * 2))
     elif layout == "zoom":
-        fg_h = max(2, int(round(1000 * _SY / 2)) * 2)
+        # Cap zoom at ~1.15x over fit height so landscape text cards/overlays aren't clipped at the edges.
+        fit_h = W * src_h / src_w
+        fg_h = min(H, max(2, int(round(min(1000 * _SY, fit_h * 1.15) / 2)) * 2))
     else:
         fg_h = H
     top = (H - fg_h) // 2
@@ -616,7 +618,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         fn = f"\\fn{nfont}" if nfont != HOOK["font"] else ""
         ev.append(f"Dialogue: 4,{_ts(0)},{_ts(dur)},Note,,0,0,0,,{{\\an5\\pos({W // 2},{ny:.0f})\\fs{ns}{fn}}}{note}")
     f = _Font.get(st["font"])
-    inside = [dict(w, w=_clean(w["w"])) for w in words if w["s"] >= start - 0.02 and w["s"] < end]
+    inside = [dict(w, w=_clean(w["w"])) for w in words if ((w["s"] + w["e"]) * 0.5) >= start + 0.04 and w["s"] < end - 0.04]
     inside = sorted((w for w in inside if w["w"]), key=lambda w: w["s"])
     for w in inside:
         w["s"] = max(start, w["s"])
@@ -1131,10 +1133,12 @@ def _render_in(work: Path, src: Path, out_dir: Path, name: str, start, end, layo
             fc += (f";[{n}:v]format=rgba,{_emoji_fade(hi_[0], hi_[1], ho_, 0)}[e{i}];"
                    f"[{last}][e{i}]overlay={e['x']}:{e['y']}:shortest=1[ve{i}]")
             last, n = f"ve{i}", n + 1
+    dur_s = max(0.2, end - start)
+    afade = f",afade=t=in:st=0:d=0.14,afade=t=out:st={max(0.0, dur_s - 0.16):.2f}:d=0.16" if dur_s > 0.4 else ""
     af_filter = (
-        "asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0,acompressor=threshold=-18dB:ratio=3:attack=10:release=120,alimiter=limit=0.92"
+        f"asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0{afade},acompressor=threshold=-18dB:ratio=3:attack=10:release=120,alimiter=limit=0.92"
         if android_bridge.is_android()
-        else "asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0,loudnorm=I=-14:TP=-1.5:LRA=11"
+        else f"asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0{afade},loudnorm=I=-14:TP=-1.5:LRA=11"
     )
     base = ["ffmpeg", "-y", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", "-i", str(src), *more,
             "-filter_complex", fc, "-map", f"[{last}]", "-map", "0:a:0", "-af", af_filter,
