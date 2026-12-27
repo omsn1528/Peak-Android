@@ -3419,7 +3419,8 @@ function openUpdateModal(u = S.updCache || S.status?.update, isManual = false) {
       <div class="dfu-pmeta"><span id="dfu_pmsg">Downloading update…</span><span id="dfu_ppct">0%</span></div>
       <div class="sub" id="dfu_saved" hidden style="margin-top:6px;word-break:break-all"></div>
     </div>
-    <div class="dlg-foot" style="margin-top:4px">
+    <div class="dlg-foot" style="margin-top:4px;flex-wrap:wrap">
+      <button type="button" class="btn ghost" id="dfu_gh" style="margin-right:auto">Download on GitHub ↗</button>
       <button type="button" class="btn" id="dfu_left">Later</button>
       <button type="button" class="btn primary" id="dfu_go" autofocus>Update now</button>
     </div>
@@ -3435,6 +3436,11 @@ function openUpdateModal(u = S.updCache || S.status?.update, isManual = false) {
   $("#dfu_left").onclick = () => {
     if (S.updDownloading) { window.PeakExeAndroid?.cancelApkUpdate?.(); return; }
     finishSnooze("later");
+  };
+  $("#dfu_gh").onclick = () => {
+    const ghUrl = u.url || "https://github.com/omsn1528/Peak-Android/releases/tag/latest";
+    if (window.PeakExeAndroid?.openExternalUrl) window.PeakExeAndroid.openExternalUrl(ghUrl);
+    else window.open(ghUrl, "_blank", "noopener");
   };
   $("#dfu_go").onclick = () => {
     if (S.updNeedsPerm && window.PeakExeAndroid?.openInstallPermissionSettings) {

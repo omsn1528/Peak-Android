@@ -498,6 +498,7 @@ class MainActivity : AppCompatActivity() {
         currentRef = java.lang.ref.WeakReference(this)
         requestAppPermissions()
         startPeakCutService()
+        notifyIfAppUpdated()
         extractShareIntent(intent)
 
         webView = WebView(this).apply {
@@ -863,6 +864,18 @@ class MainActivity : AppCompatActivity() {
                 }
                 PackageInstaller.STATUS_SUCCESS -> {
                     Toast.makeText(this@MainActivity, "PeakExe updated!", Toast.LENGTH_SHORT).show()
+                    try {
+                        val info = packageManager.getPackageInfo(packageName, 0)
+                        val ver = info.versionName ?: ""
+                        if (ver.isNotBlank()) {
+                            PeakCutService.getInstance()?.notifyDone(
+                                "PeakExe Updated",
+                                "PeakExe has been updated to V$ver",
+                                "app_update_ok",
+                                false
+                            )
+                        }
+                    } catch (_: Exception) {}
                 }
                 else -> {
                     val msg = intent?.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "App not installed (code $status)"
@@ -910,6 +923,36 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {
                 if (apkFile.exists()) launchSystemApkInstaller(apkFile)
             }
+        }
+    }
+
+    private fun notifyIfAppUpdated() {
+        thread(name = "PeakExeUpdateNotify", isDaemon = true) {
+            try {
+                val prefs = getSharedPreferences("peakexe_prefs", Context.MODE_PRIVATE)
+                val info = packageManager.getPackageInfo(packageName, 0)
+                val curCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
+                val verName = info.versionName ?: ""
+                val prevCode = prefs.getLong("last_version_code", -1L)
+                if (prevCode != curCode) {
+                    prefs.edit().putLong("last_version_code", curCode).apply()
+                    if (prevCode > 0 && curCode > prevCode && verName.isNotBlank()) {
+                        for (i in 0 until 20) {
+                            val svc = PeakCutService.getInstance()
+                            if (svc != null) {
+                                svc.notifyDone(
+                                    "PeakExe Updated",
+                                    "PeakExe has been updated to V$verName",
+                                    "app_update_$curCode",
+                                    false
+                                )
+                                break
+                            }
+                            Thread.sleep(250)
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
         }
     }
 
