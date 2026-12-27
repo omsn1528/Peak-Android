@@ -134,7 +134,7 @@ class PeakCutService : Service() {
         if (idle) {
             releasePowerLocks()
             try {
-                val prefs = getSharedPreferences("peakexe_prefs", Context.MODE_PRIVATE)
+                val prefs = getSharedPreferences("peakexe_prefs", MODE_PRIVATE)
                 if (prefs.getBoolean("ota_boot_pending", false)) {
                     prefs.edit().putBoolean("ota_boot_pending", false).apply()
                 }
