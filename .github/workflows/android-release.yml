@@ -220,15 +220,8 @@ jobs:
           notes = (sec + "\n\n" if sec else "") + reqs + "### Verification Checksums (`SHA256SUMS.txt`)\n```text\n" + sums + "\n```\n"
           Path("release-artifacts/RELEASE_NOTES.md").write_text(notes, encoding="utf-8")
           PY
-          # Delete every release other than the rolling 'latest' release so older tags (e.g. v1.1.0)
-          # can never retain GitHub's 'Latest' badge.
-          OLD_RELEASES=$(gh api --paginate "repos/${REPO}/releases" --jq '.[] | select(.tag_name != "latest") | "\(.id) \(.tag_name)"')
-          if [ -n "$OLD_RELEASES" ]; then
-            echo "$OLD_RELEASES" | while read -r rel_id rel_tag; do
-              [ -n "$rel_id" ] && gh api -X DELETE "repos/${REPO}/releases/${rel_id}" || true
-              [ -n "$rel_tag" ] && git push origin ":refs/tags/${rel_tag}" || true
-            done
-          fi
+          # Keep all previous versioned releases & APKs intact; update the rolling 'latest' release
+          # for the in-app updater manifest AND create/update a permanent release for v${VER_NAME}.
           if gh release view latest -R "$REPO" >/dev/null 2>&1; then
             for asset in $(gh release view latest -R "$REPO" --json assets -q '.assets[].name'); do
               gh release delete-asset latest "$asset" -R "$REPO" -y || true
@@ -237,6 +230,13 @@ jobs:
             gh release edit latest -R "$REPO" --title "PeakExe v${VER_NAME} (build ${VER_CODE})" --notes-file release-artifacts/RELEASE_NOTES.md --draft=false --prerelease=false --latest
           else
             gh release create latest release-artifacts/PeakExe-*.apk release-artifacts/SHA256SUMS.txt release-artifacts/latest-update.json -R "$REPO" --title "PeakExe v${VER_NAME} (build ${VER_CODE})" --notes-file release-artifacts/RELEASE_NOTES.md --latest
+          fi
+          VER_TAG="v${VER_NAME}"
+          if gh release view "$VER_TAG" -R "$REPO" >/dev/null 2>&1; then
+            gh release upload "$VER_TAG" release-artifacts/PeakExe-*.apk release-artifacts/SHA256SUMS.txt release-artifacts/latest-update.json -R "$REPO" --clobber
+            gh release edit "$VER_TAG" -R "$REPO" --title "PeakExe v${VER_NAME} (build ${VER_CODE})" --notes-file release-artifacts/RELEASE_NOTES.md --draft=false --prerelease=false --latest=false
+          else
+            gh release create "$VER_TAG" release-artifacts/PeakExe-*.apk release-artifacts/SHA256SUMS.txt release-artifacts/latest-update.json -R "$REPO" --title "PeakExe v${VER_NAME} (build ${VER_CODE})" --notes-file release-artifacts/RELEASE_NOTES.md --latest=false
           fi
           ACTUAL_LATEST=$(gh api "repos/${REPO}/releases/latest" --jq '.tag_name')
           echo "Verified GitHub Latest release tag: ${ACTUAL_LATEST}"

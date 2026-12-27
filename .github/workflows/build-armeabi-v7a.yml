@@ -243,3 +243,7 @@ jobs:
           PY
             gh release upload latest release-artifacts/PeakExe-*.apk release-artifacts/SHA256SUMS-armeabi-v7a.txt release-artifacts/latest-update.json -R "$REPO" --clobber
           fi
+          VER_TAG="v${VER_NAME}"
+          if gh release view "$VER_TAG" -R "$REPO" >/dev/null 2>&1; then
+            gh release upload "$VER_TAG" release-artifacts/PeakExe-*.apk release-artifacts/SHA256SUMS-armeabi-v7a.txt -R "$REPO" --clobber
+          fi
