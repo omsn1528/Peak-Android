@@ -2,6 +2,17 @@
 
 All notable changes to **PeakExe for Android** are documented in this file.
 
+## [1.2.10] - 2026-12-27
+
+### Added
+- **OTA Hot-Patch System (`~150 KB` Updates):** Added `PeakCutService` `sys.path` + `PEAKCUT_OTA_WEB` loader with `baseVersionCode` auto-clear and crash-loop rollback, `MainActivity.downloadAndApplyOta()` + `restartApp()` with SHA-256 verification and atomic `ota_tmp/` → `ota/` swap, **Quick Patch** UI button (`index.html`, `updates.py`), and `.github/workflows/ota-patch.yml`.
+
+### Fixed
+- **Zoom Edge-Cropping & Audio Cuts (`render.py`):** Capped `zoom` layout height to ~1.15× over `fit` so landscape text cards aren't edge-cropped, filtered pre-start bleed-in caption words by midpoint, and added `0.14s`/`0.16s` `afade` in/out.
+- **Lean YouTube Routes (`media.py`):** Removed dead `android_sdkless` and `mediaconnect` clients skipped by `yt-dlp 2026.12.12`.
+
+---
+
 ## [1.2.9] - 2026-12-27
 
 ### Fixed

@@ -50,8 +50,8 @@ def current_version() -> str:
     app = android_bridge.app_update_info()
     if app.get("versionName"):
         return str(app["versionName"]).split("-")[0].strip().lstrip("vV")
-    raw = str(getattr(pxlog, "APP_VERSION", "1.2.9")).split("-")[0].strip().lstrip("vV")
-    return raw or "1.2.9"
+    raw = str(getattr(pxlog, "APP_VERSION", "1.2.10")).split("-")[0].strip().lstrip("vV")
+    return raw or "1.2.10"
 
 
 def _local_meta() -> dict:
