@@ -63,8 +63,13 @@ def _local_meta() -> dict:
             abi = "arm64-v8a" if struct.calcsize("P") >= 8 else "armeabi-v7a"
         except Exception:
             abi = "arm64-v8a"
+    cur_v = current_version()
+    applied_ota = str(app.get("otaVersion") or "").strip().lstrip("vV")
+    display_v = applied_ota if _ver_tuple(applied_ota) > _ver_tuple(cur_v) else cur_v
     return {
-        "current": current_version(),
+        "current": cur_v,
+        "applied_ota": applied_ota,
+        "display_version": display_v,
         "current_code": int(app.get("versionCode") or 0),
         "installed_build_date": str(app.get("buildDate") or ""),
         "installed_cert": _norm_sha(app.get("certSha256") or ""),
@@ -85,7 +90,7 @@ def _ota_fields(d: dict, here: dict) -> dict:
     ota_sha = _norm_sha(d.get("otaSha256") or "")
     ota_size = int(d.get("otaSize") or 0)
     cur_code = int(here.get("current_code") or 0)
-    applied_ota = str((android_bridge.app_update_info() or {}).get("otaVersion") or "").strip().lstrip("vV")
+    applied_ota = str(here.get("applied_ota") or (android_bridge.app_update_info() or {}).get("otaVersion") or "").strip().lstrip("vV")
     eff_ver = applied_ota if _ver_tuple(applied_ota) > _ver_tuple(here["current"]) else here["current"]
     has_ota = bool(
         ota_url and ota_sha and ota_ver

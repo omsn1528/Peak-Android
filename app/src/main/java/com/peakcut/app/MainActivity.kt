@@ -567,11 +567,24 @@ class MainActivity : AppCompatActivity() {
                     stopService(Intent(this@MainActivity, PeakCutService::class.java))
                 } catch (_: Exception) {}
                 val launch = packageManager.getLaunchIntentForPackage(packageName)?.apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 }
-                if (launch != null) startActivity(launch)
+                if (launch != null) {
+                    val pi = android.app.PendingIntent.getActivity(
+                        this@MainActivity,
+                        9101,
+                        launch,
+                        android.app.PendingIntent.FLAG_ONE_SHOT or android.app.PendingIntent.FLAG_IMMUTABLE,
+                    )
+                    val am = getSystemService(Context.ALARM_SERVICE) as? android.app.AlarmManager
+                    if (am != null) {
+                        am.set(android.app.AlarmManager.RTC, System.currentTimeMillis() + 500L, pi)
+                    } else {
+                        startActivity(launch)
+                    }
+                }
                 finishAffinity()
-                kotlin.system.exitProcess(0)
+                android.os.Process.killProcess(android.os.Process.myPid())
             }
         }
 
