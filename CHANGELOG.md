@@ -2,6 +2,16 @@
 
 All notable changes to **PeakExe for Android** are documented in this file.
 
+## [1.2.9] - 2026-12-27
+
+### Fixed
+- **Caption Sync Drift (`transcribe.py`):** Fixed the double-`offset_s` compounding bug in `snap_words_to_audio()` on multi-window chunks and sized `max_attempts` from the full distinct fallback chain.
+- **Distinct AI Fallback Chain (`ai.py`, `index.html`):** Added `gemini_fallback_chain()` + normalized `next_gemini_fallback()` so user-configured fallbacks run first, then `GEMINI_FALLBACK_MODELS`, never repeating the same model.
+- **Cleaner Diagnostics & `WARN` Styling (`media.py`, `index.html`):** Deduplicated repetitive one-time `yt-dlp` notices per session, added `503: from -> to` messages on fallback cards, and styled `WARN` bodies in amber instead of bright red.
+- **APK Download Guards (`MainActivity.kt`):** Deletes stale cached APKs immediately on SHA-256 mismatch and rejects incomplete downloads (`downloaded != total`).
+
+---
+
 ## [1.2.8] - 2026-12-27
 
 ### Added
