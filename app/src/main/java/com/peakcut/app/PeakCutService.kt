@@ -139,6 +139,7 @@ class PeakCutService : Service() {
                     prefs.edit().putBoolean("ota_boot_pending", false).putInt("ota_boot_fails", 0).apply()
                     logOtaEvent("info", "boot_confirmed", "ok", "OTA v${prefs.getString("ota_version", "")} booted cleanly", flushNow = true)
                 }
+                try { flushOtaLogs(Python.getInstance()) } catch (_: Exception) {}
             } catch (_: Exception) {}
         } else {
             acquirePowerLocks()
@@ -247,9 +248,14 @@ class PeakCutService : Service() {
                     Python.start(AndroidPlatform(applicationContext))
                 }
                 val py = Python.getInstance()
+                android.system.Os.setenv("PEAKCUT_ANDROID", "1", true)
+                android.system.Os.setenv("PEAKCUT_DATA", File(filesDir, "data").absolutePath, true)
+                android.system.Os.setenv("PEAKCUT_WEB_DIR", File(filesDir, "web").absolutePath, true)
+                android.system.Os.setenv("PEAKCUT_FONTS_DIR", File(filesDir, "fonts").absolutePath, true)
+                android.system.Os.setenv("PEAKCUT_LIBRARY_DIR", File(filesDir, "library").absolutePath, true)
+                android.system.Os.setenv("PEAKCUT_CACHE_DIR", cacheDir.absolutePath, true)
                 prepareOtaSysPath(py)
                 val entry = py.getModule("studio.android_entry")
-                flushOtaLogs(py)
                 entry.callAttr(
                     "start",
                     applicationContext,

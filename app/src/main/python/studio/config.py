@@ -97,6 +97,10 @@ def _move_folder(old: Path, new: Path) -> bool:
 def _data_folder():
     if env("PEAKCUT_DATA"):
         return Path(env("PEAKCUT_DATA")), "env"
+    # Safety guard: if imported from an OTA folder (filesDir/ota/studio/config.py) before
+    # PEAKCUT_DATA is set, point at filesDir/data so user data/keys/clips are never hidden.
+    if ROOT.name == "ota":
+        return ROOT.parent / "data", "ota_parent"
     try:
         chosen = json.loads(STORAGE_FILE.read_text(encoding="utf-8"))
     except (OSError, ValueError):

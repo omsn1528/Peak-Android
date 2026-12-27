@@ -2,6 +2,17 @@
 
 All notable changes to **PeakExe for Android** are documented in this file.
 
+## [1.4.1] - 2026-12-27
+
+### Fixed
+- **Critical OTA Data-Path Isolation Bug (`PeakCutService.kt`, `config.py`):** Fixed `flushOtaLogs()` importing `studio.pxlog` → `studio.config` *before* `android_entry.start()` set `PEAKCUT_DATA`, which made `DATA_DIR` resolve to an empty `filesDir/ota/data/` instead of `filesDir/data/` (hiding existing API keys, logs, and clips — **no data was deleted**). `PeakCutService` now sets all `PEAKCUT_*` env vars before importing any `studio.*` module, flushes OTA logs only after the server is ready, and `config.py` resolves `ROOT.parent / "data"` if ever imported from `ota/` without `PEAKCUT_DATA`.
+- **Caption Timing, Flicker & Tail Fade (`render.py`, `brain.py`):** Bridged short caption gaps (`≤ 0.65s`, `GROUP_HOLD_PAD = 0.35s`) with zero overlap, rebalanced 1-word orphan groups, tightened pre-start filter to `s <= w["s"] < e`, replaced `afade=t=out` with sample-exact `areverse,afade=t=in:st=0:d=0.22,areverse`, and added `stt.caption_trace` diagnostics.
+
+### Added
+- **Dual Primary + Fallback AI Model Picker (`index.html`):** Dedicated Fallback dropdown automatically excluding the selected Primary model so two distinct models are always configured.
+
+---
+
 ## [1.4.0] - 2026-12-27
 
 ### Added
