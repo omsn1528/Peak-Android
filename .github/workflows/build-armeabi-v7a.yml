@@ -241,6 +241,12 @@ jobs:
           })
           Path("release-artifacts/latest-update.json").write_text(json.dumps(d, indent=2), encoding="utf-8")
           PY
+            # Replace only previous 32-bit APK assets on 'latest'; preserve 64-bit APK & active OTA zip.
+            for asset in $(gh release view latest -R "$REPO" --json assets -q '.assets[].name'); do
+              case "$asset" in
+                PeakExe-*-32bit-*.apk) gh release delete-asset latest "$asset" -R "$REPO" -y || true ;;
+              esac
+            done
             gh release upload latest release-artifacts/PeakExe-*.apk release-artifacts/SHA256SUMS-armeabi-v7a.txt release-artifacts/latest-update.json -R "$REPO" --clobber
           fi
           VER_TAG="v${VER_NAME}"
