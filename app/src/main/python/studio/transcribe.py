@@ -310,7 +310,7 @@ def snap_words_to_audio(words: list[dict], samples, offset_s: float = 0.0, chunk
         ]
         snapped = _snap_window(sub_words, samples[a_smp:b_smp], sub_dur)
         for w in snapped:
-            s_abs = max(out[-1]["e"] if out else 0.0, w["s"] + win_start)
+            s_abs = max((out[-1]["e"] - offset_s) if out else 0.0, w["s"] + win_start)
             e_abs = max(s_abs + 0.05, w["e"] + win_start)
             out.append({"w": w["w"], "s": round(s_abs + offset_s, 3), "e": round(e_abs + offset_s, 3)})
         i = j
@@ -387,7 +387,7 @@ def _transcribe_gemini(samples, wav_data: bytes, offset_s: float, chunk_dur: flo
     tried: set[str] = set()
     cur = model
     used_plain = False
-    max_attempts = len(ai.GEMINI_FALLBACK_MODELS) + 3
+    max_attempts = len(ai.gemini_fallback_chain(cur)) + 2
     for attempt in range(max_attempts):
         tried.add(ai._gem(cur))
         use_plain = False
@@ -418,7 +418,8 @@ def _transcribe_gemini(samples, wav_data: bytes, offset_s: float, chunk_dur: flo
                     wait = ai.asked_wait(r)
                     time.sleep(min(float(wait), 3.0) if wait is not None else 1.5)
                 pxlog.log("warn", "stt", "gemini_model_fallback", "fallback", api_provider="gemini",
-                          http_status=r.status_code, context={"from": ai._gem(cur), "to": fb})
+                          http_status=r.status_code, error_msg=f"{r.status_code}: {ai._gem(cur)} -> {fb}",
+                          context={"from": ai._gem(cur), "to": fb})
                 cur = fb
                 continue
             if r.status_code in (429, 503) and attempt < max_attempts - 1:

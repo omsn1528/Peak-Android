@@ -309,6 +309,8 @@ class MainActivity : AppCompatActivity() {
                                 }
                             }
                             return@thread
+                        } else {
+                            outFile.delete()
                         }
                     }
                     tmpFile = File(updatesDir, "download.tmp")
@@ -386,6 +388,9 @@ class MainActivity : AppCompatActivity() {
                     if (apkDownloadCancelled.get()) throw InterruptedException("Cancelled")
                     if (downloaded < 50 * 1024) {
                         throw RuntimeException("Downloaded APK is too small or incomplete ($downloaded bytes).")
+                    }
+                    if (total > 0 && downloaded != total) {
+                        throw RuntimeException("Downloaded APK is incomplete ($downloaded / $total bytes). Please retry.")
                     }
                     if (magicCount < 4 || magic[0] != 0x50.toByte() || magic[1] != 0x4B.toByte() || magic[2] != 0x03.toByte() || magic[3] != 0x04.toByte()) {
                         throw RuntimeException("Downloaded file is not a valid APK package.")

@@ -498,6 +498,7 @@ def see(prompt: str, image: bytes, timeout: float | None = None) -> tuple[str, i
                         wait = asked_wait(r)
                         time.sleep(min(float(wait), 3.0) if wait is not None else 1.5)
                     pxlog.log("warn", "ai", "gemini_see_fallback", "fallback", http_status=r.status_code,
+                              error_msg=f"{r.status_code}: {_gem(cur)} -> {fb}",
                               context={"from": _gem(cur), "to": fb})
                     cur = fb
                     continue
@@ -549,12 +550,29 @@ def _is_model_unavailable(text: str) -> bool:
     return any(tok in low for tok in ("no longer available", "not found", "not_found", "deprecated", "retired"))
 
 
+def gemini_fallback_chain(current_model: str = "") -> list[str]:
+    """Return distinct fallback Gemini models (user-configured fallbacks first, then GEMINI_FALLBACK_MODELS), excluding current_model."""
+    cur_norm = _gem(current_model).strip().lower()
+    seen = {cur_norm} if cur_norm else set()
+    chain = []
+    for raw in (*list(getattr(config, "AI_MODELS", ()) or ()), *GEMINI_FALLBACK_MODELS):
+        m = _gem(str(raw or "").strip())
+        norm = m.lower()
+        if not norm or norm in seen:
+            continue
+        seen.add(norm)
+        chain.append(m)
+    return chain
+
+
 def next_gemini_fallback(current_model: str, tried: set[str] | None = None) -> str | None:
-    """Return the next untried Gemini model from GEMINI_FALLBACK_MODELS."""
-    seen = set(tried or ())
-    seen.add(_gem(current_model))
-    for cand in GEMINI_FALLBACK_MODELS:
-        if cand not in seen:
+    """Return the next untried distinct Gemini model from user fallbacks + GEMINI_FALLBACK_MODELS."""
+    seen = {_gem(str(x)).strip().lower() for x in (tried or ()) if str(x).strip()}
+    cur_norm = _gem(current_model).strip().lower()
+    if cur_norm:
+        seen.add(cur_norm)
+    for cand in gemini_fallback_chain(current_model):
+        if cand.lower() not in seen:
             return cand
     return None
 
@@ -596,6 +614,7 @@ def _gemini(model, prompt, schema, timeout=None, temperature=0.4, images=None, a
                 wait = asked_wait(r)
                 time.sleep(min(float(wait), 3.0) if wait is not None else 1.5)
             pxlog.log("warn", "ai", "gemini_model_fallback", "fallback", http_status=r.status_code,
+                      error_msg=f"{r.status_code}: {_gem(model)} -> {fb}",
                       context={"from": _gem(model), "to": fb})
             return _gemini(fb, prompt, schema, timeout, temperature, images=images, audio=audio, thinking=thinking, _tried=tried)
     if r.status_code != 200:

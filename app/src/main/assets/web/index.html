@@ -1825,6 +1825,7 @@ a.cw-r:hover{background:#EDE3DB}a.cw-r:hover>svg{color:var(--text)}
 .px-op{font-weight:600;color:var(--brand-ink)}
 .px-tm{margin-left:auto;font-size:11.5px;color:var(--faint);font-variant-numeric:tabular-nums}
 .px-msg{font-size:12.5px;color:var(--bad);margin-top:4px;overflow-wrap:anywhere}
+.px-msg.warn{color:#92400E}
 .px-det{margin-top:8px;padding:8px 10px;background:var(--muted);border-radius:8px;font-size:12px;font-family:monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text)}
 
 /* ---- Clip editor, simple */
@@ -7507,7 +7508,7 @@ async function drawSettings() {
               <span class="sub">(${esc(ev.status)})</span>
               <span class="px-tm">${esc(dtFmt(ev.ts))}</span>
             </div>
-            ${ev.error_msg ? `<div class="px-msg">${esc(ev.error_msg)}</div>` : ""}
+            ${ev.error_msg ? `<div class="px-msg ${isErr ? "" : "warn"}">${esc(ev.error_msg)}</div>` : ""}
             <div class="px-det" hidden>${esc(det)}${isErr ? `<div style="margin-top:8px"><button type="button" class="btn sm" data-act="reportbug" data-eid="${esc(ev.id)}" data-j="${esc(ev.job_id || "")}">${ic("bug")}Report this problem</button></div>` : ""}</div>
           </div>`;
         }).join("") : `<div style="padding:18px;text-align:center;color:var(--dim)">No diagnostic events recorded yet.</div>`}</div>
@@ -9990,11 +9991,12 @@ document.addEventListener("click", async e => {
       const picked = ($("#ai_model_pick")?.value || "").trim();
       if (!picked) return toast("Pick a model from the dropdown first.", "");
       const parts = ($("#ai_model")?.value || "").split(",").map(s => s.trim()).filter(Boolean);
-      if (!parts.includes(picked)) {
+      const low = parts.map(s => s.toLowerCase());
+      if (!low.includes(picked.toLowerCase())) {
         parts.push(picked);
         $("#ai_model").value = parts.join(", ");
         toast(`Added ${picked} as fallback.`, "ok");
-      } else toast(`${picked} is already in the list.`, "");
+      } else toast(`${picked} is already in your model list — pick a different fallback.`, "");
       return;
     }
     if (a === "aisave" || a === "aitest") {

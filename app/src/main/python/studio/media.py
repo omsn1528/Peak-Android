@@ -253,13 +253,23 @@ def run(cmd, cwd=None, timeout=3600):
     return p.stdout
 
 
+_YDL_SEEN_NOTICES: set[str] = set()
+
+
 class _YdlLogger:
     def debug(self, m): pass
     def info(self, m): pass
     def warning(self, m):
         s = _scrub_urls(str(m or "")).strip()
-        if s:
-            pxlog.log("warn", "download", "yt_dlp", "warning", error_msg=s[:300])
+        if not s:
+            return
+        for key in ("No supported JavaScript runtime could be found", "writing DASH m4a"):
+            if key in s:
+                if key in _YDL_SEEN_NOTICES:
+                    return
+                _YDL_SEEN_NOTICES.add(key)
+                break
+        pxlog.log("warn", "download", "yt_dlp", "warning", error_msg=s[:300])
     def error(self, m):
         s = _scrub_urls(str(m or "")).strip()
         if s:
