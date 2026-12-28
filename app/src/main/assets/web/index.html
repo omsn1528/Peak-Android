@@ -3619,8 +3619,33 @@ function updClearSnooze() {
   try { Object.values(UPD_KEYS).forEach(k => localStorage.removeItem(k)); } catch {}
   S.updSessionDismissed = null;
 }
+function updVerCmp(a, b) {
+  const pa = (String(a || "").match(/\d+/g) || []).map(Number);
+  const pb = (String(b || "").match(/\d+/g) || []).map(Number);
+  if (!pa.length || !pb.length) return 0;
+  const n = Math.max(pa.length, pb.length);
+  for (let i = 0; i < n; i++) {
+    const x = pa[i] || 0, y = pb[i] || 0;
+    if (x !== y) return x > y ? 1 : -1;
+  }
+  return 0;
+}
+function updIsDowngrade(u) {
+  if (!u || !u.latest) return false;
+  const curV = u.display_version || u.applied_ota || u.current || updAppInfo().versionName || S.status?.app_version || "";
+  return !!(curV && updVerCmp(u.latest, curV) < 0);
+}
+function updHasRealUpdate(u) {
+  return !!u?.has_update && !updIsDowngrade(u);
+}
+function updHasRealOta(u) {
+  if (!u || !u.has_ota) return false;
+  const curV = u.display_version || u.applied_ota || u.current || updAppInfo().versionName || S.status?.app_version || "";
+  if (u.ota_version && curV && updVerCmp(u.ota_version, curV) < 0) return false;
+  return true;
+}
 function shouldSuppressAutoPrompt(u) {
-  if (!u || (!u.has_update && !u.has_ota)) return true;
+  if (!u || (!updHasRealUpdate(u) && !updHasRealOta(u))) return true;
   try {
     const until = Number(localStorage.getItem(UPD_KEYS.until) || 0);
     if (Date.now() < until) return true;
@@ -3658,8 +3683,9 @@ async function maybeAutoCheckUpdate(force = false) {
     if (S.status) S.status.update = u;
     drawShell();
     if (S.view === "settings" && S.stab === "updates") drawSettings();
-    if ((u?.has_update || u?.has_ota) && (force || !shouldSuppressAutoPrompt(u))) openUpdateModal(u, force);
-    else if (force && !u?.has_update && !u?.has_ota) toast(`You're up to date on PeakExe v${u?.display_version || u?.applied_ota || u?.current || updAppInfo().versionName || "latest"}.`, "ok");
+    const hasUpd = updHasRealUpdate(u), hasOta = updHasRealOta(u);
+    if ((hasUpd || hasOta) && (force || !shouldSuppressAutoPrompt(u))) openUpdateModal(u, force);
+    else if (force && !hasUpd && !hasOta) toast(`You're up to date on PeakExe v${u?.display_version || u?.applied_ota || u?.current || updAppInfo().versionName || "latest"}.`, "ok");
     return u;
   } catch (e) {
     if (force) toast("Could not check for updates: " + (e.message || "offline"), "bad");
@@ -3667,11 +3693,12 @@ async function maybeAutoCheckUpdate(force = false) {
   }
 }
 function openUpdateModal(u = S.updCache || S.status?.update, isManual = false) {
-  const d = $("#formdlg"); if (!u || (!u.has_update && !u.has_ota)) return;
+  const hasUpd = updHasRealUpdate(u), hasOta = updHasRealOta(u);
+  const d = $("#formdlg"); if (!u || (!hasUpd && !hasOta)) return;
   if (d.open && !S.updSheetOpen) return;
   S.updSheetOpen = true; S.updActive = u; S.updNeedsPerm = false;
   const local = updAppInfo();
-  const isOtaOnly = !u.has_update && !!u.has_ota;
+  const isOtaOnly = !hasUpd && !!hasOta;
   const curVer = u.display_version || u.applied_ota || u.current || local.versionName || S.status?.app_version || "";
   const curCode = u.current_code > 0 ? u.current_code : (local.versionCode || 0);
   const targetVer = isOtaOnly ? (u.ota_version || u.latest || "") : (u.latest || "");
@@ -3716,8 +3743,8 @@ function openUpdateModal(u = S.updCache || S.status?.update, isManual = false) {
     <div class="dlg-foot" style="margin-top:4px;flex-wrap:wrap">
       <button type="button" class="btn ghost" id="dfu_gh" style="margin-right:auto">${isOtaOnly ? "Release notes ↗" : "Download on GitHub ↗"}</button>
       <button type="button" class="btn" id="dfu_left">Later</button>
-      ${u.has_ota && window.PeakExeAndroid?.downloadAndApplyOta ? `<button type="button" class="btn${isOtaOnly ? " primary" : ""}" id="dfu_ota"${isOtaOnly ? " autofocus" : ""}>${isOtaOnly ? `Install Patch v${esc(targetVer)}` : `Quick Patch v${esc(u.ota_version || "")} (${esc(otaSizeTxt)})`}</button>` : ""}
-      ${u.has_update ? `<button type="button" class="btn primary" id="dfu_go" autofocus>Update now</button>` : ""}
+      ${hasOta && window.PeakExeAndroid?.downloadAndApplyOta ? `<button type="button" class="btn${isOtaOnly ? " primary" : ""}" id="dfu_ota"${isOtaOnly ? " autofocus" : ""}>${isOtaOnly ? `Install Patch v${esc(targetVer)}` : `Quick Patch v${esc(u.ota_version || "")} (${esc(otaSizeTxt)})`}</button>` : ""}
+      ${hasUpd ? `<button type="button" class="btn primary" id="dfu_go" autofocus>Update now</button>` : ""}
     </div>
   </div>`;
   const finishSnooze = mode => { S.updSheetOpen = false; S.updDownloading = false; S.updNeedsPerm = false; updSnooze(mode, u); if (d.open) d.close(); drawShell(); if (S.view === "settings") drawSettings(); };
@@ -3790,7 +3817,7 @@ function openUpdateModal(u = S.updCache || S.status?.update, isManual = false) {
 }
 function updateHow() {
   const u = S.updCache || S.status?.update;
-  if (u?.has_update) return openUpdateModal(u, true);
+  if (updHasRealUpdate(u)) return openUpdateModal(u, true);
   return maybeAutoCheckUpdate(true);
 }
 window.__peakexeUpdateProgress = p => {
@@ -3905,7 +3932,7 @@ function drawShell() {  const nav = (v, icon, label, extra = "") => `<button cla
   const me = S.status.user;
   const kk = S.status.ai;
   const up = S.updCache || S.status.update;
-  const showUpBar = up?.has_update && !shouldSuppressAutoPrompt(up);
+  const showUpBar = updHasRealUpdate(up) && !shouldSuppressAutoPrompt(up);
   const upBar = showUpBar ? `<div class="vb" role="status">${ic("down")}<span><b>Update ready · v${esc(up.latest)}</b>${up.apk_name ? ` (${esc(up.apk_name)})` : ""} · ${esc(updFmtMb(up.apk_size))}. Smooth in-app upgrade.</span><button class="btn sm primary" data-act="updhow">Update now</button><button class="btn sm ghost" data-act="updlater">Later</button></div>` : "";
   const batRestricted = !!(window.PeakExeAndroid?.isIgnoringBatteryOptimizations && !window.PeakExeAndroid.isIgnoringBatteryOptimizations() && !S.batDismissed);
   const batBar = batRestricted && S.view !== "settings" ? `<div class="vb" role="status">${ic("bolt")}<span><b>Allow unrestricted battery</b> so background clipping doesn't pause when switching apps or locking your phone.</span><button class="btn sm primary" data-act="batallow">Allow</button><button class="btn sm ghost" data-act="batdismiss">Later</button></div>` : "";
@@ -7932,8 +7959,9 @@ document.addEventListener("change", async e => {
 const setTabs = () => {
   const connCnt = (S.accounts || []).length;
   const u = S.updCache || S.status.update || {};
-  const updTxt = u.has_update ? `v${u.latest || ""} ready` : "Up to date";
-  const updCls = u.has_update ? "acc" : "ok";
+  const hasUpd = updHasRealUpdate(u);
+  const updTxt = hasUpd ? `v${u.latest || ""} ready` : "Up to date";
+  const updCls = hasUpd ? "acc" : "ok";
   return [
     ...(S.status.user?.is_admin ? [
       ["ai", "AI", "bolt", "Add your AI key and choose models"],
@@ -8338,9 +8366,10 @@ async function drawSettings(opts) {
       let skCode = 0, skName = "";
       try { skCode = Number(localStorage.getItem(UPD_KEYS.skip) || 0); skName = localStorage.getItem(UPD_KEYS.skipV) || ""; } catch {}
       const batOk = window.PeakExeAndroid?.isIgnoringBatteryOptimizations ? window.PeakExeAndroid.isIgnoringBatteryOptimizations() : true;
-      const updBadge = u.has_update
+      const hasUpd = updHasRealUpdate(u), hasOta = updHasRealOta(u);
+      const updBadge = hasUpd
         ? `<span class="pill warn">${ic("down")}v${esc(u.latest || "")} ready</span>`
-        : u.has_ota
+        : hasOta
         ? `<span class="pill warn">${ic("bolt")}v${esc(u.ota_version || "")} patch ready</span>`
         : `<span class="pill ok">${ic("check")}v${esc(curV)}${curCode ? ` (build ${curCode})` : ""}${u.applied_ota && u.applied_ota !== u.current ? " · OTA" : ""}</span>`;
       const remNote = sn
@@ -8349,11 +8378,11 @@ async function drawSettings(opts) {
         ? `<div class="note" style="margin:12px 0 0"><span><b>Skipped:</b> v${esc(skName || String(skCode))}</span><button type="button" class="btn sm ghost" data-act="updsnoozeclear">Reset skip</button></div>` : "";
       body.innerHTML = `<section class="set-sec"><h2>App updates</h2>
           <p class="help">PeakExe checks GitHub Releases (<code>${esc(S.status.update?.tag || "latest")}</code>) and verifies your signing certificate before installing smooth in-place upgrades.</p>
-          <div class="ai-state">${updBadge}<span class="sub">${bDate ? `Built ${esc(bDate)} · ` : ""}${u.has_update ? `${u.apk_name ? `${esc(u.apk_name)} · ` : ""}${esc(updFmtMb(u.apk_size))} available` : u.has_ota ? `Quick Patch v${esc(u.ota_version || "")} (~${Math.max(1, Math.round((u.ota_size || 150000) / 1024))} KB) available` : "Automatic checks run on startup"}</span></div>
+          <div class="ai-state">${updBadge}<span class="sub">${bDate ? `Built ${esc(bDate)} · ` : ""}${hasUpd ? `${u.apk_name ? `${esc(u.apk_name)} · ` : ""}${esc(updFmtMb(u.apk_size))} available` : hasOta ? `Quick Patch v${esc(u.ota_version || "")} (~${Math.max(1, Math.round((u.ota_size || 150000) / 1024))} KB) available` : "Automatic checks run on startup"}</span></div>
           <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn primary" data-act="updcheck">${ic("refresh")}Check for updates</button>
-            ${u.has_ota ? `<button type="button" class="btn" data-act="updhow">${ic("bolt")}Quick Patch v${esc(u.ota_version || "")}</button>` : ""}
-            ${u.has_update ? `<button type="button" class="btn" data-act="updhow">${ic("down")}Update to v${esc(u.latest || "")}</button>` : ""}
+            ${hasOta ? `<button type="button" class="btn" data-act="updhow">${ic("bolt")}Quick Patch v${esc(u.ota_version || "")}</button>` : ""}
+            ${hasUpd ? `<button type="button" class="btn" data-act="updhow">${ic("down")}Update to v${esc(u.latest || "")}</button>` : ""}
           </div>
           ${remNote}
         </section>

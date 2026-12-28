@@ -92,13 +92,35 @@ jobs:
       - name: Build Test APK (No public release)
         id: build
         env:
+          REPO: ${{ github.repository }}
           KEYSTORE_FILE: ${{ steps.sign.outputs.signed == 'true' && format('{0}/release.keystore', runner.temp) || '' }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          CI_VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
+          CI_VERSION_CODE=$(python3 - <<'PY'
+          import json, os, urllib.request
+          base = 100 + int(os.environ.get("GITHUB_RUN_NUMBER", "0"))
+          repo = os.environ.get("REPO", "").strip()
+          remote_code = 0
+          if repo:
+              url = f"https://github.com/{repo}/releases/download/latest/latest-update.json"
+              req = urllib.request.Request(url, headers={"User-Agent": "PeakExe-CI"})
+              try:
+                  with urllib.request.urlopen(req, timeout=10) as resp:
+                      if resp.status == 200:
+                          d = json.loads(resp.read().decode("utf-8"))
+                          if isinstance(d, dict):
+                              remote_code = max(
+                                  int(d.get("versionCode") or 0),
+                                  int(d.get("arm32VersionCode") or 0),
+                              )
+              except Exception:
+                  pass
+          print(max(base, remote_code + 1))
+          PY
+          )
           CI_BUILD_DATE=$(date -u '+%d %b %Y')
           VERSION_NAME=$(grep -oE 'versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -n1 | cut -d'"' -f2)
           echo "version_code=$CI_VERSION_CODE" >> "$GITHUB_OUTPUT"

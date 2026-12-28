@@ -78,6 +78,20 @@ def _local_meta() -> dict:
     }
 
 
+def _is_newer_apk(latest_ver: str, cur_ver: str, remote_code: int, cur_code: int) -> bool:
+    if latest_ver:
+        lt = _ver_tuple(latest_ver)
+        ct = _ver_tuple(cur_ver)
+        ver_cmp = -1 if lt < ct else (1 if lt > ct else 0)
+    else:
+        ver_cmp = 0
+    if ver_cmp < 0:
+        return False
+    if ver_cmp > 0:
+        return True if (remote_code <= 0 or cur_code <= 0) else (remote_code >= cur_code)
+    return (remote_code > cur_code) if (remote_code > 0 and cur_code > 0) else False
+
+
 def _is_arm32(here: dict) -> bool:
     abi = str(here.get("abi") or "").strip().lower()
     return abi in ("armeabi-v7a", "armeabi", "arm32")
@@ -140,10 +154,10 @@ def _check_manifest(here: dict, now: float) -> dict | None:
                 "tag": str(d.get("tag") or "latest"),
                 "checked_at": int(now),
             }
-        has_newer = (remote_code > cur_code) if cur_code > 0 else (_ver_tuple(latest_ver) > _ver_tuple(here["current"]))
+        has_newer = _is_newer_apk(latest_ver, here["current"], remote_code, cur_code)
     else:
         remote_code = int(d.get("versionCode") or 0)
-        has_newer = (remote_code > cur_code) if (remote_code > 0 and cur_code > 0) else (_ver_tuple(latest_ver) > _ver_tuple(here["current"]))
+        has_newer = _is_newer_apk(latest_ver, here["current"], remote_code, cur_code)
     if not has_newer:
         return {
             **here,
