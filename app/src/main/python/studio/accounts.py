@@ -176,7 +176,9 @@ def can_connect(platform: str) -> bool:
 
 def redirect_for(platform: str) -> str:
     if os.environ.get("PEAKCUT_ANDROID") == "1" and not config.env("PEAKCUT_PUBLIC_URL"):
-        base = f"http://127.0.0.1:{config.PORT}"
+        # Meta strictly requires https:// for Instagram / Facebook Login for Business redirect URIs.
+        scheme = "https" if platform == "instagram" else "http"
+        base = f"{scheme}://127.0.0.1:{config.PORT}"
     else:
         base = (config.PUBLIC_URL or f"http://127.0.0.1:{config.PORT}").rstrip("/")
     return f"{base}/oauth/{platform}/callback"
@@ -325,6 +327,13 @@ def connect_finish(platform: str, code: str, state: str) -> dict:
         "linkedin": _linkedin_finish,
         "threads": _threads_finish,
     }[platform](code)
+
+
+def instagram_finish_code(code: str) -> dict:
+    clean = (code or "").split("#")[0].strip()
+    if not clean:
+        raise ValueError("No sign-in code found in that URL. Copy the full address bar URL after tapping Allow on Meta.")
+    return _instagram_finish(clean)
 
 
 def is_zernio(acc) -> bool:

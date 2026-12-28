@@ -2865,6 +2865,27 @@ def add_instagram_token(body: dict = Body(...)):
     return {"ok": True, "account": acc}
 
 
+@app.post("/api/accounts/instagram/code")
+def add_instagram_code(body: dict = Body(...)):
+    from urllib.parse import parse_qs, urlparse
+    raw = str((body or {}).get("url") or (body or {}).get("code") or "").strip()
+    if not raw:
+        raise HTTPException(400, "Paste the full redirect URL or sign-in code from Meta.")
+    code = raw
+    if "code=" in raw:
+        q = parse_qs(urlparse(raw).query)
+        code = (q.get("code") or [""])[0]
+    code = code.split("#")[0].strip()
+    if not code:
+        raise HTTPException(400, "No ?code= parameter found in that URL. Copy the full address bar after tapping Allow on Meta.")
+    try:
+        acc = accounts.instagram_finish_code(code)
+    except Exception as e:
+        raise HTTPException(400, safe.friendly(e, 240))
+    pxlog.log("info", "instagram", "connect_code", "ok", context={"name": acc.get("name", "")})
+    return {"ok": True, "account": acc}
+
+
 # ---------------------------------------------------------------- connecting social platforms
 def _back(**q):
     from urllib.parse import urlencode as _ue

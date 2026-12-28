@@ -7809,7 +7809,7 @@ async function drawSettings() {
           "Threads fetches each clip from your device URL, so PeakExe needs a public https address. Until Meta approves your app, only Threads testers you add can connect."]};
       const card = (pf, name, logo, bg, desc) => {
         const accs = mine(pf), st = setup?.[pf], open = S.setupOpen === pf, g = GUIDE[pf];
-        const act = (pf === "instagram" ? `<button type="button" class="btn sm ghost" data-act="igtoken" title="Paste Meta access token">${ic("key")}Paste token</button>` : "")
+        const act = (pf === "instagram" ? `<button type="button" class="btn sm ghost" data-act="igcode" title="Paste Meta redirect URL after Connect">${ic("link")}Paste code URL</button><button type="button" class="btn sm ghost" data-act="igtoken" title="Paste Meta access token">${ic("key")}Paste token</button>` : "")
           + (ok[pf] ? `<button type="button" class="btn sm primary" data-act="oauth" data-pf="${pf}">${ic("plus")}${accs.length ? "Add another" : "Connect"}</button>`
             : admin ? `<button class="btn sm${open ? " ghost" : ""}" data-act="appsetup" data-p="${pf}" aria-expanded="${open}">${open ? "Close" : "Set up"}</button>` : `<span class="pill">Not set up on this device</span>`)
           + (ok[pf] && admin ? `<button class="btn sm ghost" data-act="appsetup" data-p="${pf}" title="Change ${name} app keys">${ic("cog")}</button>` : "");
@@ -7880,7 +7880,33 @@ async function ytCookiesCard(logo) {
     <div class="apptx"><b>YouTube cookies</b><span>${st.saved ? `Saved ${esc(new Date(st.updated * 1000).toLocaleString())}. Used for every YouTube link.` : "None saved."}</span></div>
     <div class="appact">${act}</div></div>${panel}</div></div></section>`;
 }
-async function openIgTokenDlg() {
+async function openIgCodeDlg() {
+  const dlg = $("#dlg");
+  dlg.innerHTML = `<form method="dialog" class="dlg-body">
+    <h2 style="margin:0 0 6px">Finish Instagram Connect</h2>
+    <p class="sub" style="margin:0 0 10px">1. Tap <b>Connect</b> (opens your browser) and allow access on Meta.<br>2. Meta redirects to <code>https://127.0.0.1:8765/oauth/instagram/callback?code=…</code> (ignore the browser's SSL warning).<br>3. Copy the full address bar URL and paste it below.</p>
+    <label class="f">Redirect URL (or code)<input id="ig_redirect_url" placeholder="https://127.0.0.1:8765/oauth/instagram/callback?code=..." autocomplete="off" spellcheck="false"></label>
+    <div class="dlg-foot" style="margin-top:14px">
+      <button class="btn" value="no">Cancel</button>
+      <button class="btn primary" value="yes" autofocus>${ic("check")}Connect account</button>
+    </div>
+  </form>`;
+  dlg.onclose = async () => {
+    if (dlg.returnValue !== "yes") return;
+    const raw = $("#ig_redirect_url")?.value?.trim();
+    if (!raw) return toast("No redirect URL entered.", "bad");
+    try {
+      const res = await send("/api/accounts/instagram/code", {url: raw});
+      toast(`Connected ${res.account?.name || "Instagram account"}!`, "ok");
+      await tick();
+      return drawSettings();
+    } catch (err) {
+      toast(err.message || "Could not connect Instagram account.", "bad");
+    }
+  };
+  dlg.showModal();
+}
+function openIgTokenDlg() {
   const dlg = $("#formdlg");
   dlg.innerHTML = `<form method="dialog" class="dlg">
     <h2>Paste Instagram / Meta Access Token</h2>
@@ -10675,6 +10701,7 @@ document.addEventListener("click", async e => {
       await send("/api/apps", {platform: d.p, client_id: $("#app_id").value, client_secret: $("#app_secret").value, config_id: $("#app_config")?.value ?? null, open: $("#app_open")?.checked ?? null}, "PUT");
       S.setupOpen = ""; S.status = await api("/api/status"); toast("Saved. People can connect now.", "ok"); return drawSettings();
     }
+    if (a === "igcode") return openIgCodeDlg();
     if (a === "igtoken") return openIgTokenDlg();
     if (a === "ttinfo") {
       b.disabled = true;
@@ -10693,7 +10720,13 @@ document.addEventListener("click", async e => {
     if (a === "oauth" || a === "ytconnect") {
       const pf = a === "ytconnect" ? "youtube" : (d.pf || "youtube");
       const u = `${location.origin}/oauth/${encodeURIComponent(pf)}/start`;
-      if (window.PeakExeAndroid?.openExternalUrl) window.PeakExeAndroid.openExternalUrl(u);
+      try {
+        if (navigator.clipboard?.writeText) navigator.clipboard.writeText(u).catch(() => {});
+        else if (window.PeakExeAndroid?.copyText) window.PeakExeAndroid.copyText(u);
+      } catch {}
+      toast("Connect link copied — opening in browser…", "ok");
+      if (pf === "instagram" && window.PeakExeAndroid?.openInBrowser) window.PeakExeAndroid.openInBrowser(u);
+      else if (window.PeakExeAndroid?.openExternalUrl) window.PeakExeAndroid.openExternalUrl(u);
       else window.open(u, "_blank", "noopener");
       return;
     }

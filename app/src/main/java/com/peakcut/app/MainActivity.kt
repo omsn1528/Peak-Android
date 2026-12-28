@@ -350,6 +350,34 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun openInBrowser(url: String) {
+            val trimmed = url.trim()
+            runOnUiThread {
+                try {
+                    val uri = Uri.parse(trimmed)
+                    val target = Intent(Intent.ACTION_VIEW, uri).apply {
+                        addCategory(Intent.CATEGORY_BROWSABLE)
+                    }
+                    // Force a real browser package so Android never hijacks OAuth links into the Instagram/Facebook app.
+                    val probe = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")).apply {
+                        addCategory(Intent.CATEGORY_BROWSABLE)
+                    }
+                    val resolved = packageManager.resolveActivity(probe, 0)?.activityInfo?.packageName
+                    if (!resolved.isNullOrBlank() && resolved != "android") {
+                        target.setPackage(resolved)
+                    }
+                    startActivity(target)
+                } catch (_: Exception) {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(trimmed)))
+                    } catch (_: Exception) {
+                        Toast.makeText(this@MainActivity, "Could not open browser.", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun isIgnoringBatteryOptimizations(): Boolean {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
