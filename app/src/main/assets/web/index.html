@@ -3371,7 +3371,7 @@ function znCard(z, accs) {
       <button type="button" class="btn${z.ready ? " primary" : ""}" data-act="znsave">${z.ready ? "Save" : "Connect"}</button>
       ${z.ready && !z.from_env ? `<button type="button" class="btn ghost" data-act="znforget">Remove key</button>` : ""}</div>${z.from_env ? `<p class="zn-empty">Using the key from environment.</p>` : ""}`;
   return `<div class="zn-card">
-    <div class="zn-top"><img class="zn-logo" src="/brand/zernio.png" alt="" width="48" height="48">
+    <div class="zn-top"><img class="zn-logo" src="/brand/favicon.svg" alt="" width="48" height="48">
       <div class="zn-tx"><b>Zernio (All-in-One)</b><span>${accs.length ? `${accs.length} account${accs.length === 1 ? "" : "s"} connected` : "Post to all 6 platforms with one key"}</span></div>
       ${z.ready ? act : `<a class="btn primary" href="${esc(link)}" target="_blank" rel="noopener" title="Free for 2 accounts, no card needed">Get a free key ${ic("upright")}</a>`}</div>
     ${key}${rows}
@@ -4660,7 +4660,7 @@ function tplStripHtml(defTpl) {
   const all = tplAll();
   const autoCard = `<button type="button" class="pc2-tpl-card${defTpl === "auto" ? " on" : ""}" data-tpl-pick="auto" aria-pressed="${defTpl === "auto"}">
     <span class="pc2-tpl-pv"><span class="pc2-tpl-auto">${ic("palette")}</span><span class="pc2-ai-badge">AI picks</span></span>
-    <span class="pc2-tpl-name">Auto</span>
+    <span class="pc2-tpl-name">Auto <small style="display:block;font-size:10px;font-weight:600;color:var(--brand-deep)">Recommended</small></span>
   </button>`;
   const cards = all.slice(0, 12).map(t => `<button type="button" class="pc2-tpl-card${defTpl === t.id ? " on" : ""}" data-tpl-pick="${esc(t.id)}" aria-pressed="${defTpl === t.id}">
     <span class="pc2-tpl-pv">${tplPrev(t.look, {mini: true})}</span>

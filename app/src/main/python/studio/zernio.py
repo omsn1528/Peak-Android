@@ -255,7 +255,7 @@ def upload(path: Path, k: str) -> str:
         raise ZernioError("Zernio didn't give an address to upload the clip to.")
     try:
         with open(path, "rb") as f:
-            r = httpx.put(put_to, content=f, headers={"Content-Type": "video/mp4", "Content-Length": str(size)}, timeout=600)
+            r = httpx.put(put_to, content=f, headers={"Content-Type": "video/mp4", "Content-Length": str(size)}, timeout=httpx.Timeout(connect=15.0, read=120.0, write=600.0, pool=15.0))
     except httpx.HTTPError as e:
         raise ZernioError(f"Sending the clip to Zernio stopped ({type(e).__name__}).") from None
     if r.status_code >= 400:

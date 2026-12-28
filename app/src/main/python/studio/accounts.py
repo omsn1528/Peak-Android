@@ -852,9 +852,10 @@ def instagram_upload(acc, path: Path, caption: str, job_id: str = ""):
                                                              "caption": caption[:2200], "share_to_feed": "true"},
                                 headers=auth, timeout=60), "Starting the Instagram upload").json()
         with path.open("rb") as f:
+            _UPLOAD_TIMEOUT = httpx.Timeout(connect=15.0, read=120.0, write=600.0, pool=15.0)
             _check(httpx.post(f"{IG_UPLOAD}/{box['id']}", content=f.read(),
                               headers={"Authorization": f"OAuth {token}", "offset": "0",
-                                       "file_size": str(path.stat().st_size)}, timeout=900),
+                                       "file_size": str(path.stat().st_size)}, timeout=_UPLOAD_TIMEOUT),
                    "Uploading to Instagram (or connect through Zernio if Meta requires a public URL)")
     for _ in range(90):
         st = _check(httpx.get(f"{host}/{box['id']}", params={"fields": "status_code,status"}, headers=auth, timeout=30),
@@ -1030,7 +1031,7 @@ def _tt_send(box: dict, path: Path, size: int, chunk: int, count: int):
             first = n * chunk
             last = size - 1 if n == count - 1 else first + chunk - 1
             part = f.read(last - first + 1)
-            r = httpx.put(box["upload_url"], content=part, timeout=900, headers={
+            r = httpx.put(box["upload_url"], content=part, timeout=httpx.Timeout(connect=15.0, read=120.0, write=600.0, pool=15.0), headers={
                 "Content-Type": "video/mp4", "Content-Length": str(len(part)), "Content-Range": f"bytes {first}-{last}/{size}"})
             if r.status_code not in (200, 201, 206):
                 raise RuntimeError(f"Uploading to TikTok failed ({r.status_code}): {r.text[:200]}")

@@ -1,0 +1,151 @@
+name: Test APK Build (Commit to Repo Only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-test-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Python 3.11 (Chaquopy)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-34 build-tools;34.0.0"
+
+      - name: Pre-build Python & JS gates
+        run: |
+          python3 -m py_compile app/src/main/python/studio/*.py
+          for f in app/src/main/assets/web/*.js; do
+            [ -f "$f" ] && node --check "$f"
+          done
+          python3 - <<'PY'
+          import re, subprocess, tempfile, pathlib
+          html = pathlib.Path("app/src/main/assets/web/index.html").read_text(encoding="utf-8")
+          for i, s in enumerate(re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.S)):
+              with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as tf:
+                  tf.write(s)
+                  pt = tf.name
+              r = subprocess.run(["node", "--check", pt], capture_output=True, text=True)
+              pathlib.Path(pt).unlink()
+              if r.returncode != 0:
+                  raise SystemExit(r.stderr)
+          PY
+
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Decode & verify signing keystore (if configured)
+        id: sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            python3 - <<'PY'
+          import base64, os, re, sys
+          raw = os.environ["KEYSTORE_BASE64"]
+          lines = [ln.strip() for ln in raw.replace("\ufeff", "").splitlines() if ln.strip() and not ln.strip().startswith("-----")]
+          cleaned = re.sub(r"\s+", "", "".join(lines)).replace("-", "+").replace("_", "/")
+          rem = len(cleaned) % 4
+          if rem in (2, 3):
+              cleaned += "=" * (4 - rem)
+          elif rem == 1:
+              sys.exit(1)
+          data = base64.b64decode(cleaned, validate=True)
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "release.keystore"), "wb") as f:
+              f.write(data)
+          PY
+            KS="${{ runner.temp }}/release.keystore"
+            keytool -list -keystore "$KS" -alias "$KEY_ALIAS" -storepass "$KEYSTORE_PASSWORD" >/dev/null
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build Test APK (No public release)
+        id: build
+        env:
+          KEYSTORE_FILE: ${{ steps.sign.outputs.signed == 'true' && format('{0}/release.keystore', runner.temp) || '' }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          CI_VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
+          CI_BUILD_DATE=$(date -u '+%d %b %Y')
+          VERSION_NAME=$(grep -oE 'versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -n1 | cut -d'"' -f2)
+          echo "version_code=$CI_VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
+            ./gradlew assembleRelease -PciVersionCode="$CI_VERSION_CODE" -PciBuildDate="$CI_BUILD_DATE" --no-daemon
+          else
+            ./gradlew assembleDebug -PciVersionCode="$CI_VERSION_CODE" -PciBuildDate="$CI_BUILD_DATE" --no-daemon
+          fi
+
+      - name: Copy APK to test-apk/ and commit directly to repo
+        id: pack
+        env:
+          VER_CODE: ${{ steps.build.outputs.version_code }}
+          VER_NAME: ${{ steps.build.outputs.version_name }}
+          IS_SIGNED: ${{ steps.sign.outputs.signed }}
+        run: |
+          mkdir -p test-apk
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS=$(ls -d "$SDK_DIR/build-tools/"* | sort -V | tail -n 1)
+          if [ "$IS_SIGNED" = "true" ]; then
+            APK="app/build/outputs/apk/release/app-release.apk"
+            "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+            OUT="test-apk/PeakExe-v${VER_NAME}-b${VER_CODE}-test.apk"
+          else
+            APK="app/build/outputs/apk/debug/app-debug.apk"
+            "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" || true
+            OUT="test-apk/PeakExe-v${VER_NAME}-b${VER_CODE}-test-debug.apk"
+          fi
+          rm -f test-apk/*.apk test-apk/SHA256SUMS.txt
+          cp "$APK" "$OUT"
+          (cd test-apk && sha256sum * > SHA256SUMS.txt)
+          echo "apk_path=$OUT" >> "$GITHUB_OUTPUT"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull --rebase origin main || true
+          git add test-apk/
+          git commit -m "test-apk: build $(basename "$OUT") for internal testing [skip ci]"
+          git push origin main
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "${{ runner.temp }}/release.keystore"
+
+      - name: Upload Test APK workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-apk-v${{ steps.build.outputs.version_name }}-b${{ steps.build.outputs.version_code }}
+          path: test-apk/*
