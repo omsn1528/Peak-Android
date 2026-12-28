@@ -2,6 +2,17 @@
 
 All notable changes to **PeakExe for Android** are documented in this file.
 
+## [1.4.4] - 2026-12-28
+
+### Added
+- **Mobile-First Redesign of Settings → Connected Apps (`index.html`):** Rebuilt layout & responsive styles for **YouTube**, **Instagram**, **TikTok**, **X**, **LinkedIn**, **Threads**, and **Zernio** — compact mobile cards, clean visual hierarchy, full-width tappable buttons (`min-height: 40–42px`), stacked URL copy rows & API inputs, single-column setup forms, and zero clipping/horizontal overflow.
+- **Instagram `Paste code URL` & Real Browser Handoff (`accounts.py`, `server.py`, `index.html`, `MainActivity.kt`):** Android Instagram OAuth now uses `https://127.0.0.1:8765/oauth/instagram/callback` (fixes Meta *Unsafe login blocked*), adds `POST /api/accounts/instagram/code` + **Paste code URL** button, auto-copies the live OAuth link on **Connect**, and opens a real browser (`openInBrowser`, `CATEGORY_BROWSABLE`) so Android never hijacks OAuth links into the native app.
+
+### Fixed
+- **OTA WebView Cache-Clear Reliability (`MainActivity.kt`):** Keyed WebView cache clearing to `versionCode + applied_ota` (instead of `versionCode` alone), preventing future occasional OTA patches from displaying a new version number over stale cached HTML.
+
+---
+
 ## [1.4.3] - 2026-12-28
 
 ### Added

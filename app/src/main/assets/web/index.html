@@ -548,7 +548,43 @@ img.av{object-fit:cover}
 .acctx{flex:1;min-width:0}.acctx b{display:block;font-size:14px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.acctx span{display:block;font-size:12px;color:var(--faint)}
 .accrow .pill.ok i{width:6px;height:6px;border-radius:50%;background:currentColor}
 .accrow .btn.ghost{color:var(--dim)}.accrow .btn.ghost:hover{color:var(--bad);background:var(--bad-soft)}
-@media (max-width:560px){.apphead{flex-wrap:wrap}.apphead .appact{flex-basis:100%;justify-content:flex-start}.accrow{flex-wrap:wrap;row-gap:6px}.acctx{flex-basis:calc(100% - 48px)}.accrow .pill{margin-left:48px}.accrow .btn{margin-left:auto}}
+@media (max-width:600px){
+  .apps{gap:10px}
+  .appcard{padding:14px;border-radius:16px}
+  .apphead{flex-wrap:wrap;gap:12px;align-items:center}
+  .applogo{width:44px;height:44px;border-radius:12px}
+  .applogo svg{width:25px;height:25px}
+  .apptx{flex:1 1 calc(100% - 58px);min-width:0}
+  .apptx>b{font-size:15px;gap:6px}
+  .apptx>span{font-size:12.5px;line-height:1.35}
+  .apphead .appact{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;justify-content:stretch;padding-top:4px}
+  .apphead .appact .btn{flex:1 1 auto;min-height:40px;justify-content:center;font-size:13px;padding:8px 12px}
+  .apphead .appact .btn[title^="Change "]{flex:0 0 42px;padding:8px}
+  .accrow{flex-wrap:wrap;row-gap:8px;column-gap:10px;padding:12px 0}
+  .acctx{flex:1 1 calc(100% - 50px)}
+  .accrow .pill{margin-left:46px}
+  .accrow .btn{margin-left:auto;min-height:36px}
+  .appsetup{padding:12px;margin-top:12px;border-radius:12px;gap:10px}
+  .appsetup .as-top{flex-direction:column;align-items:stretch;gap:8px}
+  .appsetup .as-top .btn{width:100%;min-height:40px;justify-content:center}
+  .appsetup ol{padding-left:0;list-style:none;gap:8px;font-size:12.5px;line-height:1.45}
+  .appsetup ol li{display:flex;gap:8px;align-items:flex-start}
+  .appsetup ol li .zn-n{flex:none;margin-top:1px}
+  .appsetup .copyrow{flex-direction:column;align-items:stretch;gap:6px}
+  .appsetup .copyrow code{font-size:11.5px;padding:9px 10px}
+  .appsetup .copyrow .btn{width:100%;min-height:38px;justify-content:center}
+  .appsetup .fields{grid-template-columns:1fr;gap:10px}
+  .appsetup .fields input{font-size:14px;padding:10px 12px;min-height:42px}
+  .appsetup>.row{display:flex;gap:8px}
+  .appsetup>.row .btn{flex:1;min-height:42px;justify-content:center}
+  .zn-card-dark{padding:14px;border-radius:16px;gap:12px}
+  .zn-key-row{flex-direction:column;align-items:stretch;gap:8px}
+  .zn-key-row input{min-width:0;width:100%;min-height:42px;font-size:14px}
+  .zn-key-row .btn{width:100%;min-height:42px;justify-content:center}
+  .zn-plats{gap:5px}
+  .zn-plat-pill{font-size:11.5px;padding:4px 9px}
+  .sec-priv-card{padding:14px;gap:10px;border-radius:14px}
+}
 /* ---- Settings Vertical List + Full-Page Detail (Light Warm Palette) ---- */
 .set-page{max-width:720px;margin:0 auto;padding:4px 0 28px}
 .set-hero{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:18px;background:var(--brand-soft);border:1px solid var(--brand-line);margin-bottom:16px}
@@ -7817,7 +7853,8 @@ async function drawSettings() {
             <div class="as-top"><p class="sub">Make your own ${name} app once, in about five minutes.</p><a class="btn sm" href="${g[0]}" target="_blank" rel="noopener">Open ${g[1].replace(/^the /, "")} ${ic("upright")}</a></div>
             <ol>${g[2].map((x, i) => `<li><span class="zn-n">${i + 1}</span><span>${x}</span></li>`).join("")}</ol>
             <div class="copyrow"><code>${esc(st.redirect)}</code><button class="btn sm" data-act="copytext" data-t="${esc(st.redirect)}">${ic("copy")}Copy</button></div>
-            ${!st.https && pf !== "youtube" && pf !== "twitter" ? `<p class="warnline">${name} only accepts https callback URLs, so use <b>Zernio All-in-One</b> above on Android (no server domain needed).</p>` : ""}
+            ${!st.https && pf !== "youtube" && pf !== "twitter" && pf !== "instagram" ? `<p class="warnline">${name} only accepts https callback URLs, so use <b>Zernio All-in-One</b> above on Android (no server domain needed).</p>` : ""}
+            ${pf === "instagram" ? `<p class="sub" style="font-size:12px;line-height:1.45">Meta requires <b>https://</b>. After tapping <b>Connect</b> &amp; allowing in your browser, copy the redirected address bar URL and tap <b>Paste code URL</b> (or use <b>Paste token</b>).</p>` : ""}
             <div class="fields"><label class="f">${esc(st.id_label)}<input id="app_id" placeholder="${st.ready ? "Saved: " + esc(st.id_hint) + ". Paste a new one to replace it" : ""}" autocomplete="off" spellcheck="false"></label>
               <label class="f">${esc(st.secret_label)}<input id="app_secret" type="password" placeholder="${st.ready ? "Saved. Paste a new one to replace it" : ""}" autocomplete="off"></label>
               ${S.status.accounts === false ? "" : `<label class="sw span"><input type="checkbox" id="app_open" ${st.open ? "checked" : ""}><span>Open to all users<small>Leave off until ${esc(name)} approves the app.</small></span></label>`}

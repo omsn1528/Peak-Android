@@ -890,9 +890,15 @@ class MainActivity : AppCompatActivity() {
                 val pInfo = packageManager.getPackageInfo(packageName, 0)
                 val vCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pInfo.longVersionCode else @Suppress("DEPRECATION") pInfo.versionCode.toLong()
                 val prefs = getSharedPreferences("peakexe_prefs", Context.MODE_PRIVATE)
+                val appliedOta = prefs.getString("applied_ota", "") ?: ""
+                val cacheKey = "${vCode}_${appliedOta}"
+                val lastKey = prefs.getString("last_cache_clear_key", "") ?: ""
                 val lastCode = prefs.getLong("last_cache_clear_code", -1L)
-                if (lastCode != vCode) {
-                    prefs.edit().putLong("last_cache_clear_code", vCode).apply()
+                if (lastCode != vCode || lastKey != cacheKey) {
+                    prefs.edit()
+                        .putLong("last_cache_clear_code", vCode)
+                        .putString("last_cache_clear_key", cacheKey)
+                        .apply()
                     true
                 } else false
             } catch (_: Exception) { false }
