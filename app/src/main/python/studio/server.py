@@ -2363,7 +2363,11 @@ def my_campaign_drop(key: str):
 def _listed_or_hand(body: dict) -> dict:
     camp = str(body.get("id") or "")
     if not camp:
-        return {k: body.get(k) for k in ("name", "url", "rate", "brief")}
+        out = {k: body.get(k) for k in ("name", "url", "rate", "brief")}
+        tags = body.get("hashtags")
+        if (isinstance(tags, str) and tags.strip()) or (isinstance(tags, list) and any(str(t).strip() for t in tags)):
+            out["hashtags"] = tags
+        return out
     try:
         return campaigns.for_creator(camp)
     except LookupError:

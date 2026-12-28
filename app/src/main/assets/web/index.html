@@ -976,6 +976,35 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 .upd-tag.instagram{background:linear-gradient(45deg,#F58529,#DD2A7B,#8134AF)}
 .upd-tag.tiktok{background:#000}
 .upd-tag.live i{width:6px;height:6px;border-radius:50%;background:#fff;animation:pulse 1.6s ease-in-out infinite}
+.upd-tag.soon{background:var(--brand-soft);color:var(--brand-deep);border:1px solid color-mix(in srgb,var(--brand) 30%,transparent)}
+.soon-card{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(135deg,#fff 0%,color-mix(in srgb,var(--muted) 75%,#fff) 100%)}
+.soon-card.full{flex-direction:column;align-items:flex-start;padding:24px 22px;gap:16px;background:#fff}
+.soon-head{display:flex;align-items:flex-start;gap:13px;min-width:0;flex:1}
+.soon-ic{flex:none;width:40px;height:40px;border-radius:11px;background:var(--brand-soft);color:var(--brand-deep);display:grid;place-items:center}
+.soon-ic svg{width:20px;height:20px}
+.soon-body{min-width:0;display:flex;flex-direction:column;gap:4px}
+.soon-badge{display:inline-flex;align-items:center;align-self:flex-start;height:20px;padding:0 8px;border-radius:999px;background:var(--brand-soft);color:var(--brand-deep);font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.soon-body h3{margin:2px 0 0;font-size:16px;font-weight:700;color:var(--brand-ink);line-height:1.3}
+.soon-body p{margin:0;font-size:13.5px;color:var(--dim);line-height:1.5;max-width:560px}
+.soon-feats{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.soon-feats span{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;background:var(--muted);color:var(--dim);font-size:12px;font-weight:600}
+.soon-feats span svg{width:13px;height:13px;color:var(--brand-deep)}
+.soon-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:none}
+.soon-acts .btn{white-space:nowrap}
+.gta-soon-body{padding:20px 24px 24px;display:flex;flex-direction:column;gap:14px}
+.gta-soon-body p{margin:0;font-size:14px;color:var(--dim);line-height:1.55}
+.gta-soon-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:4px}
+.empty-acts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px}
+.cpg-back{display:inline-flex;align-items:center;gap:6px;margin:0 0 12px;color:var(--dim);font-size:13px;font-weight:600;background:none;border:0;padding:6px 10px 6px 4px;border-radius:8px;cursor:pointer;font-family:inherit;transition:background-color .15s ease,color .15s ease}
+.cpg-back svg{width:16px;height:16px}
+.cpg-back:hover{background:var(--muted);color:var(--text)}
+@media (max-width:680px){
+  .soon-card{flex-direction:column;align-items:stretch;padding:16px;gap:14px}
+  .soon-acts{width:100%}
+  .soon-acts .btn{flex:1;justify-content:center}
+  .gta-soon-body{padding:16px 18px 20px}
+  .gta-soon-acts .btn{flex:1;justify-content:center}
+}
 .gta-dlg{width:640px;max-width:100%;padding:0;gap:0}
 .gta-top{display:flex;justify-content:space-between;gap:12px;padding:22px 24px 14px;border-bottom:1px solid var(--line)}
 .gta-top h2{margin:10px 0 4px;font-size:21px}
@@ -3896,43 +3925,37 @@ const WN_ART = {
 const updRows = () => wnList().map(x => x.art
   ? `<div class="wn-big"><div class="wn-art ${x.art}">${WN_ART[x.art] || ""}</div><div class="wn-big-t"><h3><span class="wn-ic">${ic(x.ic)}</span>${esc(x.t)}${x.tag ? `<em>${esc(x.tag)}</em>` : ""}</h3><p>${esc(x.d)}</p></div></div>`
   : `<div class="wn-tile"><span class="wn-ic">${ic(x.ic)}</span><div><h3>${esc(x.t)}${x.tag ? `<em>${esc(x.tag)}</em>` : ""}</h3><p>${esc(x.d)}</p></div></div>`).join("");
-// the pills above the Home heading: GTA live now, and connecting a posting account
+// the pills above the Home heading: GTA VI (coming soon), and connecting a posting account
 const updCard = () => {
   const ok = S.status?.open || {}, has = p => (S.accounts || []).some(a => a.platform === p);
   const pills = [];
-  pills.push(`<button class="upd-card" data-act="gta"><span class="upd-tag live"><i></i>GTA VI</span><span class="upd-txt">Clip GTA streams live right now</span>${ic("arrowr")}</button>`);
+  pills.push(`<button class="upd-card" data-act="gta"><span class="upd-tag soon">GTA VI</span><span class="upd-txt">Clip GTA streams live · Coming soon</span>${ic("arrowr")}</button>`);
   const pf = ["instagram", "tiktok"].find(p => ok[p] && !has(p));
   if (pf) pills.push(`<button type="button" class="upd-card" data-act="oauth" data-pf="${pf}"><span class="upd-tag ${pf}">${pf === "instagram" ? "Instagram" : "TikTok"}</span><span class="upd-txt">Connect to post clips</span>${ic("arrowr")}</button>`);
   return `<div class="hero-pills">${pills.join("")}</div>`;
 };
 
-// ---- GTA: everyone streaming it right now, in a pop-up; one click adds the streamer and starts clipping
+// ---- GTA: Coming Soon pop-up with quick jump to paste a video link
 async function gtaOpen() {
   const d = $("#formdlg"); if (d.open) return;
-  const draw = () => {
-    const list = Array.isArray(S.gta) ? S.gta.map(dzStreamRow) : null;
-    list?.forEach(r => S.dz.index.set(r.key, r));
-    const row = r => { const c = dzMine(r), lv = r.live || {};
-      const act = c?.live_job || STARTING.has(c?.id) ? `<button type="button" class="btn sm on" data-act="gtaopen" data-c="${esc(c.id)}"><span class="live-dot"></span>Clipping</button>`
-        : `<button type="button" class="btn sm primary" data-act="gtago" data-k="${esc(r.key)}"><span class="rdot"></span>Start clipping</button>`;
-      const pic = lv.thumb || r.cover || r.pic || "";      // Kick streams come without a picture of the stream: their cover or photo instead
-      return `<div class="gta-row"><span class="gta-th">${pic ? `<img src="${esc(pic)}" alt="" loading="lazy" onerror="this.remove()">` : ""}<i>LIVE</i></span>
-        <span class="gta-who"><b>${esc(r.name)}</b><span>${Number(lv.viewers || 0).toLocaleString()} watching · ${esc(lv.game || "GTA")}</span><em title="${esc(lv.title || "")}">${esc(lv.title || "")}</em></span>${act}</div>`; };
-    return list === null ? `<div class="gta-load">${dzSk(4, "gta-sk")}</div>`
-      : !list.length ? `<p class="help">Nobody is streaming GTA right now. Try again soon.</p>` : list.map(row).join("");
-  };
-  d.innerHTML = `<form method="dialog" class="dlg gta-dlg"><div class="gta-top"><div><span class="upd-tag live"><i></i>GTA VI</span><h2>Clip GTA, live right now</h2>
-      <p>Live in GTA now. One click to clip.</p></div>
+  d.innerHTML = `<form method="dialog" class="dlg gta-dlg"><div class="gta-top"><div><span class="upd-tag soon">Coming soon</span><h2>One-click GTA live clipping</h2>
+      <p>Live GTA stream detection and instant clipping are on the way.</p></div>
       <button class="btn icon ghost" value="x" aria-label="Close">${ic("x")}</button></div>
-    <div class="gta-list" id="gtaList">${draw()}</div></form>`;
+    <div class="gta-soon-body">
+      <p>Soon you'll be able to browse live GTA streams right here and start clipping any creator with a single tap. For now, paste any video or stream link on Home to get captioned clips right away.</p>
+      <div class="soon-feats"><span>${ic("bolt")}Live stream discovery</span><span>${ic("scissors")}One-click clipping</span><span>${ic("radio")}Auto-record</span></div>
+      <div class="gta-soon-acts">
+        <button type="button" class="btn primary" id="gtaPasteBtn">${ic("link")}Paste a video link</button>
+        <button class="btn" value="ok">Got it</button>
+      </div>
+    </div></form>`;
   d.onclose = () => { if (!d.open) d.innerHTML = ""; };
   d.showModal();
-  S.gtaDraw = () => { const box = $("#gtaList"); if (box) put(box, draw()); };
-  if (!Array.isArray(S.gta) || Date.now() - (S.gtaAt || 0) > 120000) {
-    try { S.gta = (await api("/api/discover/gta")).streams; }
-    catch { S.gta = dzTrending().filter(r => /grand theft auto|\bgta\b/i.test(`${r.live?.game || ""} ${r.live?.title || ""}`)).map(r => ({...r, ...r.live, key: r.key})); }
-    S.gtaAt = Date.now(); S.gtaDraw();
-  }
+  $("#gtaPasteBtn")?.addEventListener("click", () => {
+    d.close();
+    if (S.view !== "overview") go("overview");
+    setTimeout(() => { const u = $("#url"); if (u) { u.scrollIntoView({behavior: "smooth", block: "center"}); u.focus(); } }, 60);
+  });
 }
 async function gtaGo(b, k) {           // one click: add them, record now and every time they go live
   const r = S.dz.index.get(k); if (!r) return;
@@ -4040,8 +4063,8 @@ function dzPlay(k) {
 
 function myStreamers() {
   const cs = [...S.creators].sort((a, b) => (!!b.live_job - !!a.live_job) || (liveOn(b).length - liveOn(a).length) || a.name.localeCompare(b.name));
-  if (!cs.length) return `<div class="empty"><img src="/brand/favicon.svg" alt=""><b>No streamers yet</b>Find one and PeakCut clips them every time they go live.
-    <button class="btn primary" style="margin-top:12px" data-act="go" data-v="discover" data-t="find">${ic("search")}Find streamers</button></div>`;
+  if (!cs.length) return `<div class="empty"><img src="/brand/favicon.svg" alt=""><b>No streamers yet</b>Add a streamer by link to keep their clips, settings and accounts together.
+    <div class="empty-acts"><button class="btn primary" data-act="newcreator">${ic("plus")}Add by link</button><button class="btn" data-act="go" data-v="discover" data-t="find">${ic("search")}Find streamers</button></div></div>`;
   const n = cs.length;
   return `<div class="mc-top"><b>${n} streamer${n === 1 ? "" : "s"}</b><button class="btn sm" data-act="newcreator">${ic("plus")}Add by link</button></div>
     <div class="card mc-card"><div class="scroll"><table class="mc-table ms-table">
@@ -4057,29 +4080,64 @@ function myStreamers() {
           <td data-l="Videos" class="num">${js.length}</td><td data-l="Clips" class="num">${clips}</td>
           <td class="mc-go">${ic("arrowr")}</td></tr>`; }).join("")}</table></div></div>`;
 }
+function discoverSoonCard(full) {
+  return `<div class="soon-card${full ? " full" : ""}">
+    <div class="soon-head">
+      <span class="soon-ic">${ic("radio")}</span>
+      <div class="soon-body">
+        <span class="soon-badge">Coming soon</span>
+        <h3>${full ? "Live Streamer Discovery" : "Live Streamer Discovery"}</h3>
+        <p>${full
+          ? "Browse trending live streams, explore famous creators, and search across Twitch, Kick, and YouTube in one place. Meanwhile, add any streamer directly by link to manage their clips and settings."
+          : "Trending live streams, famous creators, and multi-platform search are coming soon. Add any streamer by link right now."}</p>
+        ${full ? `<div class="soon-feats"><span>${ic("bolt")}Trending live now</span><span>${ic("user")}Famous streamers</span><span>${ic("search")}Multi-platform search</span></div>` : ""}
+      </div>
+    </div>
+    <div class="soon-acts">
+      <button class="btn primary sm" data-act="newcreator">${ic("plus")}Add by link</button>
+      <button class="btn sm" data-act="go" data-v="discover" data-t="mine">My streamers</button>
+    </div>
+  </div>`;
+}
+function campsSoonCard(full) {
+  return `<div class="soon-card${full ? " full" : ""}">
+    <div class="soon-head">
+      <span class="soon-ic">${ic("money")}</span>
+      <div class="soon-body">
+        <span class="soon-badge">Coming soon</span>
+        <h3>${full ? "Campaigns Directory" : "Campaigns Discovery"}</h3>
+        <p>${full
+          ? "A browsable directory of paid clipping campaigns is coming soon. You can already add your own brand deal or campaign by hand with its logo, brief, hashtags, and auto-post rules."
+          : "Browse paid clipping campaigns right from PeakExe soon. Add any brand deal or campaign by hand today."}</p>
+        ${full ? `<div class="soon-feats"><span>${ic("money")}Paid per 1K views</span><span>${ic("search")}Search & filters</span><span>${ic("check")}One-tap setup</span></div>` : ""}
+      </div>
+    </div>
+    <div class="soon-acts">
+      <button class="btn primary sm" data-act="campnew">${ic("plus")}Add by hand</button>
+      <button class="btn sm" data-act="go" data-v="campaigns" data-t="mine">My campaigns</button>
+    </div>
+  </div>`;
+}
 function discoverPage() {
-  return `<div class="dz-bar"><label class="dz-search">${ic("search")}<input id="dz_q" type="search" autocomplete="off" placeholder="Search any streamer: Kai Cenat, IShowSpeed, Marlon…" aria-label="Search streamers"></label>
-      <div class="dz-tools"><span class="dz-tools" id="dz_kinds"></span><select id="dz_lang" aria-label="Language"></select></div></div>
-    <section class="dz-sec" id="dz_ressec" hidden><div class="dz-head"><h3 id="dz_resh">Results</h3></div><div id="dz_res"></div></section>
-    <section class="dz-sec" id="dz_risesec" hidden><div class="dz-head"><div><h3>${ic("bulb")}Rising now</h3><p>Your streamers' newest YouTube videos, fastest-growing first.</p></div></div><div id="dz_rise"></div></section>
-    <section class="dz-sec"><div class="dz-head"><div><h3><span class="live-dot"></span>Trending live now</h3><p>Pick one to watch.</p></div></div>
-      ${dzStage("fp_page")}<div id="dz_livesk"></div></section>
-    <section class="dz-sec"><div class="dz-head"><div><h3>All live streams</h3></div></div><div id="dz_live"></div></section>
-    <section class="dz-sec"><div class="dz-head"><div><h3>Famous streamers</h3><p>Save one and it's clipped when they go live.</p></div><div class="dz-tools" id="dz_groups"></div></div><div id="dz_fam"></div></section>`;
+  return `<section class="dz-sec" id="dz_risesec" hidden><div class="dz-head"><div><h3>${ic("bulb")}Rising now</h3><p>Your streamers' newest YouTube videos, fastest-growing first.</p></div></div><div id="dz_rise"></div></section>
+    <section class="dz-sec">${discoverSoonCard(true)}</section>`;
 }
 function discoverWire() {
-  const q = $("#dz_q"); let timer = 0, seq = 0;
-  q.value = S.dz.q;
-  q.addEventListener("input", () => {
-    clearTimeout(timer); const v = q.value.trim(), me = ++seq; S.dz.q = q.value;
-    if (v.replace(/[^a-z0-9]/gi, "").length < 2) { S.dz.res = null; return drawDiscover(); }
-    S.dz.res = "busy"; drawDiscover();
-    timer = setTimeout(async () => {
-      try { const r = await api("/api/discover/search?q=" + encodeURIComponent(v)); if (me === seq) { S.dz.res = r.results; drawDiscover(); } }
-      catch (e) { if (me === seq) { S.dz.res = {err: e.message}; drawDiscover(); } }
-    }, 350);
-  });
-  $("#dz_lang").addEventListener("change", e => { S.dz.lang = e.target.value; try { localStorage.setItem("dz_lang", S.dz.lang); } catch {} S.dz.live = null; drawDiscover(); loadDiscover(true); });
+  const q = $("#dz_q"); if (q) {
+    let timer = 0, seq = 0;
+    q.value = S.dz.q;
+    q.addEventListener("input", () => {
+      clearTimeout(timer); const v = q.value.trim(), me = ++seq; S.dz.q = q.value;
+      if (v.replace(/[^a-z0-9]/gi, "").length < 2) { S.dz.res = null; return drawDiscover(); }
+      S.dz.res = "busy"; drawDiscover();
+      timer = setTimeout(async () => {
+        try { const r = await api("/api/discover/search?q=" + encodeURIComponent(v)); if (me === seq) { S.dz.res = r.results; drawDiscover(); } }
+        catch (e) { if (me === seq) { S.dz.res = {err: e.message}; drawDiscover(); } }
+      }, 350);
+    });
+  }
+  const lang = $("#dz_lang");
+  if (lang) lang.addEventListener("change", e => { S.dz.lang = e.target.value; try { localStorage.setItem("dz_lang", S.dz.lang); } catch {} S.dz.live = null; drawDiscover(); loadDiscover(true); });
 }
 async function loadFamous() {
   try { const r = await api("/api/discover/famous"); S.dz.fam = r.streamers; S.dz.groups = r.groups; S.dz.max = r.max_live; S.dz.famAt = Date.now(); }
@@ -4091,37 +4149,19 @@ async function loadLive() {
 }
 async function loadDiscover(liveOnly) {
   clearTimeout(window._dzT);
-  await Promise.all(liveOnly ? [loadLive()] : [loadLive(), loadFamous(), loadRising()]);
+  if (!liveOnly) await loadRising();
   drawShell();
   if (S.view !== "discover") return;
   drawDiscover();
-  window._dzT = setTimeout(() => { if (S.view === "discover" && !document.hidden) loadDiscover(); }, 120000);   // live state changes; look again every 2 minutes
 }
 async function loadHomeLive() {
-  const old = t => Date.now() - (t || 0) > 120000;
-  await Promise.all([(!Array.isArray(S.dz.fam) || old(S.dz.famAt)) && loadFamous(), (!Array.isArray(S.dz.live) || old(S.dz.liveAt)) && loadLive()].filter(Boolean));
   drawShell(); drawHomeLive();
 }
 function drawHomeLive() {
   const box = $("#homeLive"); if (!box) return;
-  if (!box.querySelector("#fp_home")) box.innerHTML = `<section class="hl"><div class="dz-head"><div><h3><span class="live-dot"></span>Trending live now</h3></div>
-      <button class="btn sm" data-act="go" data-v="discover">All live streams ${ic("arrowr")}</button></div>${dzStage("fp_home")}<div class="hl-sk"></div></section>
-    <section class="hl"><div class="dz-head"><div><h3>Famous streamers</h3><p>Save one and it's clipped when they go live.</p></div>
-      <button class="btn sm" data-act="go" data-v="discover">${ic("search")}Find any streamer</button></div><div class="hl-fam"></div></section>`;
-  const ready = Array.isArray(S.dz.fam) || Array.isArray(S.dz.live), live = ready ? dzTrending() : [];
-  put(box.querySelector(".hl-sk"), !ready ? `<div class="dz-sk fp-sk"></div>` : live.length ? "" : `<div class="dz-empty">Nobody big is live right now. Save a streamer below and PeakCut clips them the moment they go live.</div>`);
-  dzFill($("#fp_home"), live);
-  put(box.querySelector(".hl-fam"), !ready ? dzSk(5, "fc-grid") : `<div class="fc-grid">${dzOffline().slice(0, 10).map(dzFamCard).join("")}</div>`);
+  put(box, `<section class="hl">${discoverSoonCard(false)}</section>`);
 }
 function drawDiscover() {
-  if (!$("#dz_fam")) return;
-  const res = S.dz.res;
-  $("#dz_ressec").hidden = !res;
-  put($("#dz_resh"), `Results for “${esc(S.dz.q.trim())}”`);
-  const resLive = Array.isArray(res) ? res.filter(r => r.live) : [], resOff = Array.isArray(res) ? res.filter(r => !r.live) : [];
-  put($("#dz_res"), !res ? "" : res === "busy" ? `<div class="dz-msg">Searching…</div>` : res.err ? `<div class="dz-msg">${esc(res.err)}</div>`
-    : !res.length ? `<div class="dz-msg">No streamer found with that name. Try their channel name as it is on Twitch or Kick.</div>`
-    : (resLive.length ? `<div class="lc-grid">${resLive.map(dzLiveCard).join("")}</div>` : "") + (resOff.length ? `<div class="fc-grid"${resLive.length ? ` style="margin-top:14px"` : ""}>${resOff.map(dzFamCard).join("")}</div>` : ""));
   const riseSec = $("#dz_risesec"), riseBox = $("#dz_rise");
   if (riseSec && riseBox) {
     const on = riseOn(), r = S.rise, vs = Array.isArray(r?.videos) ? r.videos.slice(0, 8) : [];
@@ -4131,23 +4171,6 @@ function drawDiscover() {
         : !vs.length ? `<div class="dz-empty">No new YouTube videos from your streamers in the last two weeks.</div>`
         : `<div class="lc-grid">${vs.map(riseCard).join("")}</div>`);
     }
-  }
-  put($("#dz_kinds"), [["gaming", "Gaming"], ["all", "Everything"]].map(([k, l]) => `<button class="chip${S.dz.kind === k ? " on" : ""}" data-act="dzkind" data-g="${k}">${l}</button>`).join(""));
-  const langs = S.dz.langs || {en: "English", any: "Any language"};
-  put($("#dz_lang"), Object.entries(langs).map(([k, l]) => `<option value="${k}"${S.dz.lang === k ? " selected" : ""}>${esc(l)}</option>`).join(""));
-  const lv = S.dz.live, trend = dzTrending();
-  put($("#dz_livesk"), !lv && !trend.length ? `<div class="dz-sk fp-sk"></div>` : lv?.err && !trend.length ? `<div class="dz-empty">${esc(lv.err)}</div>`
-    : !trend.length ? `<div class="dz-empty">Nobody is live in this language right now.</div>` : "");
-  dzFill($("#fp_page"), trend);
-  put($("#dz_live"), !trend.length ? (lv ? "" : dzSk(6, "lc-grid")) : `<div class="lc-grid">${trend.map(dzLiveCard).join("")}</div>`);
-  const groups = [["all", "All"], ...Object.entries(S.dz.groups || {})];
-  put($("#dz_groups"), groups.map(([k, l]) => `<button class="chip${S.dz.group === k ? " on" : ""}" data-act="dzgroup" data-g="${k}">${esc(l)}</button>`).join(""));
-  const fam = S.dz.fam;
-  if (!fam) put($("#dz_fam"), dzSk(8, "fc-grid"));
-  else if (fam.err) put($("#dz_fam"), `<div class="dz-empty">${esc(fam.err)}</div>`);
-  else {
-    const rows = dzOffline().filter(r => S.dz.group === "all" || r.group === S.dz.group);
-    put($("#dz_fam"), rows.length ? `<div class="fc-grid">${rows.map(dzFamCard).join("")}</div>` : `<div class="dz-empty">Everyone in this group is live right now. They're in Trending live now above.</div>`);
   }
 }
 async function dzFollow(b, k) {    // Trending and Live now: the same as the suggestions' +: add, then one question
@@ -4217,10 +4240,12 @@ function cpgPreview(key) {   // the preview follows the changes straight away, b
   const look = cpgLook(e);
   put(box, campPreview(LIBC, look));
   $$('.cpg-chip[data-f="logo_size"]').forEach(b => b.disabled = look.logo_pos === "full");
+  const rd = $(`[data-act="campready"][data-key="${key}"]`);
+  if (rd) rd.disabled = campNeeds(look).some(x => !x.done);
 }
 function campPage(e, u) {
-  const saved = e; e = cpgLook(e);
-  const k = esc(e.key), r = campRules(LIBC, e), need = campNeeds(saved), left = need.filter(x => !x.done);
+  e = cpgLook(e);
+  const k = esc(e.key), r = campRules(LIBC, e), need = campNeeds(e), left = need.filter(x => !x.done);
   const brand = !e.logo && e.id && Array.isArray(S.cp.rows) ? S.cp.rows.find(x => x.id === e.id) : null;
   const POS = [["tl", "Top left"], ["tc", "Top"], ["tr", "Top right"], ["bl", "Bottom left"], ["bc", "Bottom"], ["br", "Bottom right"], ["full", "Full screen"]];
   const chip = (act, f, v, label, on) => `<button type="button" class="cpg-chip${on ? " on" : ""}" data-act="${act}" data-key="${k}" ${act === "camprule" ? "data-r" : "data-f"}="${f}" data-v="${esc(v)}">${label}</button>`;
@@ -4229,7 +4254,7 @@ function campPage(e, u) {
   const nav = `<nav class="cpg-nav">
       <button data-act="cpgtab" data-k="setup" class="${S.cpgTab !== "videos" ? "on" : ""}">${ic("cog")}Setup${e.ready === false ? `<em class="need">!</em>` : ""}</button>
       <button data-act="cpgtab" data-k="videos" class="${S.cpgTab === "videos" ? "on" : ""}">${ic("film")}Videos<em>${S.jobs.filter(j => j.campaign === e.key).length}</em></button></nav>`;
-  return `<div class="cpg"><div class="cpg-wrap">${nav}<div class="cpg-main">
+  return `<div class="cpg"><button type="button" class="cpg-back" data-act="go" data-v="campaigns" data-t="mine"><span style="display:inline-grid;transform:scaleX(-1)">${ic("arrowr")}</span>My campaigns</button><div class="cpg-wrap">${nav}<div class="cpg-main">
     <div class="cpg-hd cc${e.color}"><span class="cmp-badge">${e.logo && !isMovie(e.logo) ? `<img src="${campLogoUrl(LIBC, e)}" alt="">` : esc(e.name.trim().slice(0, 1).toUpperCase())}</span>
       <div class="cpg-ht"><h2>${esc(e.name)}</h2><p>${[e.rate ? `${usd(e.rate)} per 1K views` : "", u.streamers.length ? `Used by ${u.streamers.map(x => esc(x.name)).join(", ")}` : "Not used yet", `${u.clips} clips · ${u.posted} posted`].filter(Boolean).join(" · ")}</p></div>
       <div class="cpg-acts">${e.url ? `<a class="btn sm ghost" href="${esc(e.url)}" target="_blank" rel="noopener">Brief ${ic("upright")}</a>` : ""}<button class="btn sm ghost" data-act="campedit" data-key="${k}">Edit details</button><button class="btn sm ghost" data-act="campdrop" data-key="${k}">${ic("trash")}Remove</button></div></div>
@@ -4271,17 +4296,12 @@ function drawCampView() {
   const tabs = "";
   if (v === "find") {
     const flow = campFlow();
-    box.innerHTML = `${flow ? `<div class="cf-card">${flow}</div>` : ""}<div class="cp-tools"><label class="cp-search">${ic("search")}<input id="cp_q" type="search" autocomplete="off" placeholder="Search campaigns or brands" aria-label="Search campaigns"></label>
-      <select id="cp_sort" class="cp-sort" aria-label="Sort campaigns"><option value="popular">Most popular</option><option value="rate">Highest pay</option><option value="left">Most budget left</option><option value="new">Newest</option></select>
-      <span class="cp-note" id="cp_note"></span></div><div id="cp_grid"></div>`;
-    $("#cp_q").value = S.cp.q; $("#cp_sort").value = S.cp.sort;
-    $("#cp_q").addEventListener("input", e => { S.cp.q = e.target.value; drawCampaigns(); });
-    $("#cp_sort").addEventListener("change", e => { S.cp.sort = e.target.value; drawCampaigns(); });
+    box.innerHTML = `${flow ? `<div class="cf-card">${flow}</div>` : ""}<div id="cp_grid"></div>`;
     return drawCampaigns();
   }
   if (v === "mine") {
     const U = S.mc.usage || {};
-    box.innerHTML = `<div class="mc-top"><b>${n} campaign${n === 1 ? "" : "s"}</b><button class="btn sm" data-act="campnew">${ic("plus")}Add by hand</button></div>
+    box.innerHTML = `<div class="mc-top"><b>${n} campaign${n === 1 ? "" : "s"}</b><button class="btn sm primary" data-act="campnew">${ic("plus")}Add by hand</button></div>
       ${n ? `<div class="card mc-card"><div class="scroll"><table class="mc-table">
         <tr><th>Campaign</th><th>Pay</th><th>Used by</th><th class="num">Videos</th><th class="num">Clips</th><th class="num">Posted</th><th>Status</th><th></th></tr>
         ${S.mc.list.map(e => { const u = U[e.key] || {streamers: [], videos: 0, clips: 0, posted: 0};
@@ -4292,8 +4312,8 @@ function drawCampView() {
             <td data-l="Videos" class="num">${u.videos}</td><td data-l="Clips" class="num">${u.clips}</td><td data-l="Posted" class="num">${u.posted}</td>
             <td data-l="Status">${e.ready === false ? `<span class="cmp-need">Needs setup</span>` : `<span class="mc-ok">${ic("check")}Ready</span>`}</td>
             <td class="mc-go">${ic("arrowr")}</td></tr>`; }).join("")}</table></div></div>`
-        : `<div class="empty"><img src="/brand/favicon.svg" alt=""><b>No campaigns yet</b>Find one that pays per view, add it, and set it up once.
-            <button class="btn primary" style="margin-top:12px" data-act="go" data-v="campaigns" data-t="find">${ic("search")}Find campaigns</button></div>`}`;
+        : `<div class="empty"><img src="/brand/favicon.svg" alt=""><b>No campaigns yet</b>Add a brand deal or clipping campaign by hand to attach its logo, hashtags, and rules.
+            <div class="empty-acts"><button class="btn primary" data-act="campnew">${ic("plus")}Add by hand</button><button class="btn" data-act="go" data-v="campaigns" data-t="find">${ic("search")}Find campaigns</button></div></div>`}`;
     return;
   }
   const e = S.mc.list.find(x => x.key === v);
@@ -4327,22 +4347,18 @@ function cpCard(r, forC, has) {
 function drawCampaigns() {
   const box = $("#cp_grid"); if (!box) return;
   const all = S.cp.rows;
-  if (!all) return put(box, S.cp.err ? `<div class="dz-empty">${esc(S.cp.err)}</div>` : dzSk(6, "cp-grid"));
+  if (!all || !all.length) return put(box, campsSoonCard(true));
   const q = S.cp.q.trim().toLowerCase();
   let rows = all.filter(r => !q || (r.title + " " + r.brand + " " + r.category + " " + r.about).toLowerCase().includes(q));
   const by = {rate: (a, b) => b.rate - a.rate, left: (a, b) => b.left - a.left, new: (a, b) => b.launched - a.launched}[S.cp.sort];
   if (by) rows = [...rows].sort(by);
   put($("#cp_note"), `${all.length} campaigns · paid per 1K views on ${esc(S.cp.source || "Content Rewards")}`);
-  put(box, rows.length ? `<div class="cp-grid">${rows.map(r => cpCard(r)).join("")}</div>` : `<div class="dz-empty">No campaign matches that search.</div>`);
+  put(box, rows.length ? `<div class="cp-grid">${rows.map(r => cpCard(r)).join("")}</div>` : campsSoonCard(true));
 }
-// Home: the four most popular campaigns, under the live streams
+// Home: Campaigns Discovery Coming Soon card, under Live Streamer Discovery
 function drawHomeCamps() {
   const box = $("#homeCamps"); if (!box) return;
-  const rows = S.cp.rows;
-  if (!rows && S.cp.err) return put(box, "");
-  put(box, `<section class="hl"><div class="dz-head"><div><h3>Campaigns paying now</h3><p>Paid per view.</p></div>
-      <button class="btn sm" data-act="go" data-v="campaigns">${rows ? `All ${rows.length} campaigns` : "All campaigns"} ${ic("arrowr")}</button></div>
-    ${rows ? `<div class="cp-grid cp-home">${rows.slice(0, 4).map(r => cpCard(r)).join("")}</div>` : dzSk(4, "cp-grid cp-home")}</section>`);
+  put(box, `<section class="hl">${campsSoonCard(false)}</section>`);
 }
 function cpMenu(id) {           // the creators a campaign can go to, as they are right now
   const av = c => c.profile?.pic && c.profile.channel === c.channel ? `<img class="av" src="${avatarUrl(c)}" alt="">` : `<span class="av">${esc((c.name || "?").trim().slice(0, 1).toUpperCase())}</span>`;
@@ -6092,16 +6108,25 @@ async function campSend(method, tail, body, cid) {
 function campDlg(e) {       // set a campaign up by hand, or change one
   return new Promise(res => {
     const d = $("#formdlg");
+    const preTags = (e?.hashtags || []).map(t => "#" + t).join(" ");
     d.innerHTML = `<form method="dialog" class="dlg camp"><h2>${e ? "Edit campaign" : "Add a campaign by hand"}</h2>
-      <p class="help">${e ? "Paste anything the campaign asks for into the brief. Hashtags in it are added to this campaign's posts." : "For a Clipster campaign or your own brand deal. Paste its brief; the hashtags in it go onto this campaign's posts."}</p>
+      <p class="help">${e ? "Update details below. Leave hashtags blank to extract them from the brief." : "For a Clipster campaign or your own brand deal. Paste its brief and add hashtags (or let them be extracted from the brief)."}</p>
       <label class="f">Campaign name<input id="cd_name" maxlength="120" required value="${esc(e?.name || "")}" placeholder="FaZe Flank Invitational"></label>
       <div class="fields"><label class="f">Pay per 1,000 views ($)<input id="cd_rate" type="number" step="0.01" min="0" max="1000" value="${e?.rate || ""}" placeholder="0"></label>
-        <label class="f">Campaign link<input id="cd_url" type="url" maxlength="300" value="${esc(e?.url || "")}" placeholder="https://…"></label></div>
+        <label class="f">Campaign link<input id="cd_url" type="text" inputmode="url" maxlength="300" value="${esc(e?.url || "")}" placeholder="https://…"></label></div>
+      <label class="f">Hashtags (optional)<input id="cd_tags" maxlength="300" value="${esc(preTags)}" placeholder="#brand #ad"></label>
       <label class="f">Brief<textarea id="cd_brief" rows="8" maxlength="4000" placeholder="What to clip, the hashtags, who to tag, the rules.">${esc(e?.brief || "")}</textarea></label>
       <div class="dlg-foot"><button class="btn" value="no" formnovalidate>Cancel</button><button class="btn primary" value="yes">${e ? "Save" : "Add campaign"}</button></div></form>`;
     d.onclose = () => {
       if (d.open) return;
-      const f = d.returnValue === "yes" ? {name: $("#cd_name").value, rate: $("#cd_rate").value || 0, url: $("#cd_url").value, brief: $("#cd_brief").value} : null;
+      let f = null;
+      if (d.returnValue === "yes") {
+        let url = ($("#cd_url").value || "").trim();
+        if (url && !/^https?:\/\//i.test(url) && /^[^\s/]+\.[^\s/]+/.test(url)) url = "https://" + url;
+        const tags = ($("#cd_tags").value || "").trim();
+        f = {name: $("#cd_name").value, rate: $("#cd_rate").value || 0, url, brief: $("#cd_brief").value};
+        if (tags || e) f.hashtags = tags;
+      }
       d.innerHTML = ""; res(f);
     };
     d.returnValue = "no"; d.showModal();
@@ -6674,6 +6699,10 @@ document.addEventListener("change", e => {
   schState()[k] = e.target.value; drawSchedule();
 });
 document.addEventListener("input", e => {
+  if (e.target.dataset?.mcf || e.target.dataset?.mcr) {
+    const t = e.target, k = t.dataset.key, body = t.dataset.mcf ? {[t.dataset.mcf]: t.value} : {rules: {[t.dataset.mcr]: t.value}};
+    cpgDraft(k, body); return;
+  }
   if (e.target.dataset?.live === "hook") return cdEdit("hook", e.target.textContent.slice(0, 60));
   if (e.target.matches?.("#clipdlg [data-hk]")) return cdEdit("hook", e.target.value);
   if (e.target.dataset?.tx) return cdSave("text");
@@ -6727,6 +6756,10 @@ function hbars(rows) {
 }
 function drawUsage() {
   const k = S.usage, box = $("#usage"); if (!k || !box) return;
+  const recent = (k.recent || []).slice(0, 100);
+  const recentSub = (k.calls_total || 0) > recent.length
+    ? `Showing the latest ${recent.length} of ${Number(k.calls_total).toLocaleString()} AI calls · older calls kept in records`
+    : `The latest ${recent.length} AI call${recent.length === 1 ? "" : "s"}`;
   box.innerHTML = `${k.ready ? "" : `<div class="note">${ic("warn")}<span>${S.status.user?.is_admin ? "No AI key is set, so clips are picked by loudness only. Add your key under Settings, AI." : "The AI isn't set up on this server yet, so clips are picked by loudness."}</span></div>`}
     <div class="tiles five" style="margin-top:${k.ready ? 0 : 16}px">
       <div class="tile"><i>${ic("bolt")}</i><b>${k.ready ? esc(k.provider || "Ready") : "Not set up"}</b><span>${k.ready && k.model ? esc(k.model) : "AI service"}</span></div>
@@ -6739,9 +6772,9 @@ function drawUsage() {
       <div class="card"><div class="card-head"><div><h2>What it was used for</h2><p class="sub">By kind of AI work, all time</p></div></div>${hbars(k.by_purpose || [])}</div>
       <div class="card"><div class="card-head"><div><h2>By creator</h2><p class="sub">All time</p></div></div>${hbars(k.by_creator || [])}</div>
     </div>
-    <div class="card"><div class="card-head"><div><h2>Recent AI activity</h2><p class="sub">The latest ${(k.recent || []).length} AI calls</p></div></div>
-      ${(k.recent || []).length ? `<div class="scroll"><table><tr><th>When</th><th>What</th><th>Creator</th><th>Video</th><th class="num">Tokens</th></tr>
-      ${k.recent.map(u => `<tr><td class="sub">${when(u.t)}</td><td>${esc(u.purpose)}</td><td>${esc(u.creator_name || "None")}</td><td class="sub">${esc(u.where || "")}</td><td class="num">${(u.tokens || 0).toLocaleString()}</td></tr>`).join("")}</table></div>`
+    <div class="card"><div class="card-head"><div><h2>Recent AI activity</h2><p class="sub">${recentSub}</p></div></div>
+      ${recent.length ? `<div class="scroll"><table><tr><th>When</th><th>What</th><th>Creator</th><th>Video</th><th class="num">Tokens</th></tr>
+      ${recent.map(u => `<tr><td class="sub">${when(u.t)}</td><td>${esc(u.purpose)}</td><td>${esc(u.creator_name || "None")}</td><td class="sub">${esc(u.where || "")}</td><td class="num">${(u.tokens || 0).toLocaleString()}</td></tr>`).join("")}</table></div>`
       : `<p class="help">No AI calls yet.</p>`}</div>`;
 }
 
@@ -10728,7 +10761,12 @@ document.addEventListener("click", async e => {
       finally { b.disabled = false; }
     }
     if (a === "campready") {
-      const c = creator(); await campSend("PUT", "/" + d.key, {ready: true}); toast("Campaign ready. New clips for it carry its logo and hashtags.", "ok"); return;
+      const draft = S.cpg[d.key] ? {...S.cpg[d.key]} : {};
+      if (draft.rules && !Object.keys(draft.rules).length) delete draft.rules;
+      await campSend("PUT", "/" + d.key, {...draft, ready: true});
+      delete S.cpg[d.key];
+      drawCampView();
+      toast("Campaign ready. New clips for it carry its logo and hashtags.", "ok"); return;
     }
     if (a === "campfix") {       // jump to the field that's missing
       const row = $(`.cmp-row[data-key="${d.key}"]`); if (row) row.open = true;

@@ -89,7 +89,7 @@ def summary(creator_names: dict) -> dict:
                 daily[_day(r[0])][1] += 1
         recent = [{"t": r._mapping["t"], "tokens": int(r.tokens_in) + int(r.tokens_out), "purpose": r.purpose, "where": r.place,
                    "creator_name": creator_names.get(r.creator, "") if r.creator else ""}
-                  for r in c.execute(sa.select(db.usage).where(u.user_id == uid).order_by(u.t.desc()).limit(60))]
+                  for r in c.execute(sa.select(db.usage).where(u.user_id == uid).order_by(u.t.desc()).limit(100))]
     return {**brief(), "calls_total": int(totals[0]), "tokens_total": int(totals[1]),
             "daily": [{"day": d, "tokens": daily[d][0], "calls": daily[d][1]} for d in days],
             "by_purpose": by_purpose,

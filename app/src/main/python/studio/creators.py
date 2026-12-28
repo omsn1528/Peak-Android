@@ -197,6 +197,8 @@ def _campaign(e: dict, base: dict = None):
     if not name:
         return None
     key, cid, url, thumb, logo = (str(e.get(k) or "").strip() for k in ("key", "id", "url", "thumb", "logo"))
+    if "." in url and "://" not in url and not re.search(r"\s", url):
+        url = "https://" + url
     try:
         rate = max(0.0, min(1000.0, float(e.get("rate") or 0)))
     except (TypeError, ValueError):
@@ -210,7 +212,7 @@ def _campaign(e: dict, base: dict = None):
     tags = brief_tags(brief) if tags is None else tag_list(" ".join(str(t) for t in tags) if isinstance(tags, list) else str(tags))
     return {"key": key if re.fullmatch(r"[a-z0-9]{8}", key) else secrets.token_hex(4),
             "id": cid if re.fullmatch(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", cid) else "",      # a listed campaign's id; "" when set up by hand
-            "name": name, "url": url[:300] if re.fullmatch(r"https://\S{4,296}", url) else "", "rate": round(rate, 2),
+            "name": name, "url": url[:300] if re.fullmatch(r"https?://\S{4,296}", url) else "", "rate": round(rate, 2),
             "brief": brief, "thumb": thumb if re.fullmatch(_OWN_PIC, thumb) else "", "hashtags": tags,
             "color": color if 0 <= color < COLORS else -1,          # -1: not given one yet (_fix does)
             # what this campaign puts on its clips; the logo is a file in the creator's folder, set only by an upload
@@ -306,7 +308,11 @@ def lib_add(entry: dict, base: dict = None):
     """A campaign joins My campaigns, waiting to be set up. A listed campaign already there is brought up to date
     instead (its look is kept). Returns (the campaign, hashtags it brought)."""
     lst = lib_all()
-    e = _campaign({**{k: v for k, v in entry.items() if k in ("id", "name", "url", "rate", "brief", "thumb")}, "ready": False}, base)
+    data = {k: v for k, v in entry.items() if k in ("id", "name", "url", "rate", "brief", "thumb")}
+    tags = entry.get("hashtags")
+    if (isinstance(tags, str) and tags.strip()) or (isinstance(tags, list) and any(str(t).strip() for t in tags)):
+        data["hashtags"] = tags
+    e = _campaign({**data, "ready": False}, base)
     if not e:
         raise ValueError("Give the campaign a name.")
     old = next((x for x in lst if e["id"] and x["id"] == e["id"]), None)
