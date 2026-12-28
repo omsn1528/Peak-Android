@@ -6195,33 +6195,65 @@ function drawSchedule() {
   const postRows = (pData.items || []).map(p => {
     const when = p.publish_at_ist || (p.due_at ? new Date(p.due_at * 1000).toLocaleString([], {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"}) : "Soon");
     const isRun = ["posting", "processing"].includes(p.status);
-    const stCls = ["posted", "published", "uploaded_scheduled"].includes(p.status) ? "ok" : p.status === "failed" ? "bad" : p.status === "cancelled" ? "" : "warn";
+    const isOk = ["posted", "published", "uploaded_scheduled", "uploaded_private", "uploaded_unlisted"].includes(p.status);
+    const isBad = p.status === "failed";
+    const isOff = p.status === "cancelled";
+    const stCls = isOk ? "ok" : isBad ? "bad" : isOff ? "" : "warn";
+    const accent = isOk ? "#16a34a" : isBad ? "#dc2626" : isOff ? "var(--line)" : isRun ? "#d97706" : "#2563eb";
     const stLabel = ({posting: "Posting…", processing: "Processing…", scheduled: "Scheduled", uploaded_scheduled: "Uploaded · Scheduled", uploaded_private: "Uploaded · Private", uploaded_unlisted: "Uploaded · Unlisted", posted: "Posted", published: "Published", failed: "Failed", cancelled: "Cancelled"})[p.status] || p.status;
     const viaLabel = p.via === "zernio" ? "Zernio" : "Direct";
+    const platLabel = ({youtube: "YouTube", instagram: "Instagram", tiktok: "TikTok", twitter: "X", linkedin: "LinkedIn", threads: "Threads"})[p.platform] || (p.platform || "YouTube");
     const tries = Number(p.tries || 0);
-    const evTime = p.last_event_at ? new Date(p.last_event_at * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", second: "2-digit"}) : "";
-    const statusLine = p.last_event ? `<div class="sub" style="font-size:12px;opacity:.92">${isRun ? `<i class="cw-spin" style="margin-right:4px"></i>` : ""}${esc(p.last_event)}${evTime ? ` <span style="opacity:.65">(${esc(evTime)})</span>` : ""}</div>` : "";
-    return `<div class="card" style="padding:12px;margin-bottom:8px;display:flex;flex-direction:column;gap:8px">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-        <b style="font-size:14px">${esc(p.title || "Untitled Short")}</b>
-        <div class="row" style="gap:6px;align-items:center">
+    const fmtT = ts => ts ? new Date(ts * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", second: "2-digit"}) : "";
+    const evTime = fmtT(p.last_event_at);
+    const overdue = p.status === "scheduled" && p.due_at && (Date.now() / 1000 - p.due_at > 30);
+    const bannerBg = isOk ? "rgba(22,163,74,.10)" : isBad ? "rgba(220,38,38,.10)" : isOff ? "rgba(128,128,128,.08)" : isRun ? "rgba(217,119,6,.10)" : "rgba(37,99,235,.08)";
+    const bannerText = p.last_event
+      ? p.last_event
+      : isOk ? `Upload succeeded${p.posted_at ? ` at ${fmtT(p.posted_at)}` : ""}`
+      : isBad ? "Upload failed"
+      : isOff ? "Cancelled"
+      : isRun ? "Uploading in background…"
+      : overdue ? "Due now — waiting for uploader"
+      : `Scheduled for ${when}`;
+    const meta = [
+      `${platLabel} · ${viaLabel}`,
+      p.visibility ? p.visibility : "",
+      tries > 0 ? `Tries: ${tries}/3` : "",
+      p.remote_id ? `ID: ${String(p.remote_id).slice(0, 14)}` : "",
+      evTime ? `Updated ${evTime}` : "",
+    ].filter(Boolean).join(" · ");
+    return `<div class="card" style="padding:12px 12px 12px 14px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px;border-left:4px solid ${accent}">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <div style="min-width:0;flex:1">
+          <b style="font-size:14px;line-height:1.3;display:block">${esc(p.title || "Untitled Short")}</b>
+          <div class="sub" style="margin-top:2px;font-size:12px">${esc(p.account_name || platLabel)} · ${esc(when)}</div>
+        </div>
+        <div class="row" style="gap:5px;align-items:center;flex-shrink:0">
           <span class="pill" style="font-size:11px">${esc(viaLabel)}</span>
           ${tries > 0 ? `<span class="pill warn" style="font-size:11px">Try ${tries}/3</span>` : ""}
-          <span class="pill ${stCls}">${isRun ? `<i class="cw-spin" style="margin-right:4px"></i>` : ""}${esc(stLabel)}</span>
+          <span class="pill ${stCls}" style="font-size:11px">${isRun ? `<i class="cw-spin" style="margin-right:4px"></i>` : ""}${esc(stLabel)}</span>
         </div>
       </div>
-      <div class="sub">${esc(p.account_name || p.platform || "YouTube")} · ${esc(when)}</div>
-      ${statusLine}
-      ${p.error ? `<div style="font-size:12px;color:var(--bad);background:rgba(220,38,38,.08);padding:6px 8px;border-radius:6px;word-break:break-word">${esc(p.error)}</div>` : ""}
+      <div style="background:${bannerBg};padding:7px 10px;border-radius:8px;font-size:12px;display:flex;flex-direction:column;gap:3px">
+        <div style="display:flex;align-items:center;gap:6px;font-weight:600;color:${isBad ? "var(--bad)" : isOk ? "#15803d" : "inherit"}">
+          ${isRun ? `<i class="cw-spin"></i>` : ""}<span>${esc(bannerText)}</span>
+        </div>
+        ${p.error ? `<div style="color:var(--bad);word-break:break-word;font-weight:400">${esc(p.error)}</div>` : ""}
+      </div>
+      <div class="sub" style="font-size:11px;opacity:.75">${esc(meta)}</div>
       <div class="row" style="gap:6px;flex-wrap:wrap">
         ${p.status === "scheduled" ? `<button type="button" class="btn sm primary" data-act="pnow" data-id="${esc(p.id)}">${ic("send")}Post now</button><button type="button" class="btn sm ghost" data-act="pcancel" data-id="${esc(p.id)}">Cancel</button>` : ""}
-        ${["failed", "cancelled"].includes(p.status) ? `<button type="button" class="btn sm primary" data-act="pretry" data-id="${esc(p.id)}">${ic("refresh")}Retry</button>` : ""}
+        ${isBad || isOff ? `<button type="button" class="btn sm primary" data-act="pretry" data-id="${esc(p.id)}">${ic("refresh")}Retry</button>` : ""}
+        ${isRun ? `<button type="button" class="btn sm ghost" data-act="pcancel" data-id="${esc(p.id)}">Cancel</button>` : ""}
         ${p.url ? `<a class="btn sm ghost" href="${esc(p.url)}" target="_blank" rel="noopener">${ic("upright")}Open Short</a>` : ""}
       </div>
     </div>`;
   }).join("");
   clearTimeout(S.schFast);
-  if (hasActive) S.schFast = setTimeout(() => S.view === "schedule" && !document.hidden && loadSchedule(), 5000);
+  if (hasActive || (pData.items || []).some(p => p.status === "scheduled" && p.due_at && (Date.now() / 1000 - p.due_at > -15))) {
+    S.schFast = setTimeout(() => S.view === "schedule" && !document.hidden && loadSchedule(), 4000);
+  }
 
   put(box, `<div class="sch-wrap" style="display:flex;flex-direction:column;gap:16px">
     ${ytAcc ? "" : `<div class="note" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><span><b>YouTube not connected yet.</b> Connect your channel to auto-upload into slots.</span><button type="button" class="btn sm primary" data-act="go" data-v="settings" data-t="apps">${ic("plug")}Connect YouTube</button></div>`}
@@ -10783,7 +10815,21 @@ document.addEventListener("click", async e => {
       return loadSchedule();
     }
     if (a === "pause") { await send("/api/settings", {paused:!S.overview.paused}, "PUT"); return loadOverview(); }
-    if (a === "pcancel" || a === "pretry") { await api(`/api/posts/${d.id}/${a === "pcancel" ? "cancel" : "retry"}`, {method:"POST"}); return S.view === "schedule" ? loadSchedule() : loadOverview(); }
+    if (a === "pnow" || a === "pcancel" || a === "pretry") {
+      const ep = a === "pnow" ? "now" : a === "pcancel" ? "cancel" : "retry";
+      const okMsg = a === "pnow" ? "Queued to post now!" : a === "pcancel" ? "Post cancelled." : "Queued for retry!";
+      const btn = e.target.closest("button");
+      if (btn) btn.disabled = true;
+      try {
+        await api(`/api/posts/${encodeURIComponent(d.id)}/${ep}`, {method: "POST"});
+        toast(okMsg, "ok");
+      } catch (er) {
+        toast(er.message || "Action failed.", "bad");
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+      return S.view === "schedule" ? loadSchedule() : loadOverview();
+    }
     if (a === "rspeedpick") {
       if ($("#as_rspeed")) $("#as_rspeed").value = d.v || "auto";
       $$(".rs-card").forEach(el => {

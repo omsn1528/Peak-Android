@@ -463,10 +463,13 @@ def retry(pid: str):
         if not p or p["status"] not in ("failed", "cancelled"):
             raise ValueError("Only failed or cancelled posts can be retried.")
         p.update(status="scheduled", due_at=time.time(), tries=0, error=None, paused=False,
-                 round=p.get("round", 0) + 1)
+                 round=p.get("round", 0) + 1,
+                 last_event="Queued for retry", last_event_at=time.time())
         p.pop("next_check", None)
         _save()
         _mirror(p)
+    pxlog.log("info", "posting", "retry_manual", "ok", job_id=p.get("job", ""),
+              context={"post_id": pid, "platform": p.get("platform", "")})
 
 
 def cancel(pid: str):
@@ -474,10 +477,12 @@ def cancel(pid: str):
         p = next((x for x in _mine() if x["id"] == pid), None)
         if not p:
             raise ValueError("Post not found.")
-        p["status"] = "cancelled"
-        p["paused"] = False
+        p.update(status="cancelled", paused=False,
+                 last_event="Cancelled by user", last_event_at=time.time())
         _save()
         _mirror(p)
+    pxlog.log("info", "posting", "cancel", "ok", job_id=p.get("job", ""),
+              context={"post_id": pid, "platform": p.get("platform", "")})
 
 
 def stop(pid: str):
@@ -558,10 +563,17 @@ def publish_now(pid: str):
             acc = accounts.get(p["account"])
             if acc:
                 accounts.youtube_update_status(acc, p["remote_id"], privacy="public", publish_at_utc=None)
-            p.update(status="posted", posted_at=time.time(), visibility="public", publish_at_utc=None, publish_at_ist=None)
+            p.update(status="posted", posted_at=time.time(), visibility="public", publish_at_utc=None, publish_at_ist=None,
+                     last_event="Published publicly now", last_event_at=time.time())
             _save()
             _mirror(p)
             return p
+    with _lock:
+        p = next((x for x in _mine() if x["id"] == pid), None)
+        if p:
+            p.update(last_event="Queued to post now", last_event_at=time.time(), due_at=time.time(), now=True, paused=False)
+            _save()
+            _mirror(p)
     post_now(pid)
 
 
