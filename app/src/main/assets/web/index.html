@@ -855,16 +855,38 @@ img.av{object-fit:cover}
 .selck:hover{background:var(--brand-soft)}
 .selck input{width:16px;height:16px;accent-color:var(--brand);cursor:pointer;margin:0}
 .clip.picked{border-color:var(--brand)}
-#selbar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;display:none;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;
-  max-width:calc(100vw - 24px);padding:10px 12px 10px 18px;border-radius:14px;background:#1F140D;color:#FFF4EA;font-size:14px;border:1px solid rgba(255,178,122,.25)}
+#selbar{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;display:none;flex-direction:column;gap:10px;
+  width:calc(100vw - 20px);max-width:560px;padding:12px;border-radius:18px;background:rgba(24,18,14,.96);color:#FFF4EA;font-size:13.5px;
+  border:1px solid rgba(255,178,122,.24);box-shadow:0 12px 32px rgba(0,0,0,.42);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 #selbar.on{display:flex}
-#selbar b{font-weight:700;margin-right:6px}
-#selbar .btn{background:transparent;color:#FFF4EA;border-color:rgba(255,244,234,.25)}
-#selbar .btn:hover{background:rgba(255,244,234,.1)}
-#selbar .btn.primary{background:var(--brand);color:#1F140D;border-color:var(--brand)}
-#selbar .btn.primary:hover{background:#FFA25C}
-#selbar .btn.danger{color:#FF9A8F;border-color:rgba(255,154,143,.45)}
-#selbar .btn.danger:hover{background:rgba(255,154,143,.14)}
+.selbar-top{display:flex;align-items:center;gap:8px;min-width:0}
+.selbar-count{font-weight:700;font-size:14px;color:#FFF4EA;white-space:nowrap}
+.selbar-top .selbar-all{margin-left:auto;min-height:32px;padding:0 11px;font-size:12.5px;font-weight:600;border-radius:999px;background:rgba(255,244,234,.1);border:1px solid rgba(255,244,234,.2);color:#FFF4EA;cursor:pointer;white-space:nowrap}
+.selbar-top .selbar-all:hover{background:rgba(255,244,234,.18)}
+.selbar-top .selbar-x{width:32px;height:32px;border-radius:999px;border:0;background:rgba(255,244,234,.1);color:#FFF4EA;display:grid;place-items:center;cursor:pointer;flex:none}
+.selbar-top .selbar-x svg{width:15px;height:15px}
+.selbar-top .selbar-x:hover{background:rgba(255,244,234,.2)}
+.selbar-acts{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) auto;gap:8px}
+#selbar .selbar-acts .btn{width:100%;min-height:40px;height:40px;padding:0 10px;border-radius:11px;font-size:13px;font-weight:600;justify-content:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:rgba(255,244,234,.08);color:#FFF4EA;border:1px solid rgba(255,244,234,.2)}
+#selbar .selbar-acts .btn svg{width:15px;height:15px;flex:none}
+#selbar .selbar-acts .btn:hover:not(:disabled){background:rgba(255,244,234,.15)}
+#selbar .selbar-acts .btn:disabled{opacity:.42;cursor:not-allowed}
+#selbar .selbar-acts .btn.primary{background:var(--brand);color:#1F140D;border-color:var(--brand);font-weight:700}
+#selbar .selbar-acts .btn.primary:hover:not(:disabled){background:#FFA25C}
+#selbar .selbar-acts .btn.danger{color:#FF9A8F;border-color:rgba(255,154,143,.45);background:rgba(255,100,85,.12)}
+#selbar .selbar-acts .btn.danger:hover:not(:disabled){background:rgba(255,100,85,.22)}
+body:has(#selbar.on) #jobs,body.has-selbar #jobs{padding-bottom:132px}
+@media (max-width:420px){
+  #selbar{width:calc(100vw - 16px);bottom:calc(10px + env(safe-area-inset-bottom,0px));padding:10px;border-radius:16px}
+  #selbar .selbar-acts .btn{font-size:12.5px;padding:0 8px}
+}
+@media (min-width:720px){
+  #selbar{width:auto;max-width:calc(100vw - 32px);flex-direction:row;align-items:center;gap:14px;padding:10px 14px}
+  .selbar-top{flex:none}
+  .selbar-top .selbar-all{margin-left:4px}
+  .selbar-acts{display:inline-flex;align-items:center;gap:8px}
+  #selbar .selbar-acts .btn{width:auto;padding:0 14px}
+}
 .danger-card{border-color:#F3C9C4}
 .danger-card h2{color:var(--bad)}
 .clip-foot{display:flex;gap:2px;align-items:center;margin-top:auto;padding-top:8px;min-width:0}
@@ -4533,7 +4555,7 @@ function fromPath(path) {
   if (/^\/app\/settings\/templates\/?$/.test(path)) return ["styles"];        // where Styles used to be
   const sty = path.match(/^\/app\/styles(?:\/([\w-]{1,40}))?\/?$/);       // the list, a new style, or one being edited
   if (sty) return ["styles", sty[1] || ""];
-  const st = path.match(/^\/app\/settings(?:\/(ai|profile|security|apps|speech|storage|music|updates|logs|feedback))?\/?$/);
+  const st = path.match(/^\/app\/settings(?:\/(ai|profile|security|apps|autostyle|speech|storage|music|dataflow|updates|logs|feedback))?\/?$/);
   if (st) return ["settings", st[1] || null];
   if (/^\/app\/live\/mine\/?$/.test(path)) return ["discover", "mine"];
   const cpm = path.match(/^\/app\/campaigns\/([\w-]{1,40})\/?$/);
@@ -4677,14 +4699,38 @@ function saveAllComposerPrefs() {
   const alwaysOn = $("#o_autoupload") ? $("#o_autoupload").checked : ud.always_on;
   saveUploadDefaults(upMode, rr, alwaysOn, rem ? spd : 1.1, rem);
   const prev = loadUserPrefs();
+  const autoCountOn = $("#o_auto_count") ? $("#o_auto_count").value !== "0" : (prev.auto_count !== false);
+  const autoLenOn = $("#o_auto_len") ? $("#o_auto_len").value !== "0" : (prev.auto_len !== false);
+  const scoreOn = $("#o_score_on") ? $("#o_score_on").value === "1" : (prev.score_on === true);
+  const readPos = (sel, fallback) => {
+    const el = $(sel);
+    if (!el) return fallback;
+    const raw = String(el.value ?? "").trim();
+    if (raw === "") return fallback;
+    const num = Number(raw);
+    return Number.isFinite(num) && num > 0 ? num : fallback;
+  };
+  const readScore = (sel, fallback) => {
+    const el = $(sel);
+    if (!el) return fallback;
+    const raw = String(el.value ?? "").trim();
+    if (raw === "") return fallback;
+    const num = Number(raw);
+    return Number.isFinite(num) ? num : fallback;
+  };
+  const safeMax = Math.min(50, Math.max(1, Math.round(readPos("#o_max", autoCountOn ? (prev.max_clips ?? 5) : 5))));
+  const safeMinLen = Math.min(175, Math.max(5, Math.round(readPos("#o_min", autoLenOn ? (prev.min_len ?? 30) : 30))));
+  const rawMaxLen = Math.min(180, Math.max(10, Math.round(readPos("#o_maxlen", autoLenOn ? (prev.max_len ?? 60) : 60))));
+  const safeMaxLen = Math.min(180, Math.max(safeMinLen + 5, rawMaxLen));
+  const safeScore = Math.min(100, Math.max(0, Math.round(readScore("#o_min_score", scoreOn ? 80 : (prev.min_score ?? 80)))));
   saveUserPrefs({
-    auto_count: $("#o_auto_count") ? $("#o_auto_count").value !== "0" : (prev.auto_count !== false),
-    max_clips: $("#o_max")?.value ? Math.min(50, Math.max(1, Number($("#o_max").value))) : (prev.max_clips ?? 5),
-    auto_len: $("#o_auto_len") ? $("#o_auto_len").value !== "0" : (prev.auto_len !== false),
-    min_len: $("#o_min")?.value ? Math.min(180, Math.max(5, Number($("#o_min").value))) : (prev.min_len ?? 30),
-    max_len: $("#o_maxlen")?.value ? Math.min(180, Math.max(10, Number($("#o_maxlen").value))) : (prev.max_len ?? 60),
-    score_on: $("#o_score_on") ? $("#o_score_on").value === "1" : (prev.score_on === true),
-    min_score: $("#o_min_score")?.value !== undefined && $("#o_min_score")?.value !== "" ? Math.min(100, Math.max(0, Number($("#o_min_score").value))) : (prev.min_score ?? 80),
+    auto_count: autoCountOn,
+    max_clips: safeMax,
+    auto_len: autoLenOn,
+    min_len: safeMinLen,
+    max_len: safeMaxLen,
+    score_on: scoreOn,
+    min_score: safeScore,
     tpl: $("#o_tpl")?.value || prev.tpl || "auto",
     translate_on: trOn,
     translate_captions: trOn,
@@ -4873,6 +4919,20 @@ document.addEventListener("change", e => {
     saveAllComposerPrefs();
   }
   if (["o_lang", "o_quality", "o_max", "o_min", "o_maxlen", "o_min_score", "o_auto_count", "o_auto_len", "o_score_on", "o_captions", "o_tpl", "o_music_mode", "o_hook", "o_desc"].includes(e.target.id)) {
+    if (e.target.id === "o_max") {
+      const r = String(e.target.value ?? "").trim(), v = Number(r);
+      e.target.value = String(r !== "" && Number.isFinite(v) && v > 0 ? Math.min(50, Math.max(1, Math.round(v))) : 5);
+    } else if (e.target.id === "o_min" || e.target.id === "o_maxlen") {
+      const rMin = String($("#o_min")?.value ?? "").trim(), vMin = Number(rMin);
+      const rMax = String($("#o_maxlen")?.value ?? "").trim(), vMax = Number(rMax);
+      const sMin = rMin !== "" && Number.isFinite(vMin) && vMin > 0 ? Math.min(175, Math.max(5, Math.round(vMin))) : 30;
+      const sMax = Math.min(180, Math.max(sMin + 5, rMax !== "" && Number.isFinite(vMax) && vMax > 0 ? Math.min(180, Math.max(10, Math.round(vMax))) : 60));
+      if ($("#o_min")) $("#o_min").value = String(sMin);
+      if ($("#o_maxlen")) $("#o_maxlen").value = String(sMax);
+    } else if (e.target.id === "o_min_score") {
+      const r = String(e.target.value ?? "").trim(), v = Number(r);
+      e.target.value = String(r !== "" && Number.isFinite(v) ? Math.min(100, Math.max(0, Math.round(v))) : 80);
+    }
     saveAllComposerPrefs();
   }
 });
@@ -4892,6 +4952,10 @@ document.addEventListener("click", e => {
     if (inp) inp.value = v;
     syncComposerChoices();
     saveAllComposerPrefs();
+    if (e.target.tagName !== "INPUT" && p2.tagName === "LABEL") {
+      const target = p2.querySelector('input[type="number"]');
+      if (target) target.focus({preventScroll: true});
+    }
     return;
   }
   const tp = e.target.closest?.("[data-tpl-pick]");
@@ -5081,17 +5145,22 @@ function hqNote() {
 }
 const langItems = () => [{v: "", label: "Auto (as spoken)", icon: "chat"}, ...Object.entries(S.status.cap_langs || {}).map(([k, l]) => ({v: k, label: l, icon: "chat"}))];
 function jobOptions() {
-  const n = id => { const v = $(id)?.value ?? ""; return v === "" ? null : Number(v); };     // a streamer's page has no options here
+  const n = id => { const v = String($(id)?.value ?? "").trim(); if (v === "") return null; const num = Number(v); return Number.isFinite(num) ? num : null; };     // a streamer's page has no options here
   const autoCount = $("#o_auto_count") ? $("#o_auto_count").value !== "0" : false;
   const autoLen = $("#o_auto_len") ? $("#o_auto_len").value !== "0" : false;
   const scoreOn = $("#o_score_on") ? $("#o_score_on").value === "1" : false;
+  const rawMax = n("#o_max"), rawMinL = n("#o_min"), rawMaxL = n("#o_maxlen"), rawScore = n("#o_min_score");
+  const safeMax = rawMax !== null && rawMax > 0 ? Math.min(50, Math.max(1, Math.round(rawMax))) : 5;
+  const safeMinL = rawMinL !== null && rawMinL > 0 ? Math.min(175, Math.max(5, Math.round(rawMinL))) : 30;
+  const safeMaxL = Math.min(180, Math.max(safeMinL + 5, rawMaxL !== null && rawMaxL > 0 ? Math.min(180, Math.max(10, Math.round(rawMaxL))) : 60));
+  const safeScore = rawScore !== null ? Math.min(100, Math.max(0, Math.round(rawScore))) : 80;
   const o = {
     auto_count: autoCount,
-    max_clips: autoCount ? null : n("#o_max"),
+    max_clips: autoCount ? null : safeMax,
     auto_len: autoLen,
-    min_len: autoLen ? null : n("#o_min"),
-    max_len: autoLen ? null : n("#o_maxlen"),
-    min_score: scoreOn ? Math.min(100, Math.max(0, Number($("#o_min_score")?.value ?? 80))) : 0,
+    min_len: autoLen ? null : safeMinL,
+    max_len: autoLen ? null : safeMaxL,
+    min_score: scoreOn ? safeScore : 0,
   };
   if ($("#o_quality")?.value) o.quality = Number($("#o_quality").value);
   if ($("#o_tpl")?.value) o.template = $("#o_tpl").value;
@@ -5961,7 +6030,11 @@ setInterval(() => {
     const cap = Math.min(0.985, t + 0.1);
     const next = cur < t ? cur + (t - cur) * 0.25 : cur + (cap - cur) * 0.012;
     S.prog[id] = Math.min(0.995, Math.max(cur, next));
-    el.style.width = (S.prog[id] * 100).toFixed(1) + "%";
+    const idx = Number(el.dataset.stepIdx);
+    const localPct = Number.isFinite(idx)
+      ? Math.max(12, Math.min(96, ((S.prog[id] - idx * 0.25) / 0.25) * 100))
+      : S.prog[id] * 100;
+    el.style.width = localPct.toFixed(1) + "%";
     const pp = $(`[data-pp="${CSS.escape(id)}"]`); if (pp) pp.textContent = Math.floor(S.prog[id] * 100);
   });
 }, 250);
@@ -6016,7 +6089,7 @@ function jobProgHtml(j) {
       ${JOB_STEPS.map(([k, lbl], i) => {
         const isDone = i < activeIdx, isAct = i === activeIdx;
         return `<div class="jstep${isDone ? " done" : isAct ? " active" : ""}" role="listitem">
-          <div class="jstep-bar"><i ${isAct ? `data-pj="${esc(j.id)}" data-pt="${j.progress || 0}"` : ""} style="width:${segFill(i).toFixed(1)}%"></i></div>
+          <div class="jstep-bar"><i ${isAct ? `data-pj="${esc(j.id)}" data-pt="${j.progress || 0}" data-step-idx="${i}"` : ""} style="width:${segFill(i).toFixed(1)}%"></i></div>
           <div class="jstep-lbl">${isDone ? `<span class="jstep-ck">${ic("check")}</span>` : ""}${lbl}</div>
         </div>`;
       }).join("")}
@@ -6081,6 +6154,10 @@ function selClips() {          // every finished clip the selection covers, for 
   clipsSel.forEach(([j, c]) => { if (jobOf(j)?.clips.find(x => x.id === c)?.status === "done") out.set(j + "." + c, 1); });
   return [...out.keys()];
 }
+function selVisibleJobs() {
+  const cid = creatorId();
+  return (cid ? S.jobs.filter(j => j.creator === cid) : S.jobs).filter(j => !["queued", "running", "live"].includes(j.status));
+}
 function drawSelBar() {
   let bar = $("#selbar");
   if (!bar) { bar = document.createElement("div"); bar.id = "selbar"; bar.setAttribute("role", "toolbar"); bar.setAttribute("aria-label", "Selected items"); document.body.append(bar); }
@@ -6089,14 +6166,22 @@ function drawSelBar() {
     if (!j || (p[0] === "c" && !j.clips.some(c => c.id === p[2]))) sel().delete(k);
   }
   const n = sel().size, dl = selClips().length, shown = $("#jobs");
-  bar.classList.toggle("on", n > 0 && !!shown);
-  if (!n) return;
-  put(bar, `<b>${n} selected</b>
-    <button class="btn sm" data-act="selall">Select all</button>
-    <button class="btn sm primary" data-act="seldl" ${dl ? "" : "disabled"}>${ic("down")}Download${dl ? ` ${dl} clip${dl === 1 ? "" : "s"}` : ""}</button>
-    <button class="btn sm" data-act="selpost" ${dl ? "" : "disabled"} style="background:rgba(255,107,38,.2);color:#FFB27A;border-color:rgba(255,107,38,.5)">${ic("send")}Post selected clips${dl ? ` (${dl})` : ""}</button>
-    <button class="btn sm danger" data-act="seldel">${ic("trash")}Delete</button>
-    <button class="btn sm" data-act="selclear">Cancel</button>`);
+  const open = n > 0 && !!shown;
+  bar.classList.toggle("on", open);
+  document.body.classList.toggle("has-selbar", open);
+  if (!open) return;
+  const vis = selVisibleJobs();
+  const allPicked = vis.length > 0 && vis.every(j => sel().has("j:" + j.id));
+  put(bar, `<div class="selbar-top">
+      <b class="selbar-count">${n} selected</b>
+      <button type="button" class="selbar-all" data-act="selall">${allPicked ? "Deselect all" : "Select all"}</button>
+      <button type="button" class="selbar-x" data-act="selclear" aria-label="Clear selection" title="Cancel">${ic("x")}</button>
+    </div>
+    <div class="selbar-acts">
+      <button type="button" class="btn primary" data-act="selpost" ${dl ? "" : "disabled"}>${ic("send")}Post${dl ? ` (${dl})` : ""}</button>
+      <button type="button" class="btn" data-act="seldl" ${dl ? "" : "disabled"}>${ic("down")}Download</button>
+      <button type="button" class="btn danger" data-act="seldel">${ic("trash")}Delete</button>
+    </div>`);
 }
 function zipDownload(ids) {
   if (!ids.length) return toast("None of those clips are ready to download yet.");
@@ -7910,10 +7995,15 @@ function aiHints() {
   $("#ai_basewrap").hidden = pv.id !== "custom" && !(same && k.base_url);
   fillAiModelSelect((S.aiModels && S.aiModels[pv.id]) || []);
 }
-async function drawSettings() {
+async function drawSettings(opts) {
   const box = $("#sform"); if (!box) return;
+  const seq = S._setSeq = (S._setSeq || 0) + 1;
   const tabs = setTabs();
   const tab = tabs.some(x => x[0] === S.stab) ? S.stab : "", me = S.status.user;
+  const mainEl = $("#main") || $("main") || document.scrollingElement;
+  const sameTab = !!tab && box.dataset.tab === tab && !!$("#setbody");
+  const keepY = sameTab && mainEl ? mainEl.scrollTop : 0;
+  box.dataset.tab = tab || "";
   if (!tab) {
     const listHtml = tabs.map(([k, l, i, h, badge, bcls]) => `<a href="${pathFor("settings", k)}" class="set-item" data-act="settab" data-k="${k}">
       <span class="set-item-ic">${ic(i)}</span>
@@ -7928,18 +8018,21 @@ async function drawSettings() {
     return;
   }
   const activeTabMeta = tabs.find(x => x[0] === tab) || tabs[0];
-  box.innerHTML = `<div class="set-page">
-    <div class="set-det-head">
-      <button type="button" class="set-back" data-act="setback" aria-label="Back to Settings" title="Back to Settings"><span style="display:inline-grid;transform:scaleX(-1)">${ic("arrowr")}</span></button>
-      <div class="set-det-titles"><h2>${esc(activeTabMeta[1])}</h2><p>${esc(activeTabMeta[3])}</p></div>
-      <span class="set-det-ic">${ic(activeTabMeta[2])}</span>
-    </div>
-    <div class="set-body" id="setbody"><div class="set-load">Loading…</div></div>
-  </div>`;
+  if (!sameTab) {
+    box.innerHTML = `<div class="set-page">
+      <div class="set-det-head">
+        <button type="button" class="set-back" data-act="setback" aria-label="Back to Settings" title="Back to Settings"><span style="display:inline-grid;transform:scaleX(-1)">${ic("arrowr")}</span></button>
+        <div class="set-det-titles"><h2>${esc(activeTabMeta[1])}</h2><p>${esc(activeTabMeta[3])}</p></div>
+        <span class="set-det-ic">${ic(activeTabMeta[2])}</span>
+      </div>
+      <div class="set-body" id="setbody"><div class="set-load">Loading…</div></div>
+    </div>`;
+  }
   const body = $("#setbody");
   try {
     if (tab === "ai") {
       const k = S.ai = await api("/api/ai");
+      if (seq !== S._setSeq) return;
       body.innerHTML = `<div class="set-hero"><span class="set-hero-ic">${ic("bolt")}</span><span class="set-hero-t"><b>Powerful AI Editing</b><small>Add your AI key to let PeakExe pick the best moments and write clean captions.</small></span></div>
         <section class="set-sec"><h2>Choose Provider</h2><p class="help">Select your preferred AI provider</p>
           <div class="ai-form">
@@ -7982,6 +8075,7 @@ async function drawSettings() {
     }
     if (tab === "speech") {
       const r = await api("/api/speech");
+      if (seq !== S._setSeq) return;
       body.innerHTML = `<section class="set-sec"><h2>Speech models</h2><p class="help">PeakCut writes down what is said in a video with a speech model that runs on this computer, one per language. English is always here. Add another language to clip videos spoken in it, then choose that language when adding a video, or on a creator's Setup.</p>
         <div class="speech-list">${r.models.map(m => `<div class="speech-row"><div class="speech-info"><b>${esc(langName(m.lang))}</b><span class="sub">${esc(m.size_mb)} MB · ${esc(m.credit)}</span>
             ${m.state === "downloading" ? `<div class="bar"><i style="width:${m.percent}%"></i></div>` : ""}${m.error && m.state === "missing" ? `<span class="sub" style="color:var(--bad)">The last download failed. Check the internet connection and try again.</span>` : ""}</div>
@@ -8015,6 +8109,7 @@ async function drawSettings() {
     }
     if (tab === "storage") {
       const s = S.stor = await api("/api/storage");
+      if (seq !== S._setSeq) return;
       const usedPct = s.total_gb ? Math.min(100, Math.max(1, 100 * (s.total_gb - s.free_gb) / s.total_gb)) : 0;
       const gb = n => `${Number(n).toLocaleString(undefined, {maximumFractionDigits: 1})} GB`;
       body.innerHTML = `<section class="set-sec"><h2>Storage</h2><p class="help">Everything PeakCut keeps is in one folder: your videos, clips, recordings, creators and settings. You can open it, back it up, or move it to a drive with more room.</p>
@@ -8053,6 +8148,7 @@ async function drawSettings() {
         intensity: "medium", use_ai: true, render_speed: "auto"
       };
       const cfg = Object.assign({}, defAs, await api("/api/autostyle").catch(() => ({})));
+      if (seq !== S._setSeq) return;
       const hw = cfg.hardware || {};
       const mPct = Math.round((Number(cfg.music_volume ?? 0.16)) * 100);
       const sPct = Math.round((Number(cfg.sfx_volume ?? 0.45)) * 100);
@@ -8129,6 +8225,7 @@ async function drawSettings() {
     }
     if (tab === "music") {
       const r = await api("/api/music/tracks");
+      if (seq !== S._setSeq) return;
       S.musicTracks = r.tracks || []; S.musicMoods = r.moods || {};
       const moods = Object.entries(S.musicMoods);
       const groups = (r.mood_groups && r.mood_groups.length)
@@ -8179,6 +8276,7 @@ async function drawSettings() {
     }
     if (tab === "logs") {
       const res = await api("/api/logs?limit=100");
+      if (seq !== S._setSeq) return;
       const st = res.stats || {};
       const evs = res.events || [];
       const kb = ((st.db_bytes || 0) / 1024).toFixed(1);
@@ -8350,8 +8448,17 @@ async function drawSettings() {
       const ig = '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><radialGradient id="pcIgGrad" cx="28%" cy="108%" r="140%"><stop offset="0" stop-color="#FFDD55"/><stop offset=".1" stop-color="#FFDD55"/><stop offset=".5" stop-color="#FF543E"/><stop offset=".7" stop-color="#C837AB"/><stop offset="1" stop-color="#3771C8"/></radialGradient></defs><path fill="url(#pcIgGrad)" d="M12 2.16c3.2 0 3.58.01 4.85.07 1.17.05 1.8.25 2.23.41.56.22.96.48 1.38.9.42.42.68.82.9 1.38.16.42.36 1.06.41 2.23.06 1.27.07 1.65.07 4.85s-.01 3.58-.07 4.85c-.05 1.17-.25 1.8-.41 2.23a3.7 3.7 0 0 1-.9 1.38c-.42.42-.82.68-1.38.9-.42.16-1.06.36-2.23.41-1.27.06-1.65.07-4.85.07s-3.58-.01-4.85-.07c-1.17-.05-1.8-.25-2.23-.41a3.7 3.7 0 0 1-1.38-.9 3.7 3.7 0 0 1-.9-1.38c-.16-.42-.36-1.06-.41-2.23C2.17 15.58 2.16 15.2 2.16 12s.01-3.58.07-4.85c.05-1.17.25-1.8.41-2.23.22-.56.48-.96.9-1.38.42-.42.82-.68 1.38-.9.42-.16 1.06-.36 2.23-.41C8.42 2.17 8.8 2.16 12 2.16zM12 5.84a6.16 6.16 0 1 0 0 12.32 6.16 6.16 0 0 0 0-12.32zm0 10.16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.4-11.85a1.44 1.44 0 1 0 0 2.88 1.44 1.44 0 0 0 0-2.88z"/></svg>';
       const tt = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#25F4EE" transform="translate(-.7 -.7)" d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.3 0 .59.04.86.13v-3.5a6.37 6.37 0 0 0-.86-.05A6.34 6.34 0 0 0 3.15 15.7a6.34 6.34 0 0 0 10.86 4.43 6.3 6.3 0 0 0 1.81-4.43V8.73a8.2 8.2 0 0 0 4.77 1.52V6.8a4.85 4.85 0 0 1-1-.11z"/><path fill="#FE2C55" transform="translate(.7 .7)" d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.3 0 .59.04.86.13v-3.5a6.37 6.37 0 0 0-.86-.05A6.34 6.34 0 0 0 3.15 15.7a6.34 6.34 0 0 0 10.86 4.43 6.3 6.3 0 0 0 1.81-4.43V8.73a8.2 8.2 0 0 0 4.77 1.52V6.8a4.85 4.85 0 0 1-1-.11z"/><path fill="#000" d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.3 0 .59.04.86.13v-3.5a6.37 6.37 0 0 0-.86-.05A6.34 6.34 0 0 0 3.15 15.7a6.34 6.34 0 0 0 10.86 4.43 6.3 6.3 0 0 0 1.81-4.43V8.73a8.2 8.2 0 0 0 4.77 1.52V6.8a4.85 4.85 0 0 1-1-.11z"/></svg>';
       const ok = S.status.connect || {}, admin = me?.is_admin;
-      const setup = admin ? await api("/api/apps").catch(() => null) : null;
-      const zn = S.status.zernio ? await api("/api/zernio").catch(() => null) : null;
+      const useCache = sameTab && !opts?.refreshApps && !!S._appsCache;
+      if (!useCache) {
+        const [setup, zn, ytc] = await Promise.all([
+          admin ? api("/api/apps").catch(() => null) : Promise.resolve(null),
+          S.status.zernio ? api("/api/zernio").catch(() => null) : Promise.resolve(null),
+          api("/api/youtube-cookies").catch(() => null),
+        ]);
+        if (seq !== S._setSeq) return;
+        S._appsCache = {setup, zn, ytc};
+      }
+      const {setup, zn, ytc} = S._appsCache;
       const GUIDE = {
         youtube: ["https://console.cloud.google.com/apis/credentials", "Google Cloud",
           ["Create a project and turn on <b>YouTube Data API v3</b>.", "Create an <b>OAuth client ID</b> of type <b>Web application</b>.",
@@ -8437,12 +8544,19 @@ async function drawSettings() {
           ${card("threads", "Threads", schPlat("threads", true), "#000", "Video posts on your profile")}
         </div>
         <div class="sec-priv-card">${ic("check")}<div><b>Security &amp; Privacy</b><p>PeakExe never asks for or stores your social account passwords. API keys and OAuth tokens are securely stored and used only for publishing.</p></div></div>
-      </section>${await ytCookiesCard(yt)}`;
+      </section>${renderYtCookiesCard(yt, ytc)}`;
     }
-  } catch (e) { body.innerHTML = `<div class="set-load">${esc(e.message)}</div>`; }
+  } catch (e) {
+    if (seq !== S._setSeq) return;
+    body.innerHTML = `<div class="set-load">${esc(e.message)}</div>`;
+  }
+  if (seq !== S._setSeq) return;
+  if (sameTab && mainEl) {
+    mainEl.scrollTop = keepY;
+    requestAnimationFrame(() => { if (seq === S._setSeq) mainEl.scrollTop = keepY; });
+  }
 }
-async function ytCookiesCard(logo) {
-  const st = await api("/api/youtube-cookies").catch(() => null);
+function renderYtCookiesCard(logo, st) {
   if (!st) return "";
   const open = S.setupOpen === "ytdl";
   const act = `<button class="btn sm ${st.saved ? "ghost" : "primary"}" data-act="appsetup" data-p="ytdl">${ic("cog")}${st.saved ? "Replace" : "Add cookies"}</button>`
@@ -8458,6 +8572,10 @@ async function ytCookiesCard(logo) {
     <div class="apps"><div class="appcard"><div class="apphead"><span class="applogo">${logo}</span>
     <div class="apptx"><b>YouTube cookies</b><span>${st.saved ? `Saved ${esc(new Date(st.updated * 1000).toLocaleString())}. Used for every YouTube link.` : "None saved."}</span></div>
     <div class="appact">${act}</div></div>${panel}</div></div></section>`;
+}
+async function ytCookiesCard(logo) {
+  const st = await api("/api/youtube-cookies").catch(() => null);
+  return renderYtCookiesCard(logo, st);
 }
 async function openIgCodeDlg() {
   const dlg = $("#dlg");
@@ -11062,8 +11180,13 @@ document.addEventListener("click", async e => {
     if (a === "selpost") {
       const clips = selClips();
       if (!clips.length) return toast("No finished clips selected to post.", "bad");
-      const hasAccounts = (S.accounts || []).length > 0;
-      if (!hasAccounts) return toast("No connected accounts found. Connect an account in Settings.", "bad");
+      if ((S.accounts || []).length === 0) {
+        toast("No connected accounts found. Connect an account in Settings.", "bad");
+        if (await ask("Connect an account first?", "You need at least one connected social account before posting clips. Open Settings → Connections now?", "Open Settings", false)) {
+          go("settings", "apps");
+        }
+        return;
+      }
       const count = clips.length;
       if (!await ask("Post selected clips?", `Queue ${count} selected clip${count === 1 ? "" : "s"} for upload using your default schedule/upload settings?`, "Post clips", false)) return;
       toast(`Queueing ${count} clip${count === 1 ? "" : "s"} for upload…`, "ok");
@@ -11072,7 +11195,8 @@ document.addEventListener("click", async e => {
         const r = await send("/api/bulk/post", {clips, mode: def.mode});
         sel().clear(); await tick(); render();
         if (r.queued) {
-          toast(`Queued ${r.clips} clip${r.clips === 1 ? "" : "s"} (${r.queued} post${r.queued === 1 ? "" : "s"}) with default upload settings!`, "ok");
+          const nClips = r.clips ?? count;
+          toast(`Queued ${nClips} clip${nClips === 1 ? "" : "s"} (${r.queued} post${r.queued === 1 ? "" : "s"}) with default upload settings!`, "ok");
         } else {
           toast(r.skipped ? `No new posts queued (${r.skipped} were already queued or skipped).` : "No posts were queued.", "bad");
         }
@@ -11083,8 +11207,10 @@ document.addEventListener("click", async e => {
     }
     if (a === "selclear") { sel().clear(); return render(); }
     if (a === "selall") {
-      const cid = creatorId();
-      (cid ? S.jobs.filter(j => j.creator === cid) : S.jobs).forEach(j => { if (!["queued", "running", "live"].includes(j.status)) { sel().add("j:" + j.id); j.clips.forEach(c => sel().delete(`c:${j.id}:${c.id}`)); } });
+      const vis = selVisibleJobs();
+      const allPicked = vis.length > 0 && vis.every(j => sel().has("j:" + j.id));
+      if (allPicked) sel().clear();
+      else vis.forEach(j => { sel().add("j:" + j.id); j.clips.forEach(c => sel().delete(`c:${j.id}:${c.id}`)); });
       return render();
     }
     if (a === "seldel") {
@@ -11435,7 +11561,7 @@ document.addEventListener("click", async e => {
       b.disabled = true; b.textContent = "Checking…"; S.znErr = "";
       try {
         const r = await send("/api/zernio", {key: k}, "PUT");
-        S.setupOpen = "-zernio"; S.znErr = ""; await tick();
+        S._appsCache = null; S.setupOpen = "-zernio"; S.znErr = ""; await tick();
         toast(r.accounts ? `Saved. ${r.accounts} account${r.accounts === 1 ? "" : "s"} ready to post to.` : "Saved. Connect accounts on Zernio and tap Sync.", "ok");
       } catch (er) {
         S.znErr = er.message || "Could not connect Zernio.";
@@ -11449,7 +11575,7 @@ document.addEventListener("click", async e => {
       const prevHtml = b.innerHTML;
       b.disabled = true; b.textContent = "Syncing…"; S.znErr = "";
       try {
-        const r = await send("/api/zernio/sync", {}); await tick();
+        const r = await send("/api/zernio/sync", {}); S._appsCache = null; await tick();
         toast(`${r.accounts || 0} Zernio account${r.accounts === 1 ? "" : "s"} ready.`, "ok");
       } catch (er) {
         S.znErr = er.message || "Could not sync Zernio accounts.";
@@ -11463,7 +11589,7 @@ document.addEventListener("click", async e => {
       if (!await ask("Disconnect Zernio?", "Its accounts leave PeakExe too, and posts still waiting for them will fail.", "Disconnect", true)) return;
       S.znErr = "";
       try {
-        await api("/api/zernio", {method: "DELETE"}); S.setupOpen = ""; await tick();
+        await api("/api/zernio", {method: "DELETE"}); S._appsCache = null; S.setupOpen = ""; await tick();
         toast("Zernio disconnected.", "ok");
       } catch (er) {
         S.znErr = er.message || "Could not disconnect Zernio.";
@@ -11473,11 +11599,11 @@ document.addEventListener("click", async e => {
     }
     if (a === "ytcookies") {
       await send("/api/youtube-cookies", d.remove ? {remove: true} : {text: $("#ytc").value}, "PUT");
-      S.setupOpen = ""; toast(d.remove ? "YouTube cookies removed." : "Saved. YouTube links will use them now.", "ok"); return drawSettings();
+      S._appsCache = null; S.setupOpen = ""; toast(d.remove ? "YouTube cookies removed." : "Saved. YouTube links will use them now.", "ok"); return drawSettings();
     }
     if (a === "appsave") {
       await send("/api/apps", {platform: d.p, client_id: $("#app_id").value, client_secret: $("#app_secret").value, config_id: $("#app_config")?.value ?? null, open: $("#app_open")?.checked ?? null}, "PUT");
-      S.setupOpen = ""; S.status = await api("/api/status"); toast("Saved. People can connect now.", "ok"); return drawSettings();
+      S._appsCache = null; S.setupOpen = ""; S.status = await api("/api/status"); toast("Saved. People can connect now.", "ok"); return drawSettings();
     }
     if (a === "igcode") return openIgCodeDlg();
     if (a === "igtoken") return openIgTokenDlg();

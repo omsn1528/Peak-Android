@@ -2253,10 +2253,11 @@ def _run_job(job):
     # so it is done here rather than for each clip, and only when asked for.
     statics = quality.static_ranges(job.get("source_path") or "") if config.SKIP_STATIC else []
     spare = []
-    if o.get("auto_count") and not job.get("auto_n"):
-        job["auto_n"] = max(3, min(20, round(sum(b - a for a, b in blocks) / 16000 / 240)))
+    if o.get("auto_count"):
+        if not job.get("auto_n"):
+            job["auto_n"] = max(3, min(20, round(sum(b - a for a, b in blocks) / 16000 / 240)))
+            save(job)
         o["max_clips"] = job["auto_n"]
-        save(job)
     if o.get("ask") and "ask_count" not in job:
         try:
             usage.set_context(job.get("creator"), job.get("title") or "")

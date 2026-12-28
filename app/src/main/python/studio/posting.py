@@ -368,15 +368,24 @@ def on_job_ready(job):
 def bulk_post(pairs: list, mode: str = "scheduling", target_accounts: list = None) -> dict:
     accs = target_accounts or [a["id"] for a in accounts.list_accounts()]
     queued = 0
+    clips_queued = 0
+    skipped = 0
     for jid, cid in pairs:
         job = jobs.get(jid)
         if not job:
+            skipped += 1
             continue
         cl = next((c for c in job.get("clips", []) if c["id"] == cid and c.get("status") == "done"), None)
         if not cl or is_banned_clip(cl):
+            skipped += 1
             continue
-        queued += len(enqueue(job, cl, accs, now=(mode == "public"), schedule_mode=mode or "scheduling"))
-    return {"queued": queued}
+        made = enqueue(job, cl, accs, now=(mode == "public"), schedule_mode=mode or "scheduling")
+        if made:
+            clips_queued += 1
+            queued += len(made)
+        else:
+            skipped += 1
+    return {"queued": queued, "clips": clips_queued, "skipped": skipped}
 
 
 def _row(p: dict, names: dict) -> dict:
