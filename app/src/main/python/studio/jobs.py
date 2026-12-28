@@ -230,6 +230,7 @@ DEFAULTS = {"max_clips": 6, "min_len": 15, "max_len": 60, "style": "bounce", "la
             "template": "", "cap_lang": "", "ask": "",     # ask: Tell AI. cap_lang: the captions' language
             "auto_count": False, "auto_len": False,        # left to the AI: how many clips, and how long each is
             "min_score": 0,                                # only clips scoring this or higher are made; 0 leaves it to the AI
+            "clip_speed": 1.1,                             # playback speed multiplier (0.5x to 2.0x)
             "music_mode": "off", "music_track": "", "music_volume": 0.16,   # optional background music
             "auto_upload": False, "upload_mode": "scheduling", "upload_scope": "all",
             "upload_visibility": None}   # None: use the creator's privacy
@@ -310,6 +311,14 @@ def clean_options(options) -> dict:
             if not math.isfinite(num):
                 raise ValueError("That setting isn't a number.")
             v = max(lo, min(hi, int(num)))
+        elif k == "clip_speed":
+            try:
+                num = float(v)
+            except (OverflowError, TypeError, ValueError):
+                raise ValueError("Clip speed must be a number.")
+            if not math.isfinite(num):
+                raise ValueError("Clip speed must be a number.")
+            v = round(max(0.5, min(2.0, num)), 2)
         elif k == "style":
             v = v if v in render.STYLES else DEFAULTS["style"]
         elif k == "layout":
@@ -1122,6 +1131,112 @@ def clip_path(jid: str, file_name: str):
     return p if p.is_file() else None
 
 
+def _clip_speed(job) -> float:
+    raw = (job.get("options") or {}).get("clip_speed", DEFAULTS["clip_speed"])
+    try:
+        spd = float(DEFAULTS["clip_speed"] if raw in (None, "") else raw)
+    except (OverflowError, TypeError, ValueError):
+        return DEFAULTS["clip_speed"]
+    if not math.isfinite(spd):
+        return DEFAULTS["clip_speed"]
+    return round(max(0.5, min(2.0, spd)), 2)
+
+
+def _has_audio_stream(clip_path: Path, info: dict | None = None) -> bool:
+    if isinstance(info, dict):
+        if "has_audio" in info:
+            return bool(info["has_audio"])
+        streams = info.get("streams")
+        if isinstance(streams, list):
+            return any(isinstance(s, dict) and s.get("codec_type") == "audio" for s in streams)
+    if android_bridge.is_android():
+        try:
+            rc, _ = android_bridge.run_ffmpeg(
+                ["ffmpeg", "-v", "error", "-i", str(clip_path), "-map", "0:a:0", "-t", "0.01", "-f", "null", "-"]
+            )
+            return rc == 0
+        except Exception:
+            return False
+    try:
+        probe_out = media.run(
+            ["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_type",
+             "-of", "csv=p=0", str(clip_path)],
+            timeout=30,
+        )
+        return bool(probe_out.strip())
+    except Exception:
+        return False
+
+
+def _apply_clip_speed(clip_path: Path, out: dict, spd: float) -> dict:
+    """Apply FFmpeg video/audio speed adjustment atomically in-place to clip_path."""
+    spd = round(max(0.5, min(2.0, float(spd))), 2)
+    if abs(spd - 1.0) < 0.01:
+        return out
+    info = {}
+    try:
+        info = media.probe(clip_path) or {}
+    except Exception:
+        info = {}
+    has_audio = _has_audio_stream(clip_path, info)
+    tmp_path = clip_path.with_name(f"{clip_path.stem}.speed.mp4")
+    base = [
+        "ffmpeg", "-y", "-v", "error",
+        "-i", str(clip_path),
+        "-vf", f"setpts=PTS/{spd:.4f}",
+    ]
+    if has_audio:
+        base += ["-af", f"atempo={spd:.4f}", "-c:a", "aac", "-b:a", "128k"]
+    else:
+        base += ["-an"]
+    base += ["-movflags", "+faststart", "-pix_fmt"]
+
+    encoders = []
+    if android_bridge.is_android() and android_bridge.mediacodec_ok():
+        encoders.append(("mediacodec", ["yuv420p", "-c:v", "h264_mediacodec", "-b:v", "2800k"]))
+    encoders.append(("x264", ["yuv420p", "-c:v", "libx264", "-crf", "23", "-preset", "veryfast"]))
+
+    err, ok, mc_failed = None, False, False
+    try:
+        for label, enc in encoders:
+            tmp_path.unlink(missing_ok=True)
+            cmd = base + enc + [str(tmp_path)]
+            if android_bridge.is_android():
+                rc, ff_out = android_bridge.run_ffmpeg(cmd)
+                if rc == 0 and tmp_path.is_file() and tmp_path.stat().st_size > 0:
+                    ok = True
+                    if mc_failed:
+                        android_bridge.disable_mediacodec()
+                    break
+                err = (ff_out or "")[-1200:]
+                tmp_path.unlink(missing_ok=True)
+                if label == "mediacodec":
+                    mc_failed = True
+                pxlog.log("warn", "render", f"speed_encoder_{label}_failed", "fallback",
+                          error_code=f"FFMPEG_{rc}", error_msg=err[:400], context={"clip": clip_path.name, "speed": spd})
+            else:
+                try:
+                    media.run(cmd, timeout=600)
+                    if tmp_path.is_file() and tmp_path.stat().st_size > 0:
+                        ok = True
+                        break
+                    err = "Output file is empty"
+                except Exception as e:
+                    err = str(e)[-1200:]
+                    tmp_path.unlink(missing_ok=True)
+        if not ok or not tmp_path.is_file() or tmp_path.stat().st_size <= 0:
+            raise RuntimeError(f"Clip speed adjustment failed: {err or 'empty output'}")
+        os.replace(tmp_path, clip_path)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
+
+    dur = float(out.get("duration") or info.get("duration") or 0)
+    if dur > 0:
+        out["duration"] = round(dur / spd, 2)
+    return out
+
+
 def _draw_key(job, clip) -> str:
     o = job.get("options") or {}
     who = creators.get(job["creator"]) if job.get("creator") else None
@@ -1129,7 +1244,7 @@ def _draw_key(job, clip) -> str:
     tl = ((who or {}).get("cap_lang") if job.get("kind") == "live" else o.get("cap_lang")) or ""
     return json.dumps([clip.get(k) for k in ("look", "style", "layout", "template", "hook", "captions", "highlight_words",
                                              "music_mode", "music_track", "music_volume")]
-                      + [tl, extras], sort_keys=True, default=str)
+                      + [tl, extras, _clip_speed(job)], sort_keys=True, default=str)
 
 
 def can_cut(job, clip) -> bool:
@@ -1144,6 +1259,7 @@ def _cut_from_full(job, clip):
     full = clip["full"]
     meta = {"title": clip.get("title") or "", "description": clip.get("description") or "", "comment": clip.get("description") or ""}
     out = render.cut_clip(d / full["file"], d, clip["id"], clip["start"] - full["at"], clip["end"] - full["at"], meta)
+    out = _apply_clip_speed(d / out["file"], out, _clip_speed(job))
     clip.update(out, status="done", version=clip.get("version", 0) + 1, error=None, done_at=time.time())
     post = {k: clip[k] for k in ("title", "description", "hashtags", "hook", "start", "end", "score")}
     (d / f"{clip['id']}.json").write_text(json.dumps(post, indent=1), encoding="utf-8")
@@ -1380,6 +1496,7 @@ def _render_one(job, clip, words):
             out = render.render_clip(src, d / "clips", clip["id"], local, near, job["width"], job["height"], extras=extras)
             if clip.get("full"):
                 (d / "clips" / clip.pop("full")["file"]).unlink(missing_ok=True)
+        out = _apply_clip_speed(d / "clips" / out["file"], out, _clip_speed(job))
         clip.update(out, status="done", version=clip.get("version", 0) + 1, error=None, done_at=time.time())
         pxlog.log("info", "render", "render_clip", "ok", job_id=job["id"], stage="render",
                   duration_ms=int((time.time() - t_ren) * 1000), context={"clip_id": clip["id"], "layout": out.get("layout")})

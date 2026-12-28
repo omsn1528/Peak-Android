@@ -4488,6 +4488,9 @@ function drawAdd(variant) {
   const defMaxLen = pf.max_len ?? cr?.max_len ?? 60;
   const defCaps = pf.captions !== false;
   const defMusicMode = pf.music_mode || (defTpl === "auto" ? "auto" : "off");
+  const ud = uploadDefaults();
+  const defSpeedRemember = ud.remember_speed;
+  const defSpeed = defSpeedRemember ? ud.clip_speed : 1.1;
   $("#add").innerHTML = `<form class="composer ${variant === "hero" ? "big" : "compact"}" id="addform">
     <div class="composer-input">${ic("link")}<input id="url" placeholder="Paste a YouTube, Twitch or Kick video link" autocomplete="off" aria-label="Video link"></div>
     <div class="att" id="att"><div><div class="att-in" id="attIn"></div></div></div>
@@ -4517,6 +4520,9 @@ function drawAdd(variant) {
         <textarea id="o_desc" rows="3" maxlength="2000" placeholder="Left empty, the AI writes a different one for each clip. Write it once here and it is the description of every clip, exactly as typed." aria-label="Description for every clip">${esc(c?.description_text || "")}</textarea></label></div>
       <div class="ob"><div class="ot cap-head"><span>Captions</span>
         <label><input type="checkbox" id="o_captions" data-caption-toggle ${defCaps ? "checked" : ""}>Generate captions</label></div></div>
+      <div class="ob"><div class="ot cap-head"><span>Clip speed</span>
+        <label style="font-weight:400;font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="o_speed_remember" ${defSpeedRemember ? "checked" : ""}>Remember</label></div>
+        ${stepper("o_speed", "Playback speed", defSpeed.toFixed(1), 0.5, 2.0, 0.1, "x")}</div>
       <div class="ob"><div class="ot">Part of the video</div><div class="range">
         <label>From<input id="o_from" type="number" min="0" placeholder="start" aria-label="From minute">min</label>${ic("arrowr")}
         <label>To<input id="o_to" type="number" min="0" placeholder="end" aria-label="Up to minute">min</label></div></div>
@@ -4532,23 +4538,34 @@ const LANG_NATIVE = {ar:"العربية", ru:"Русский"};
 const speechLangs = () => S.status.speech || {en:{label:"English", state:"ready", size_mb:0}};
 const langName = k => { const m = speechLangs()[k]; return m ? m.label + (LANG_NATIVE[k] ? " · " + LANG_NATIVE[k] : "") : k; };
 const UPLOAD_DEFAULTS_KEY = "peakcut_upload_defaults";
+function clampClipSpeed(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n) || v === "" || v === null || v === undefined) return 1.1;
+  return Math.min(2.0, Math.max(0.5, Math.round(n * 10) / 10));
+}
 function uploadDefaults() {
   try {
     const o = JSON.parse(localStorage.getItem(UPLOAD_DEFAULTS_KEY) || "{}");
+    const remember_speed = o.remember_speed !== false;
     return {
       mode: ["scheduling", "public", "random"].includes(o.mode) ? o.mode : "scheduling",
       random_range: Number(o.random_range) === 5 ? 5 : 3,
       always_on: o.always_on === true,
+      remember_speed,
+      clip_speed: remember_speed ? clampClipSpeed(o.clip_speed) : 1.1,
     };
-  } catch { return {mode: "scheduling", random_range: 3, always_on: false}; }
+  } catch { return {mode: "scheduling", random_range: 3, always_on: false, remember_speed: true, clip_speed: 1.1}; }
 }
-function saveUploadDefaults(mode, random_range, always_on) {
+function saveUploadDefaults(mode, random_range, always_on, clip_speed, remember_speed) {
   try {
     const prev = uploadDefaults();
+    const rem = remember_speed !== undefined ? !!remember_speed : prev.remember_speed;
     localStorage.setItem(UPLOAD_DEFAULTS_KEY, JSON.stringify({
       mode: mode !== undefined ? mode : prev.mode,
       random_range: random_range !== undefined ? random_range : prev.random_range,
       always_on: always_on !== undefined ? always_on : prev.always_on,
+      remember_speed: rem,
+      clip_speed: rem ? clampClipSpeed(clip_speed !== undefined ? clip_speed : prev.clip_speed) : 1.1,
     }));
   } catch {}
 }
@@ -4573,6 +4590,13 @@ document.addEventListener("change", e => {
     const always_on = $("#o_autoupload") ? $("#o_autoupload").checked : false;
     saveUploadDefaults(mode, rr, always_on);
     syncAutoUploadUI();
+  }
+  if (e.target.id === "o_speed" || e.target.id === "o_speed_remember") {
+    const inp = $("#o_speed");
+    const spd = clampClipSpeed(inp ? inp.value : 1.1);
+    if (inp) inp.value = spd.toFixed(1);
+    const rem = $("#o_speed_remember") ? $("#o_speed_remember").checked : true;
+    saveUploadDefaults(undefined, undefined, undefined, rem ? spd : 1.1, rem);
   }
 });
 function autoUploadSeg() {
@@ -4674,7 +4698,10 @@ document.addEventListener("click", e => {
     sg.parentElement.querySelectorAll("[data-seg]").forEach(b => b.setAttribute("aria-pressed", String(b === sg))); return; }
   const st = e.target.closest("[data-step]");
   if (st) { const i = $("#" + st.dataset.step), s = Number(i.step) || 1, d = Number(st.dataset.d);
-    const v = Math.min(Number(i.max), Math.max(Number(i.min), (Number(i.value) || 0) + d * s)); i.value = v; }
+    const dec = (String(i.step || "").split(".")[1] || "").length;
+    const raw = Math.min(Number(i.max), Math.max(Number(i.min), (Number(i.value) || 0) + d * s));
+    i.value = dec ? Number(raw.toFixed(dec)).toFixed(dec) : raw;
+    i.dispatchEvent(new Event("change", {bubbles: true})); }
 });
 document.addEventListener("keydown", e => {
   const p = e.target.closest?.(".pick"); if (!p) return;
@@ -4767,6 +4794,13 @@ function jobOptions() {
   if (rr) o.random_range = Number(rr);
   if (n("#o_from") !== null) o.range_start = n("#o_from") * 60;
   if (n("#o_to") !== null) o.range_end = n("#o_to") * 60;
+  const udSpeed = uploadDefaults();
+  const speedEl = $("#o_speed");
+  o.clip_speed = speedEl ? clampClipSpeed(speedEl.value) : (udSpeed.remember_speed ? udSpeed.clip_speed : 1.1);
+  if (speedEl) {
+    const rem = $("#o_speed_remember") ? $("#o_speed_remember").checked : true;
+    saveUploadDefaults(undefined, undefined, undefined, rem ? o.clip_speed : 1.1, rem);
+  }
   saveUserPrefs({
     lang: o.lang, tpl: o.template, quality: o.quality,
     max_clips: o.max_clips, min_len: o.min_len, max_len: o.max_len,
