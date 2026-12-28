@@ -254,6 +254,7 @@ class PeakCutService : Service() {
                 android.system.Os.setenv("PEAKCUT_FONTS_DIR", File(filesDir, "fonts").absolutePath, true)
                 android.system.Os.setenv("PEAKCUT_LIBRARY_DIR", File(filesDir, "library").absolutePath, true)
                 android.system.Os.setenv("PEAKCUT_CACHE_DIR", cacheDir.absolutePath, true)
+                android.system.Os.setenv("PEAKEXE_VERSION", "${pkgInfo.versionName}-android", true)
                 prepareOtaSysPath(py)
                 val entry = py.getModule("studio.android_entry")
                 entry.callAttr(

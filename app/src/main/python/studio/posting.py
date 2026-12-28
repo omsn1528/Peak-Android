@@ -1053,7 +1053,8 @@ def _run():
                 with _active_lock:
                     if p["id"] in _active:
                         continue
-                with ctx.as_user(p.get("user", ctx.uid())):
+                uid = p.get("user") or "local"
+                with ctx.as_user(uid):
                     if accounts.settings().get("paused") and not p.get("now"):
                         continue
                 with _lock:
@@ -1070,7 +1071,7 @@ def _run():
 
                 def _worker(item):
                     try:
-                        with ctx.as_user(item.get("user", ctx.uid())):
+                        with ctx.as_user(item.get("user") or "local"):
                             _post(item)
                     except Exception as e:  # noqa: BLE001
                         pxlog.log("error", "posting", "worker_crash", "error",
