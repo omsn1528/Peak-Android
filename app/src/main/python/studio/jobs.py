@@ -200,7 +200,8 @@ def resume(jid):
         for c in job.get("clips", []):
             if c.get("status") == "error" and str(c.get("error") or "").startswith("Stopped by you"):
                 c.update(status="queued", error=None)
-        job.update(status="queued", stage="Picking up where it stopped", error=None, resume=True)
+        nxt_step = "clips" if any(c.get("status") in ("queued", "rendering") for c in job.get("clips", [])) else "video"
+        job.update(status="queued", stage="Picking up where it stopped", step=nxt_step, error=None, resume=True)
         save(job)
         enqueue(job)
     ctx.bump()
@@ -232,7 +233,7 @@ DEFAULTS = {"max_clips": 6, "min_len": 15, "max_len": 60, "style": "bounce", "la
             "min_score": 0,                                # only clips scoring this or higher are made; 0 leaves it to the AI
             "clip_speed": 1.1,                             # playback speed multiplier (0.5x to 2.0x)
             "music_mode": "off", "music_track": "", "music_volume": 0.16,   # optional background music
-            "auto_upload": False, "upload_mode": "scheduling", "upload_scope": "all",
+            "auto_upload": False, "upload_mode": "scheduling", "random_range": 3, "upload_scope": "all",
             "upload_visibility": None}   # None: use the creator's privacy
 AUTO_LEN = (10, 90)      # Length on Auto: each clip as long as its moment, inside these
 
@@ -251,7 +252,8 @@ def _scored(o: dict, found: list, model) -> list:
 #   private    - upload as private and leave it there
 #   unlisted   - upload now as unlisted (anyone with the link can watch)
 #   public     - upload and publish immediately
-UPLOAD_MODES = ("scheduling", "private", "unlisted", "public")
+#   random     - upload on a randomized schedule within random_range days (3 or 5)
+UPLOAD_MODES = ("scheduling", "private", "unlisted", "public", "random")
 # Which clips Auto Upload sends when the whole video is finished:
 #   all - every clip, best - only the highest-scoring clip, top3 - the three best clips
 UPLOAD_SCOPES = ("all", "best", "top3")
@@ -278,8 +280,19 @@ def clean_options(options) -> dict:
                 v = v.strip().lower() in ("1", "true", "yes", "on")
             out[k] = bool(v)
             continue
-        if k == "upload_mode":                          # scheduling, private, unlisted or public
+        if k == "upload_mode":                          # scheduling, private, unlisted, public or random
             out[k] = v if v in UPLOAD_MODES else DEFAULTS["upload_mode"]
+            continue
+        if k == "random_range":                         # optional randomized upload window: 3 or 5 days
+            if v in ("", None):
+                continue
+            try:
+                rv = int(v)
+            except (OverflowError, TypeError, ValueError):
+                raise ValueError("Random range must be 3 or 5.")
+            if rv not in (3, 5):
+                raise ValueError("Random range must be 3 or 5.")
+            out[k] = rv
             continue
         if k == "upload_scope":                         # all clips, the best one, or the top three
             out[k] = v if v in UPLOAD_SCOPES else DEFAULTS["upload_scope"]
@@ -353,9 +366,45 @@ def job_dir(jid) -> Path:
 HIDDEN = ("dir", "user", "source_path", "recover", "live_state")
 
 
+STEP_VALUES = ("video", "words", "moments", "clips", "done")
+
+
+def _job_step(job: dict) -> str:
+    """Named progress step for the 4-step UI bar: video | words | moments | clips | done."""
+    if job.get("status") == "done":
+        return "done"
+    if any(c.get("status") in ("queued", "rendering", "done") for c in job.get("clips") or []):
+        return "clips"
+    st = str(job.get("stage") or "").lower()
+    if any(k in st for k in ("finishing", "rendering", "making clip", "clip ")):
+        return "clips"
+    if any(k in st for k in ("moment", "best moment", "looking closely")):
+        return "moments"
+    if any(k in st for k in ("transcript", "listening", "word", "heard")):
+        return "words"
+    if any(k in st for k in ("speech model", "getting the audio", "getting the video", "waiting", "queued")):
+        return "video"
+    prog = float(job.get("progress") or 0)
+    if prog >= 0.80:
+        return "clips"
+    if prog >= 0.55:
+        return "moments"
+    if prog >= 0.20:
+        return "words"
+    return "video"
+
+
 def public(job) -> dict:
     """What the browser may see: no server paths, no owner id."""
     out = {k: v for k, v in job.items() if k not in HIDDEN}
+    raw_step = job.get("step")
+    if job.get("status") == "done":
+        out["step"] = "done"
+    elif raw_step in STEP_VALUES:
+        out["step"] = raw_step
+    else:
+        out["step"] = _job_step(job)
+    out["thumb_url"] = f"/media/{job['id']}/thumb.jpg" if job.get("thumb") else (job.get("thumbUrl") or "")
     out["source"] = {k: v for k, v in job["source"].items() if k != "path"}
     out["clips"] = [{k: v for k, v in c.items() if k not in ("src", "fixed_words", "fixed_for", "heard", "trans_words", "trans_for", "layers")}
                     for c in job["clips"] if c.get("status") != "dropped"]
@@ -431,6 +480,19 @@ def _set(job, **kw):
     if job.get("cancel_asked") and "status" not in kw and not kw.get("_final"):
         raise Cancelled()
     kw.pop("_final", None)
+    if "step" not in kw:
+        if kw.get("status") == "done":
+            kw["step"] = "done"
+        elif "stage" in kw:
+            st_l = str(kw["stage"] or "").lower()
+            if any(k in st_l for k in ("speech model", "getting the audio", "getting the video", "waiting")):
+                kw["step"] = "video"
+            elif any(k in st_l for k in ("writing the transcript", "reading the transcript")):
+                kw["step"] = "words"
+            elif any(k in st_l for k in ("finding the best moments", "looking closely for the best moments")):
+                kw["step"] = "moments"
+            elif any(k in st_l for k in ("finishing the clips", "rendering", "making clip")):
+                kw["step"] = "clips"
     with _lock:
         job.update(kw)
     save(job)
@@ -620,7 +682,7 @@ def create(source: dict, options: dict, enqueue=True, creator=None, kind="video"
     if opts["min_len"] >= opts["max_len"]:
         opts["min_len"] = max(5, opts["max_len"] - 5)
     job = {"id": jid, "user": ctx.uid(), "kind": kind, "creator": creator, "dir": str(d), "created": time.time(), "source": source,
-           "options": opts, "status": "queued", "stage": "Waiting", "progress": 0.0,
+           "options": opts, "status": "queued", "stage": "Waiting", "step": "video", "progress": 0.0,
            "title": source.get("name", ""), "uploader": "", "duration": 0, "clips": [], "error": None, "ai": {},
            # the campaign this video or recording is clipped for: the creator's campaign in use, unless one is named
            "campaign": camp}
@@ -644,6 +706,7 @@ def retry_job(job):
         _control.pop(job["id"], None)
         job["status"] = "queued"
         job["stage"] = "Picking up where it stopped"
+        job["step"] = "clips" if any(c.get("status") in ("queued", "rendering") for c in job.get("clips", [])) else "video"
         job["error"] = None
         job["resume"] = True
         save(job)
@@ -946,6 +1009,7 @@ def request_render(jid, cid, changes: dict):
     st = clip.get("studio") or {}
     if "hook" in changes and st.get("over"):
         st["hook"] = {**(st.get("hook") or {}), "text": clip.get("hook") or ""}
+    job["step"] = "clips"
     save(job)
     _q.put(("clip", jid, cid))
 
@@ -1984,17 +2048,17 @@ def _run_job(job):
     # the best there are instead of none
     forcing = bool(o.get("force")) and not resuming and (d / "words.json").is_file()
     if resuming:   # after a restart: keep the transcript parts, clips and AI answers already made, and carry on
-        _set(job, status="running", stage="Picking up where it stopped", error=None)
+        _set(job, status="running", stage="Picking up where it stopped", step=_job_step(job), error=None)
     elif forcing:
-        _set(job, status="running", stage="Getting the video again", progress=0.05, error=None, clips=[], done_blocks=0)
+        _set(job, status="running", stage="Getting the video again", step="video", progress=0.05, error=None, clips=[], done_blocks=0)
     else:
-        _set(job, status="running", stage="Getting the audio", progress=0.03, error=None, clips=[], ai={}, done_blocks=0)
+        _set(job, status="running", stage="Getting the audio", step="video", progress=0.03, error=None, clips=[], ai={}, done_blocks=0)
     speech = o.get("lang") if fetch_model.known(o.get("lang")) else fetch_model.DEFAULT   # the language spoken
     if not forcing:
         if speech == fetch_model.DEFAULT and not transcribe.model_ready() and not transcribe.REMOTE:
-            _set(job, stage="Getting the speech model (one time, about 480 MB)")
+            _set(job, stage="Getting the speech model (one time, about 480 MB)", step="video")
             fetch_model.ensure()
-            _set(job, stage="Getting the audio")
+            _set(job, stage="Getting the audio", step="video")
         could_borrow = src["type"] == "url" and config.YT_TRANSCRIPT and media.is_youtube(src["url"])
         if speech != fetch_model.DEFAULT and not transcribe.REMOTE and not could_borrow and fetch_model.status(speech) == "missing":
             fetch_model.ensure(speech, start=False)      # says what to do, before any time is spent on the download
@@ -2011,7 +2075,10 @@ def _run_job(job):
         if meta["is_live"]:
             raise RuntimeError("This link is a live stream, so it would never finish downloading. Open the creator, "
                                "put this link under Setup, and press Start recording instead.")
-        _set(job, title=meta["title"], uploader=meta["uploader"], duration=meta["duration"])
+        meta_kw = {"title": meta["title"], "uploader": meta["uploader"], "duration": meta["duration"]}
+        if meta.get("thumb") and not job.get("thumbUrl"):
+            meta_kw["thumbUrl"] = meta["thumb"]
+        _set(job, **meta_kw)
         _checkpoint(job)
         if not job.get("thumb") and media.save_thumb(d, url=src["url"]):
             _set(job, thumb=True)
@@ -2144,7 +2211,7 @@ def _run_job(job):
     yt_model = (yt_code or "auto") if (yt and android_bridge.is_android()) else (yt_code if fetch_model.known(yt_code) and (yt_code == fetch_model.DEFAULT or fetch_model.ready(yt_code)) else "")
     if not yt and not forcing and speech != fetch_model.DEFAULT and not transcribe.REMOTE and not fetch_model.ready(speech):
         if fetch_model.state[speech]["doing"]:
-            _set(job, stage=f"Waiting for the {fetch_model.label(speech)} speech model to finish downloading")
+            _set(job, stage=f"Waiting for the {fetch_model.label(speech)} speech model to finish downloading", step="video")
         fetch_model.ensure(speech, start=False)      # waits for a download already running, else says what to do
     if forcing:
         try:
@@ -2207,13 +2274,13 @@ def _run_job(job):
         b_sec = shift + (b - a) / 16000
         where = f" (minute {round((a - lo) / 16000 / 60)} of {round(span / 60)})" if len(blocks) > 1 else ""
         if forcing:
-            _set(job, stage="Looking closely for the best moments" + where)
+            _set(job, stage="Looking closely for the best moments" + where, step="moments")
             bw = [dict(w, s=round(w["s"] - shift, 2), e=round(w["e"] - shift, 2)) for w in words if shift <= w["s"] < b_sec]
         elif yt:
-            _set(job, stage="Reading the transcript" + where)
+            _set(job, stage="Reading the transcript" + where, step="words")
             bw = [dict(w, s=round(w["s"] - shift, 2), e=round(w["e"] - shift, 2)) for w in yt[0] if shift <= w["s"] < b_sec]
         else:
-            _set(job, stage="Writing the transcript" + where)
+            _set(job, stage="Writing the transcript" + where, step="words")
             now_on[0] = bi
             hear(bi)
             hear(bi + 1)
@@ -2223,7 +2290,7 @@ def _run_job(job):
         if not forcing:
             words += [dict(w, s=round(w["s"] + shift, 2), e=round(w["e"] + shift, 2)) for w in bw]
             (d / "words.json").write_text(json.dumps(words), encoding="utf-8")
-        _set(job, stage=("Looking closely for the best moments" if forcing else "Finding the best moments") + where, word_count=len(words))
+        _set(job, stage=("Looking closely for the best moments" if forcing else "Finding the best moments") + where, step="moments", word_count=len(words))
         left = int(o["max_clips"]) - len(job["clips"])
         if left <= 0 or len(bw) < 8:
             job["done_blocks"] = bi + 1
@@ -2312,7 +2379,7 @@ def _run_job(job):
     elif o.get("ask") and job["clips"]:
         job["ask_result"] = "matched"
     if futures:
-        _set(job, stage="Finishing the clips", progress=max(job["progress"], 0.92))
+        _set(job, stage="Finishing the clips", step="clips", progress=max(job["progress"], 0.92))
     _wait_for_clips(job, futures, began, renders._max_workers)
     if exact:
         for a_s, b_s, tw in exact.values():
@@ -2341,7 +2408,7 @@ def _run_job(job):
         _control.pop(job["id"], None)
     if forcing and not clips:
         stage = "Done, but there was no speech to clip"
-    _set(job, status="done", stage=stage, progress=1.0, took=round(time.time() - t0),
+    _set(job, status="done", step="done", stage=stage, progress=1.0, took=round(time.time() - t0),
          finished=time.time(), done_at=round(time.time()))
     pxlog.log("info" if not err_clips else "warn", "clips", "job_finished",
               "ok" if done_clips else "partial_or_failed",
@@ -2746,6 +2813,7 @@ def add_range(jid, a, b, hook=""):
         clip.update(src=piece["src"], src_offset=piece["src_offset"], src_end=piece.get("src_end") or piece["end"])
     with _lock:
         job["clips"].append(clip)
+        job["step"] = "clips"
     save(job)
 
     def write():

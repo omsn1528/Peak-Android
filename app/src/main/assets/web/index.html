@@ -338,6 +338,63 @@ label.ck input{accent-color:var(--brand);margin:0}
 .composer-opts{display:none}
 .composer-opts.open{display:block}
 .composer-opts>.og{padding:0 12px 12px}
+/* Composer 2.0 (PeakCut 2.0 mobile cards) */
+.pc2-wrap{display:flex;flex-direction:column;gap:10px;padding:2px 12px 12px}
+.pc2-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:14px}
+.pc2-q{display:flex;flex-direction:column;gap:8px}
+.pc2-ql{font-size:14px;font-weight:700;color:var(--brand-ink)}
+.pc2-seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:stretch}
+.pc2-opt{display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:6px 10px;border-radius:12px;border:1px solid transparent;background:var(--muted);color:var(--dim);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:background-color .15s ease,border-color .15s ease,color .15s ease,box-shadow .15s ease}
+.pc2-opt.on{background:#fff;color:var(--brand-ink);border-color:var(--line-2);box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.pc2-inline{display:flex;align-items:center;justify-content:center;gap:5px;min-height:42px;padding:4px 8px;border-radius:12px;border:1px solid transparent;background:var(--muted);color:var(--dim);font-size:13px;font-weight:500;cursor:pointer;flex-wrap:wrap;transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease}
+.pc2-inline.on{background:#fff;color:var(--brand-ink);border-color:var(--brand);box-shadow:0 1px 4px rgba(255,107,38,.12);font-weight:600}
+.pc2-inline input[type="number"]{width:44px;height:28px;padding:0 4px;border:1px solid var(--line-2);border-radius:8px;background:#fff;text-align:center;font:inherit;font-size:13px;font-weight:700;color:var(--brand-ink);font-variant-numeric:tabular-nums;-moz-appearance:textfield}
+.pc2-inline input[type="number"]::-webkit-outer-spin-button,.pc2-inline input[type="number"]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.pc2-inline input[type="number"]:focus{border-color:var(--brand);outline:none}
+.pc2-tpl-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pc2-tpl-head b{font-size:14.5px;font-weight:700;color:var(--brand-ink)}
+.pc2-see-all{border:0;background:none;padding:4px 6px;font:inherit;font-size:13px;font-weight:600;color:var(--dim);cursor:pointer;border-radius:8px}
+.pc2-see-all:hover{background:var(--muted);color:var(--brand-ink)}
+.pc2-tpl-strip{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.pc2-tpl-strip::-webkit-scrollbar{display:none}
+.pc2-tpl-card{flex:none;width:86px;border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;scroll-snap-align:start}
+.pc2-tpl-pv{position:relative;width:100%;aspect-ratio:9/16;border-radius:12px;overflow:hidden;border:2.5px solid transparent;background:#1C1613;transition:border-color .15s ease,transform .15s ease;display:grid;place-items:center}
+.pc2-tpl-card.on .pc2-tpl-pv{border-color:var(--brand);box-shadow:0 0 0 2px rgba(255,139,51,.22)}
+.pc2-tpl-pv .tp9{width:100%;height:100%;border-radius:0}
+.pc2-tpl-auto{width:100%;height:100%;background:linear-gradient(155deg,#FFD166 0%,#FF9F1C 52%,#FF6B26 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:6px;color:#1D140E}
+.pc2-tpl-auto svg{width:28px;height:28px}
+.pc2-ai-badge{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);background:#1E1612;color:#fff;font-size:10px;font-weight:700;padding:3px 7px;border-radius:999px;white-space:nowrap}
+.pc2-tpl-name{font-size:12px;font-weight:600;color:var(--dim);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc2-tpl-card.on .pc2-tpl-name{color:var(--brand-ink);font-weight:700}
+.pc2-toggles{padding:4px 14px;gap:0}
+.pc2-trow{display:flex;align-items:center;gap:12px;padding:12px 0;cursor:pointer}
+.pc2-trow+.pc2-trow,.pc2-tgroup+.pc2-tgroup{border-top:1px solid var(--line)}
+.pc2-tic{width:24px;height:24px;display:grid;place-items:center;color:var(--brand-ink);flex:none}
+.pc2-tic svg{width:20px;height:20px}
+.pc2-ttx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.pc2-ttx b{font-size:14px;font-weight:700;color:var(--brand-ink)}
+.pc2-ttx span{font-size:12px;color:var(--faint);line-height:1.3}
+.pc2-sw{position:relative;width:44px;height:26px;flex:none;display:inline-block}
+.pc2-sw input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:2}
+.pc2-sw i{position:absolute;inset:0;border-radius:999px;background:#DDD6CE;transition:background-color .18s ease}
+.pc2-sw i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18);transition:transform .18s ease}
+.pc2-sw input:checked+i{background:var(--brand)}
+.pc2-sw input:checked+i::after{transform:translateX(18px)}
+.pc2-sub{padding:0 0 12px;display:flex;flex-direction:column;gap:8px}
+.pc2-sub[hidden]{display:none}
+.pc2-sub-lbl{font-size:12.5px;font-weight:600;color:var(--dim)}
+.pc2-sel-wrap{position:relative;display:flex;align-items:center}
+.pc2-sel-wrap select{width:100%;height:42px;border:1px solid var(--line-2);border-radius:11px;background:#fff;padding:0 36px 0 12px;font:inherit;font-size:13.5px;font-weight:500;color:var(--brand-ink);appearance:none;-webkit-appearance:none;cursor:pointer}
+.pc2-sel-wrap select:focus{border-color:var(--brand);outline:none}
+.pc2-sel-wrap svg{position:absolute;right:12px;width:15px;height:15px;color:var(--faint);pointer-events:none}
+.pc2-more{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.pc2-more>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;font-size:13.5px;font-weight:700;color:var(--brand-ink);cursor:pointer;user-select:none}
+.pc2-more>summary::-webkit-details-marker{display:none}
+.pc2-more>summary svg{width:16px;height:16px;color:var(--faint);transition:transform .18s ease}
+.pc2-more[open]>summary svg{transform:rotate(180deg)}
+.pc2-more-body{padding:0 12px 12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pc2-more-body .ob{background:var(--muted)}
+@media (max-width:560px){.pc2-more-body{grid-template-columns:1fr}.pc2-seg{gap:6px}.pc2-inline{font-size:12.5px;padding:4px 6px}.pc2-inline input[type="number"]{width:38px}}
 /* attachments: link preview and files */
 .att{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s ease}
 .att.has{grid-template-rows:1fr}
@@ -730,33 +787,68 @@ img.av{object-fit:cover}
 .allset{display:flex;gap:12px;align-items:center;padding:14px;border-radius:var(--r);background:var(--good-soft);color:var(--good);font-weight:600}
 
 /* ---------- jobs + clips */
-.job{margin-bottom:36px}
-.job-head{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-bottom:14px}
-.jt{display:flex;gap:14px;align-items:center;min-width:0}
-.jthumb{position:relative;flex:none;width:128px;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:var(--muted);display:grid;place-items:center;color:var(--faint)}
+.job{margin-bottom:32px}
+.job-head{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-bottom:12px}
+.jt{display:flex;gap:12px;align-items:center;min-width:0}
+.jthumb{position:relative;flex:none;width:118px;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:var(--muted);display:grid;place-items:center;color:var(--faint)}
 .jthumb img{width:100%;height:100%;object-fit:cover;display:block}
 .jthumb>svg{width:22px;height:22px}
-.jthumb .du{position:absolute;right:5px;bottom:5px;background:rgba(20,12,8,.82);color:#fff;font-size:11px;font-weight:600;padding:1px 6px;border-radius:6px}
+.jthumb .du{position:absolute;right:5px;bottom:5px;background:rgba(20,12,8,.84);color:#fff;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;font-variant-numeric:tabular-nums}
 @media (max-width:560px){.jthumb{width:92px}}
-.job-head h3{font-size:15px;font-weight:600;overflow-wrap:anywhere;color:var(--brand-ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.job-head h3{font-size:15px;font-weight:600;overflow-wrap:anywhere;color:var(--brand-ink);display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
 .bar{height:6px;background:var(--muted);border-radius:999px;overflow:hidden;margin:6px 0}
 .bar i{display:block;height:100%;background:var(--brand);border-radius:999px;transition:width .8s ease}
+/* 4-step segmented progress card (Video -> Words -> Moments -> Clips) */
+.jprog{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 14px 12px;margin:8px 0 14px;display:flex;flex-direction:column;gap:10px}
+.jprog-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.jprog-stage{font-size:15px;font-weight:700;color:var(--brand-ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jprog-pct{font-size:14px;font-weight:700;color:var(--brand-ink);font-variant-numeric:tabular-nums;flex:none}
+.jsteps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.jstep{display:flex;flex-direction:column;gap:6px;min-width:0}
+.jstep-bar{height:5px;border-radius:999px;background:#EAE6E2;overflow:hidden;position:relative}
+.jstep-bar i{display:block;height:100%;border-radius:999px;background:var(--brand);transition:width .5s ease}
+.jstep-lbl{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--faint);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jstep.done .jstep-lbl{color:var(--brand-ink);font-weight:600}
+.jstep.active .jstep-lbl{color:var(--brand-ink);font-weight:700}
+.jstep-ck{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--brand);color:var(--brand);display:inline-grid;place-items:center;flex:none}
+.jstep-ck svg{width:9px;height:9px;stroke-width:3}
+.jprog-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.jprog-hint{font-size:12.5px;color:var(--dim);line-height:1.4;margin:0;flex:1;min-width:180px}
+/* 2-column 9:16 clip skeleton grid while generating */
+.jsk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:4px}
+.jsk-card{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.jsk-shot{position:relative;aspect-ratio:9/16;background:#EAE6E1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px;text-align:center;overflow:hidden}
+.jsk-shot.active{background:#231B17;color:#fff}
+.jsk-shot.active .jsk-bg{position:absolute;inset:-18px;background-size:cover;background-position:center;filter:blur(22px) brightness(.48) saturate(1.1);transform:scale(1.1)}
+.jsk-shot.active>*:not(.jsk-bg){position:relative;z-index:1}
+.jsk-spin{width:34px;height:34px;border-radius:50%;border:2.5px solid rgba(255,255,255,.22);border-top-color:var(--brand);animation:spin .9s linear infinite}
+.jsk-shot b{font-size:14.5px;font-weight:700;line-height:1.25}
+.jsk-shot span{font-size:12.5px;color:rgba(255,255,255,.78)}
+.jsk-foot{padding:11px 12px;display:flex;flex-direction:column;gap:7px;background:#fff}
+.jsk-bar{height:9px;border-radius:6px;background:linear-gradient(110deg,#EFECE8 30%,#F8F6F3 50%,#EFECE8 70%);background-size:220% 100%;animation:shim 1.6s linear infinite}
+.jsk-bar.short{width:68%}
 .err{color:var(--bad);font-size:13px;overflow-wrap:anywhere;margin:6px 0}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
 .grid:empty{display:none}.lgrid{margin-bottom:28px}
-.clip{background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column}
+.clip{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
 .shot{position:relative;aspect-ratio:9/16;background:#17110E;border:0;padding:0;cursor:pointer;display:block;width:100%;overflow:hidden}
 .shot img{width:100%;height:100%;object-fit:cover;display:block}
 .shot .veil{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
-.veil span{width:46px;height:46px;border-radius:50%;background:rgba(20,14,11,.55);display:grid;place-items:center;color:#fff;opacity:.85;transition:opacity .15s ease,background-color .15s ease}
+.veil span{width:46px;height:46px;border-radius:50%;background:rgba(20,14,11,.55);display:grid;place-items:center;color:#fff;opacity:.88;transition:opacity .15s ease,background-color .15s ease}
 .shot:hover .veil span{opacity:1;background:var(--brand);color:var(--brand-ink)}
 .veil svg{width:20px;height:20px;margin-left:-1px}
-.badge{position:absolute;top:10px;font-size:12px;font-weight:600;padding:2px 8px;border-radius:var(--r-sm);background:#fff;color:var(--brand-ink)}
+.badge{position:absolute;top:10px;font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:999px;background:#fff;color:var(--brand-ink);box-shadow:0 1px 4px rgba(0,0,0,.16)}
 .badge.l{left:10px}.badge.r{right:10px}
 .badge.s-hi{background:var(--brand);color:var(--brand-ink)}.badge.s-mid{background:#FFE3CC;color:var(--brand-ink)}
 .making{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:14px;color:var(--dim);font-size:13px;font-weight:500;background:linear-gradient(110deg,#F4EFEE 30%,#FBF8F7 50%,#F4EFEE 70%);background-size:220% 100%;animation:shim 1.6s linear infinite}
 @keyframes shim{to{background-position:-220% 0}}
-.clip-body{padding:12px;display:flex;flex-direction:column;gap:5px;flex:1}
+.clip-body{padding:11px 11px 10px;display:flex;flex-direction:column;gap:8px;flex:1}
+.clip-top-row{display:flex;align-items:flex-start;justify-content:space-between;gap:6px;min-width:0}
+.ttl2{font-size:13.5px;font-weight:600;line-height:1.3;color:var(--brand-ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-width:0;flex:1}
+.clip-post-btn{width:100%;height:38px;justify-content:center;font-size:13.5px;font-weight:700;border-radius:10px}
+.clip-icons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.clip-icons .btn,.clip-icons a.btn{width:100%;height:34px;padding:0;justify-content:center;background:var(--muted);border-radius:9px;color:var(--brand-ink)}
+.clip-icons .btn:hover,.clip-icons a.btn:hover{background:#EAE5DF}
 .hook{font-weight:600;font-size:13px;color:var(--brand-ink)}
 .ttl{color:var(--dim);font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .selck{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;cursor:pointer;flex:none;transition:background-color .15s ease}
@@ -1911,15 +2003,44 @@ a.cw-r:hover{background:#EDE3DB}a.cw-r:hover>svg{color:var(--text)}
 .ce2-vid .err{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center;writing-mode:horizontal-tb;overflow-wrap:break-word;word-break:normal;overflow-y:auto;color:#FCA5A5;background:#1D1411;border-radius:10px}
 #clipdlg #dposts:empty{display:none}
 @media (max-width:560px){
-  .grid{grid-template-columns:1fr;gap:10px}
-  .clip{display:grid;grid-template-columns:108px minmax(0,1fr);align-items:stretch}
-  .clip .shot{width:108px;min-height:172px;height:100%;aspect-ratio:9/16}
-  .clip .making{font-size:11px;padding:8px;line-height:1.3}
-  .clip .badge{top:6px;font-size:10.5px;padding:2px 6px}.clip .badge.l{left:6px}.clip .badge.r{right:6px}
-  .clip .clip-body{padding:10px 12px;min-width:0;gap:6px}
-  .clip .ttl2{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:13.5px;line-height:1.35;font-weight:600;color:var(--brand-ink)}
-  .clip .clip-err{font-size:12px;color:var(--bad);background:var(--bad-soft);padding:6px 8px;border-radius:8px;line-height:1.35;overflow-wrap:break-word}
-  .clip .clip-foot{flex-wrap:wrap;gap:4px;padding-top:4px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .clip{display:flex;flex-direction:column}
+  .clip .shot{width:100%;height:auto;min-height:0;aspect-ratio:9/16}
+  .clip .making{font-size:11.5px;padding:8px;line-height:1.3}
+  .clip .badge{top:7px;font-size:10.5px;padding:2px 7px}.clip .badge.l{left:7px}.clip .badge.r{right:7px}
+  .clip .clip-body{padding:9px 9px 8px;min-width:0;gap:7px}
+  .clip .ttl2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12.5px;line-height:1.3;font-weight:600;color:var(--brand-ink)}
+  .clip .clip-post-btn{height:35px;font-size:13px}
+  .clip .clip-icons .btn,.clip .clip-icons a.btn{height:32px}
+  .clip .clip-err{font-size:11.5px;color:var(--bad);background:var(--bad-soft);padding:5px 7px;border-radius:7px;line-height:1.3;overflow-wrap:break-word}
+  .clip .clip-foot{flex-wrap:wrap;gap:4px;padding-top:2px}
+  .ce3-handle{width:38px;height:4px;border-radius:999px;background:#DDD6CE;margin:0 auto 2px;display:block}
+  .ce3 .ce2-r{border-radius:20px 20px 0 0;padding:10px 14px 14px;margin-top:-14px;position:relative;z-index:2;box-shadow:0 -8px 28px rgba(0,0,0,.18)}
+  .ce3.sheet-collapsed .ce2-r .cd-subtabs,.ce3.sheet-collapsed #cd_post_pane,.ce3.sheet-collapsed #cd_studio_wrap{display:none}
+  .ce3.sheet-collapsed .ce2-box{width:min(310px,78vw)}
+  .ce3-close-float{position:absolute;top:10px;left:10px;z-index:6;width:36px;height:36px;border-radius:50%;border:0;background:rgba(20,14,11,.68);color:#fff;display:grid;place-items:center;cursor:pointer}
+  .ce3-close-float svg{width:18px;height:18px}
+  .ce3-close-desk{display:none}
+  .ce3-chev{display:inline-grid}
+  .ce3 .ce2-l{overflow:visible}
+  .ce3 .ce2-l .ce2-box,.ce3 .ce2-l .ce2-vid,.ce3 .ce2-l .vp{overflow:visible}
+  .ce3 .ce2-l .vp video{border-radius:12px;overflow:hidden}
+  .ce3 .ce2-l .vp-bar{background:transparent;padding:0;position:static;opacity:1;pointer-events:none}
+  .ce3 .ce2-l .vp-seek,.ce3 .ce2-l .vp-t,.ce3 .ce2-l .vp-fs{display:none}
+  .ce3 .ce2-l .vp-pp,.ce3 .ce2-l .vp-mute{width:40px;height:40px;border-radius:50%;background:rgba(36,28,24,.82);color:#fff;border:1px solid rgba(255,255,255,.14);display:grid;place-items:center;pointer-events:auto;position:absolute;right:8px;z-index:6}
+  .ce3 .ce2-l .vp-pp{top:52%;transform:translateY(-50%)}
+  .ce3 .ce2-l .vp-mute{top:calc(52% + 48px);transform:translateY(-50%)}
+  .ce3 .ce-foot{position:sticky;bottom:0;background:#fff;z-index:4;margin:8px -14px -14px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;border-top:1px solid var(--line)}
+  .ce3 .ce-foot .grow{display:none}
+  .ce3 .ce-foot .btn,.ce3 .ce-foot a.btn{flex-direction:column;gap:3px;height:auto;padding:6px 4px;font-size:11px;font-weight:600;justify-content:center}
+  .ce3 .ce-foot .btn svg,.ce3 .ce-foot a.btn svg{width:18px;height:18px}
+  .ce3-reason{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#FEF3C7;color:#B45309;font-size:12px;vertical-align:middle;margin-left:4px;cursor:pointer}
+  .ce3-reason-pop{font-size:12px;line-height:1.4;color:var(--text);background:#FFFBEB;border:1px solid #FDE68A;border-radius:9px;padding:8px 10px;margin-top:4px}
+}
+@media (min-width:561px){
+  .ce3-handle,.ce3-close-float,.ce3-chev{display:none}
+  .ce3-reason{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#FEF3C7;color:#B45309;font-size:12px;vertical-align:middle;margin-left:4px;cursor:pointer}
+  .ce3-reason-pop{font-size:12px;line-height:1.4;color:var(--text);background:#FFFBEB;border:1px solid #FDE68A;border-radius:9px;padding:8px 10px;margin-top:4px}
 }
 .clip-err-act{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:2px}
 /* ---- Diagnostics & Logs (minimal) */
@@ -2528,7 +2649,13 @@ textarea.cpg-in{height:auto;padding:8px 12px;resize:vertical}.cpg-in:focus{borde
 .rg-hd{position:absolute;top:0;bottom:0;width:17px;background:var(--brand);display:grid;place-items:center;cursor:ew-resize}
 .rg-hd::after{content:"";width:3px;height:20px;border-radius:2px;background:#fff}
 .rg-hd.a{left:var(--a);border-radius:10px 0 0 10px}.rg-hd.b{left:calc(var(--b) - 17px);border-radius:0 10px 10px 0}
-.rg-tt{display:flex;justify-content:space-between;gap:10px;margin-top:10px;flex-wrap:wrap}
+.rg-tt{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;flex-wrap:nowrap}
+.rg-pill-t{flex:none;height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--line-2);background:#fff;font:inherit;font-size:13px;font-weight:700;color:var(--brand-ink);font-variant-numeric:tabular-nums;min-width:60px;text-align:center}
+.rg-mid{flex:1;min-width:0;text-align:center;font-size:13px;font-weight:500;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rg-adv{margin-top:8px}
+.rg-adv>summary{list-style:none;font-size:11.5px;font-weight:600;color:var(--faint);cursor:pointer;text-align:center;padding:2px 0}
+.rg-adv>summary::-webkit-details-marker{display:none}
+.rg-adv-in{display:flex;justify-content:space-between;gap:10px;margin-top:6px;flex-wrap:wrap}
 .rg-nk{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--faint);font-weight:600}
 .rg-nud{display:flex;align-items:center;height:40px;border:1px solid var(--line-2);border-radius:10px;background:#fff}
 .rg-nud button{width:36px;height:100%;border:0;background:transparent;font-size:17px;color:var(--brand-ink);cursor:pointer;border-radius:10px}
@@ -2576,9 +2703,11 @@ textarea.cpg-in{height:auto;padding:8px 12px;resize:vertical}.cpg-in:focus{borde
 .lp.has-ask{flex-wrap:wrap;row-gap:0}
 .lp-askw{flex-basis:100%;display:grid;grid-template-rows:0fr;transition:grid-template-rows .22s ease}
 .lp-askw.open{grid-template-rows:1fr}.lp-askw>div{overflow:hidden;min-height:0}.lp-askw.open>div{padding:8px 0 0}
-.lp-ask{display:flex;align-items:center;height:36px;padding:0 12px;border-radius:9px;border:1px solid var(--line-2);background:#fff;cursor:text;transition:border-color .15s ease}
-.lp-ask:focus-within{border-color:var(--brand)}
-.lp-ask input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:13px;color:var(--text)}.lp-ask input::placeholder{color:var(--faint)}
+.lp-ask{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:11px;border:1px solid var(--line-2);background:#F7F5F2;cursor:text;transition:border-color .15s ease,background-color .15s ease}
+.lp-ask:focus-within{border-color:var(--brand);background:#fff}
+.lp-ask svg{width:16px;height:16px;color:var(--faint);flex:none}
+.lp-ask input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:13.5px;color:var(--text)}.lp-ask input::placeholder{color:var(--faint)}
+.lp-ask-always{margin-top:8px}
 .vtlw{display:grid;grid-template-rows:0fr;transition:grid-template-rows .24s ease}.vtlw.open{grid-template-rows:1fr}.vtlw>div{overflow:hidden;min-height:0}
 .vtl{margin:2px 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;gap:8px}
 .vtl-top{display:flex;align-items:center;gap:10px;font-size:13px;min-height:28px;flex-wrap:wrap}.vtl-top>b{font-size:14px}.vtl-hint{color:var(--dim);font-size:12.5px}
@@ -2875,6 +3004,7 @@ textarea.cpg-in{height:auto;padding:8px 12px;resize:vertical}.cpg-in:focus{borde
 .cd-subtabs{display:flex;gap:4px;padding:3px;border-radius:10px;background:var(--muted)}
 .cd-subtabs button{flex:1;height:32px;border:0;border-radius:8px;background:none;font-size:12.5px;font-weight:700;color:var(--dim);cursor:pointer}
 .cd-subtabs button[aria-pressed="true"]{background:#fff;color:var(--brand-ink)}
+.cd-studio-wrap:not([hidden]){display:flex;flex-direction:column;gap:12px}
 .cd-stu{display:flex;flex-direction:column;gap:10px}
 .cd-stu-sec{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:#fff}
 .cd-stu-sec h4{margin:0;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--faint);display:flex;align-items:center;justify-content:space-between;gap:6px}
@@ -4493,17 +4623,102 @@ function loadUserPrefs() {
 function saveUserPrefs(patch) {
   try { localStorage.setItem(PREFS_KEY, JSON.stringify({...loadUserPrefs(), ...patch})); } catch {}
 }
+function defaultCapLang(pf) {
+  const langs = Object.keys(S.status.cap_langs || {});
+  if (pf.cap_lang && (!langs.length || langs.includes(pf.cap_lang))) return pf.cap_lang;
+  if (langs.includes("en")) return "en";
+  return langs[0] || "en";
+}
+function capLangOptions(sel) {
+  const entries = Object.entries(S.status.cap_langs || {});
+  const list = entries.length ? entries : [["en", "English"]];
+  return list.map(([k, l]) => `<option value="${esc(k)}" ${String(k) === String(sel) ? "selected" : ""}>${esc(l)}</option>`).join("");
+}
+function tplStripHtml(defTpl) {
+  const all = tplAll();
+  const autoCard = `<button type="button" class="pc2-tpl-card${defTpl === "auto" ? " on" : ""}" data-tpl-pick="auto" aria-pressed="${defTpl === "auto"}">
+    <span class="pc2-tpl-pv"><span class="pc2-tpl-auto">${ic("palette")}</span><span class="pc2-ai-badge">AI picks</span></span>
+    <span class="pc2-tpl-name">Auto</span>
+  </button>`;
+  const cards = all.slice(0, 12).map(t => `<button type="button" class="pc2-tpl-card${defTpl === t.id ? " on" : ""}" data-tpl-pick="${esc(t.id)}" aria-pressed="${defTpl === t.id}">
+    <span class="pc2-tpl-pv">${tplPrev(t.look, {mini: true})}</span>
+    <span class="pc2-tpl-name" title="${esc(t.name)}">${esc(t.name)}</span>
+  </button>`).join("");
+  return `<div class="pc2-card">
+    <div class="pc2-tpl-head"><b>Style</b><button type="button" class="pc2-see-all" data-act="tplpick" data-for="o_tpl">See all</button></div>
+    <input type="hidden" id="o_tpl" value="${esc(defTpl)}">
+    <div class="pc2-tpl-strip" id="o_tpl_strip" role="group" aria-label="Clip style">${autoCard}${cards}</div>
+  </div>`;
+}
+function syncComposerChoices() {
+  const ac = $("#o_auto_count")?.value !== "0";
+  $("#o_ac_auto")?.classList.toggle("on", ac);
+  $("#o_ac_auto")?.setAttribute("aria-pressed", String(ac));
+  $("#o_ac_manual")?.classList.toggle("on", !ac);
+
+  const al = $("#o_auto_len")?.value !== "0";
+  $("#o_al_auto")?.classList.toggle("on", al);
+  $("#o_al_auto")?.setAttribute("aria-pressed", String(al));
+  $("#o_al_manual")?.classList.toggle("on", !al);
+
+  const sc = $("#o_score_on")?.value === "1";
+  $("#o_sc_all")?.classList.toggle("on", !sc);
+  $("#o_sc_all")?.setAttribute("aria-pressed", String(!sc));
+  $("#o_sc_min")?.classList.toggle("on", sc);
+}
+function saveAllComposerPrefs() {
+  const trOn = $("#o_translate") ? $("#o_translate").checked : true;
+  const ud = uploadDefaults();
+  const speedEl = $("#o_speed");
+  const spd = speedEl ? clampClipSpeed(speedEl.value) : ud.clip_speed;
+  const rem = $("#o_speed_remember") ? $("#o_speed_remember").checked : ud.remember_speed;
+  const upMode = document.querySelector('input[name="o_upload_mode"]:checked')?.value || ud.mode;
+  const rr = Number(document.querySelector('input[name="o_rand_range"]:checked')?.value || ud.random_range);
+  const alwaysOn = $("#o_autoupload") ? $("#o_autoupload").checked : ud.always_on;
+  saveUploadDefaults(upMode, rr, alwaysOn, rem ? spd : 1.1, rem);
+  const prev = loadUserPrefs();
+  saveUserPrefs({
+    auto_count: $("#o_auto_count") ? $("#o_auto_count").value !== "0" : (prev.auto_count !== false),
+    max_clips: $("#o_max")?.value ? Math.min(50, Math.max(1, Number($("#o_max").value))) : (prev.max_clips ?? 5),
+    auto_len: $("#o_auto_len") ? $("#o_auto_len").value !== "0" : (prev.auto_len !== false),
+    min_len: $("#o_min")?.value ? Math.min(180, Math.max(5, Number($("#o_min").value))) : (prev.min_len ?? 30),
+    max_len: $("#o_maxlen")?.value ? Math.min(180, Math.max(10, Number($("#o_maxlen").value))) : (prev.max_len ?? 60),
+    score_on: $("#o_score_on") ? $("#o_score_on").value === "1" : (prev.score_on === true),
+    min_score: $("#o_min_score")?.value !== undefined && $("#o_min_score")?.value !== "" ? Math.min(100, Math.max(0, Number($("#o_min_score").value))) : (prev.min_score ?? 80),
+    tpl: $("#o_tpl")?.value || prev.tpl || "auto",
+    translate_on: trOn,
+    translate_captions: trOn,
+    cap_lang: $("#o_caplang")?.value || prev.cap_lang || "en",
+    lang: $("#o_lang")?.value || prev.lang || "auto",
+    quality: $("#o_quality")?.value ? String($("#o_quality").value) : String(prev.quality || "720"),
+    captions: $("#o_captions") ? $("#o_captions").checked : (prev.captions !== false),
+    clip_speed: rem ? spd : 1.1,
+    always_on: alwaysOn,
+    upload_mode: upMode,
+    random_range: rr,
+    hook_text: $("#o_hook") ? $("#o_hook").value : (prev.hook_text || ""),
+    description_text: $("#o_desc") ? $("#o_desc").value : (prev.description_text || ""),
+    music_mode: $("#o_music_mode")?.value || prev.music_mode,
+  });
+}
 function drawAdd(variant) {
   const c = creator(), cr = c ? campRules(c, camps(c).find(e => e.key === c.campaign_use)) : null;
   const pf = loadUserPrefs();
   const defTpl = pf.tpl === "auto" ? "auto" : (pf.tpl && tplOf(pf.tpl)) ? pf.tpl : (S.tpl.default || "auto");
   const defLang = pf.lang || c?.lang || "auto";
   const defQ = String(pf.quality || "720");
-  const defMax = pf.max_clips ?? cr?.max_clips ?? 6;
-  const defMin = pf.min_len ?? cr?.min_len ?? 15;
-  const defMaxLen = pf.max_len ?? cr?.max_len ?? 60;
+  const defAutoCount = pf.auto_count !== false;
+  const defMax = Math.min(50, Math.max(1, Number(pf.max_clips ?? cr?.max_clips ?? 5)));
+  const defAutoLen = pf.auto_len !== false;
+  const defMin = Math.min(180, Math.max(5, Number(pf.min_len ?? cr?.min_len ?? 30)));
+  const defMaxLen = Math.min(180, Math.max(10, Number(pf.max_len ?? cr?.max_len ?? 60)));
+  const defScoreOn = pf.score_on === true;
+  const defMinScore = Math.min(100, Math.max(0, Number(pf.min_score ?? 80)));
   const defCaps = pf.captions !== false;
-  const defMusicMode = pf.music_mode || (defTpl === "auto" ? "auto" : "off");
+  const defTranslate = pf.translate_on !== undefined ? pf.translate_on !== false : pf.translate_captions !== false;
+  const defCapLang = defaultCapLang(pf);
+  const defHook = pf.hook_text ?? c?.hook_text ?? "";
+  const defDesc = pf.description_text ?? c?.description_text ?? "";
   const ud = uploadDefaults();
   const defSpeedRemember = ud.remember_speed;
   const defSpeed = defSpeedRemember ? ud.clip_speed : 1.1;
@@ -4512,38 +4727,79 @@ function drawAdd(variant) {
     <div class="att" id="att"><div><div class="att-in" id="attIn"></div></div></div>
     <div class="composer-bar">
       <button type="button" class="chip" data-act="pickfile" title="Upload a video file (or drop it here)">${ic("up")}Upload</button>
-      ${c || !tplAll().length ? "" : tplChip("o_tpl", defTpl)}
       <span class="grow"></span>
       ${c ? "" : `<button type="button" class="chip chip-ic" data-act="toggleopts" aria-expanded="false" title="Options" aria-label="Options">${ic("sliders")}</button>`}
       <button class="btn primary" id="goBtn">${ic("scissors")}Make clips</button>
     </div>
     <p class="hq-note" id="hqnote" hidden>${ic("bolt")}This style zooms in, so its clips are fetched in high quality. They take a little longer.</p>
-    ${c ? "" : `<div class="composer-opts" inert><div class="og">
-      ${langSeg(defLang)}
-      <div class="ob"><div class="ot">Video quality <span style="font-weight:400">(saves data)</span></div><input type="hidden" id="o_quality" value="${esc(defQ)}"><div class="seg" role="group" aria-label="Video quality">
-        <button type="button" data-seg="o_quality" data-v="480" aria-pressed="${defQ === "480"}">480p<small>Data saver</small></button>
-        <button type="button" data-seg="o_quality" data-v="720" aria-pressed="${defQ === "720"}">720p<small>Balanced</small></button>
-        <button type="button" data-seg="o_quality" data-v="1080" aria-pressed="${defQ === "1080"}">1080p<small>HD</small></button>
-      </div></div>
-      <div class="ob wide"><div class="ot">Clips</div><div class="nsteps">
-        ${stepper("o_max", "How many", defMax, 1, 50, 1, "")}
-        ${stepper("o_min", "Shortest", defMin, 5, 120, 5, "s")}
-        ${stepper("o_maxlen", "Longest", defMaxLen, 10, 180, 5, "s")}
-      </div></div>
-      <div class="ob wide"><label class="f"><span class="ot" style="margin:0">Big text on every clip <span style="font-weight:400">(optional)</span></span>
-        <input id="o_hook" maxlength="60" autocomplete="off" value="${esc(c?.hook_text || "")}" placeholder="Left empty, the AI writes a different one for each clip" aria-label="Big text on every clip"></label></div>
-      <div class="ob wide"><label class="f"><span class="ot" style="margin:0">Description for every clip <span style="font-weight:400">(optional)</span></span>
-        <textarea id="o_desc" rows="3" maxlength="2000" placeholder="Left empty, the AI writes a different one for each clip. Write it once here and it is the description of every clip, exactly as typed." aria-label="Description for every clip">${esc(c?.description_text || "")}</textarea></label></div>
-      <div class="ob"><div class="ot cap-head"><span>Captions</span>
-        <label><input type="checkbox" id="o_captions" data-caption-toggle ${defCaps ? "checked" : ""}>Generate captions</label></div></div>
-      <div class="ob"><div class="ot cap-head"><span>Clip speed</span>
-        <label style="font-weight:400;font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="o_speed_remember" ${defSpeedRemember ? "checked" : ""}>Remember</label></div>
-        ${stepper("o_speed", "Playback speed", defSpeed.toFixed(1), 0.5, 2.0, 0.1, "x")}</div>
-      <div class="ob"><div class="ot">Part of the video</div><div class="range">
-        <label>From<input id="o_from" type="number" min="0" placeholder="start" aria-label="From minute">min</label>${ic("arrowr")}
-        <label>To<input id="o_to" type="number" min="0" placeholder="end" aria-label="Up to minute">min</label></div></div>
-      <div class="ob"><div class="ot">Caption language</div><label class="lang-sel">${ic("chat")}<select id="o_caplang" aria-label="Caption language">${langItems().map(x => `<option value="${esc(x.v)}">${esc(x.label)}</option>`).join("")}</select>${ic("caret")}</label></div>
-      ${autoUploadSeg()}
+    ${c ? "" : `<div class="composer-opts" inert><div class="pc2-wrap">
+      <div class="pc2-card">
+        <div class="pc2-q">
+          <div class="pc2-ql">How many clips?</div>
+          <input type="hidden" id="o_auto_count" value="${defAutoCount ? "1" : "0"}">
+          <div class="pc2-seg" role="group" aria-label="How many clips">
+            <button type="button" class="pc2-opt${defAutoCount ? " on" : ""}" id="o_ac_auto" data-pc2="auto_count" data-v="1" aria-pressed="${defAutoCount}">AI decides</button>
+            <label class="pc2-inline${defAutoCount ? "" : " on"}" id="o_ac_manual" data-pc2="auto_count" data-v="0">Up to <input type="number" id="o_max" min="1" max="50" step="1" value="${defMax}" aria-label="Maximum clips"> clips</label>
+          </div>
+        </div>
+        <div class="pc2-q">
+          <div class="pc2-ql">How long?</div>
+          <input type="hidden" id="o_auto_len" value="${defAutoLen ? "1" : "0"}">
+          <div class="pc2-seg" role="group" aria-label="Clip length">
+            <button type="button" class="pc2-opt${defAutoLen ? " on" : ""}" id="o_al_auto" data-pc2="auto_len" data-v="1" aria-pressed="${defAutoLen}">AI decides</button>
+            <label class="pc2-inline${defAutoLen ? "" : " on"}" id="o_al_manual" data-pc2="auto_len" data-v="0"><input type="number" id="o_min" min="5" max="180" step="5" value="${defMin}" aria-label="Minimum seconds"> to <input type="number" id="o_maxlen" min="10" max="180" step="5" value="${defMaxLen}" aria-label="Maximum seconds"> sec</label>
+          </div>
+        </div>
+        <div class="pc2-q">
+          <div class="pc2-ql">Lowest score</div>
+          <input type="hidden" id="o_score_on" value="${defScoreOn ? "1" : "0"}">
+          <div class="pc2-seg" role="group" aria-label="Lowest score">
+            <button type="button" class="pc2-opt${defScoreOn ? "" : " on"}" id="o_sc_all" data-pc2="score_on" data-v="0" aria-pressed="${!defScoreOn}">Keep all</button>
+            <label class="pc2-inline${defScoreOn ? " on" : ""}" id="o_sc_min" data-pc2="score_on" data-v="1"><input type="number" id="o_min_score" min="0" max="100" step="1" value="${defMinScore}" aria-label="Minimum AI score"> or more</label>
+          </div>
+        </div>
+      </div>
+
+      ${tplAll().length ? tplStripHtml(defTpl) : `<input type="hidden" id="o_tpl" value="${esc(defTpl)}">`}
+
+      <div class="pc2-card pc2-toggles">
+        <div class="pc2-tgroup">
+          <label class="pc2-trow">
+            <span class="pc2-tic">${ic("chat")}</span>
+            <span class="pc2-ttx"><b>Translate captions</b><span>Into another language</span></span>
+            <span class="pc2-sw"><input type="checkbox" id="o_translate" ${defTranslate ? "checked" : ""}><i></i></span>
+          </label>
+          <div class="pc2-sub" id="o_caplang_wrap" ${defTranslate ? "" : "hidden"}>
+            <label class="pc2-sub-lbl" for="o_caplang">Language</label>
+            <div class="pc2-sel-wrap">
+              <select id="o_caplang" aria-label="Caption language">${capLangOptions(defCapLang)}</select>
+              ${ic("caret")}
+            </div>
+          </div>
+        </div>
+        ${autoUploadSeg()}
+      </div>
+
+      <details class="pc2-more">
+        <summary>More options (Language, Quality, Speed &amp; Text)${ic("caret")}</summary>
+        <div class="pc2-more-body">
+          ${langSeg(defLang)}
+          <div class="ob"><div class="ot">Video quality <span style="font-weight:400">(saves data)</span></div><input type="hidden" id="o_quality" value="${esc(defQ)}"><div class="seg" role="group" aria-label="Video quality">
+            <button type="button" data-seg="o_quality" data-v="480" aria-pressed="${defQ === "480"}">480p<small>Data saver</small></button>
+            <button type="button" data-seg="o_quality" data-v="720" aria-pressed="${defQ === "720"}">720p<small>Balanced</small></button>
+            <button type="button" data-seg="o_quality" data-v="1080" aria-pressed="${defQ === "1080"}">1080p<small>HD</small></button>
+          </div></div>
+          <div class="ob"><div class="ot cap-head"><span>Captions</span>
+            <label><input type="checkbox" id="o_captions" data-caption-toggle ${defCaps ? "checked" : ""}>Generate captions</label></div></div>
+          <div class="ob"><div class="ot cap-head"><span>Clip speed</span>
+            <label style="font-weight:400;font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="o_speed_remember" ${defSpeedRemember ? "checked" : ""}>Remember</label></div>
+            ${stepper("o_speed", "Playback speed", defSpeed.toFixed(1), 0.5, 2.0, 0.1, "x")}</div>
+          <div class="ob wide"><label class="f"><span class="ot" style="margin:0">Big text on every clip <span style="font-weight:400">(optional)</span></span>
+            <input id="o_hook" maxlength="60" autocomplete="off" value="${esc(defHook)}" placeholder="Left empty, the AI writes a different one for each clip" aria-label="Big text on every clip"></label></div>
+          <div class="ob wide"><label class="f"><span class="ot" style="margin:0">Description for every clip <span style="font-weight:400">(optional)</span></span>
+            <textarea id="o_desc" rows="3" maxlength="2000" placeholder="Left empty, the AI writes a different one for each clip. Write it once here and it is the description of every clip, exactly as typed." aria-label="Description for every clip">${esc(defDesc)}</textarea></label></div>
+        </div>
+      </details>
     </div></div>`}</form>`;
   drawAtt(); hqNote();
 }
@@ -4601,18 +4857,59 @@ function syncAutoUploadUI() {
 }
 document.addEventListener("change", e => {
   if (e.target.name === "o_upload_mode" || e.target.name === "o_rand_range" || e.target.id === "o_autoupload") {
-    const mode = document.querySelector('input[name="o_upload_mode"]:checked')?.value || "scheduling";
-    const rr = Number(document.querySelector('input[name="o_rand_range"]:checked')?.value || 3);
-    const always_on = $("#o_autoupload") ? $("#o_autoupload").checked : false;
-    saveUploadDefaults(mode, rr, always_on);
     syncAutoUploadUI();
+    saveAllComposerPrefs();
   }
   if (e.target.id === "o_speed" || e.target.id === "o_speed_remember") {
     const inp = $("#o_speed");
     const spd = clampClipSpeed(inp ? inp.value : 1.1);
     if (inp) inp.value = spd.toFixed(1);
-    const rem = $("#o_speed_remember") ? $("#o_speed_remember").checked : true;
-    saveUploadDefaults(undefined, undefined, undefined, rem ? spd : 1.1, rem);
+    saveAllComposerPrefs();
+  }
+  if (e.target.id === "o_translate" || e.target.id === "o_caplang") {
+    const trOn = $("#o_translate") ? $("#o_translate").checked : true;
+    const wrap = $("#o_caplang_wrap");
+    if (wrap) wrap.hidden = !trOn;
+    saveAllComposerPrefs();
+  }
+  if (["o_lang", "o_quality", "o_max", "o_min", "o_maxlen", "o_min_score", "o_auto_count", "o_auto_len", "o_score_on", "o_captions", "o_tpl", "o_music_mode", "o_hook", "o_desc"].includes(e.target.id)) {
+    saveAllComposerPrefs();
+  }
+});
+document.addEventListener("input", e => {
+  if (["o_max", "o_min", "o_maxlen", "o_min_score", "o_hook", "o_desc"].includes(e.target.id)) {
+    if (e.target.id === "o_max" && $("#o_auto_count")) { $("#o_auto_count").value = "0"; syncComposerChoices(); }
+    if ((e.target.id === "o_min" || e.target.id === "o_maxlen") && $("#o_auto_len")) { $("#o_auto_len").value = "0"; syncComposerChoices(); }
+    if (e.target.id === "o_min_score" && $("#o_score_on")) { $("#o_score_on").value = "1"; syncComposerChoices(); }
+    saveAllComposerPrefs();
+  }
+});
+document.addEventListener("click", e => {
+  const p2 = e.target.closest?.("[data-pc2]");
+  if (p2) {
+    const k = p2.dataset.pc2, v = p2.dataset.v;
+    const inp = $("#o_" + k);
+    if (inp) inp.value = v;
+    syncComposerChoices();
+    saveAllComposerPrefs();
+    return;
+  }
+  const tp = e.target.closest?.("[data-tpl-pick]");
+  if (tp) {
+    const v = tp.dataset.tplPick;
+    const inp = $("#o_tpl");
+    if (inp) {
+      inp.value = v;
+      $$("#o_tpl_strip [data-tpl-pick]").forEach(b => {
+        const on = b.dataset.tplPick === v;
+        b.classList.toggle("on", on);
+        b.setAttribute("aria-pressed", String(on));
+      });
+      inp.dispatchEvent(new Event("change", {bubbles: true}));
+      hqNote();
+      saveAllComposerPrefs();
+    }
+    return;
   }
 });
 function autoUploadSeg() {
@@ -4635,20 +4932,15 @@ function autoUploadSeg() {
   </div>`;
   const accSummary = isConnected
     ? `<span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end">${accs.slice(0, 4).map(a => `<span class="pill ok" style="gap:4px">${schPlat(a.platform)}${esc(a.name)}</span>`).join("")}${accs.length > 4 ? `<span class="pill">+${accs.length - 4} more</span>` : ""}</span>`
-    : `<span style="display:flex;align-items:center;gap:8px"><span style="font-weight:600;color:var(--bad)">Not connected</span><button type="button" class="btn sm ghost" data-act="go" data-v="settings" data-t="apps">Connect account</button></span>`;
-  return `<div class="ob wide" style="border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--card)">
-    <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer">
-      <span style="display:flex;flex-direction:column;gap:2px">
-        <span style="font-weight:700;font-size:13px">Auto Upload</span>
-        <span style="font-size:11px;color:var(--faint)">Automatically publish finished clips to connected apps</span>
-      </span>
-      <span style="display:flex;align-items:center;gap:8px">
-        <span id="o_autoupload_pill" class="pill sm" style="font-size:11px;font-weight:700;background:${def.always_on ? "rgba(16,185,129,.15)" : "var(--muted)"};color:${def.always_on ? "var(--good)" : "var(--faint)"}">${def.always_on ? "ON" : "OFF"}</span>
-        <input type="checkbox" id="o_autoupload" ${def.always_on ? "checked" : ""} style="accent-color:var(--accent)">
-      </span>
+    : `<span style="display:flex;align-items:center;gap:8px"><span style="font-weight:600;color:var(--bad)">Not connected</span><button type="button" class="btn sm ghost" data-act="go" data-v="settings" data-t="apps">Connect</button></span>`;
+  return `<div class="pc2-tgroup">
+    <label class="pc2-trow">
+      <span class="pc2-tic">${ic("clock")}</span>
+      <span class="pc2-ttx"><b>Auto post</b><span>Posts clips when they are ready</span></span>
+      <span class="pc2-sw"><input type="checkbox" id="o_autoupload" ${def.always_on ? "checked" : ""}><i></i></span>
     </label>
-    <div id="o_upload_details" ${def.always_on ? "" : "hidden"} style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px">
-      <div style="font-size:12px;font-weight:600;color:var(--dim)">Publishing mode</div>
+    <div id="o_upload_details" class="pc2-sub" ${def.always_on ? "" : "hidden"}>
+      <div class="pc2-sub-lbl">Publishing mode</div>
       ${modeRow("scheduling", "Auto schedule", "Use daily slots", "clock")}
       ${modeRow("public", "Public now", "Publish immediately", "bolt")}
       ${modeRow("random", "Random schedule", "Vary publishing slots", "sliders", randExtra)}
@@ -4710,8 +5002,9 @@ document.addEventListener("click", e => {
     p.querySelector("input[type=hidden]").dispatchEvent(new Event("change", {bubbles: true})); return; }
   if (!e.target.closest(".pick") || e.target.closest(".pick-new")) closePicks();
   const sg = e.target.closest("[data-seg]");
-  if (sg && !sg.disabled) { $("#" + sg.dataset.seg).value = sg.dataset.v;
-    sg.parentElement.querySelectorAll("[data-seg]").forEach(b => b.setAttribute("aria-pressed", String(b === sg))); return; }
+  if (sg && !sg.disabled) { const inp = $("#" + sg.dataset.seg); inp.value = sg.dataset.v;
+    sg.parentElement.querySelectorAll("[data-seg]").forEach(b => b.setAttribute("aria-pressed", String(b === sg)));
+    inp.dispatchEvent(new Event("change", {bubbles: true})); return; }
   const st = e.target.closest("[data-step]");
   if (st) { const i = $("#" + st.dataset.step), s = Number(i.step) || 1, d = Number(st.dataset.d);
     const dec = (String(i.step || "").split(".")[1] || "").length;
@@ -4789,7 +5082,17 @@ function hqNote() {
 const langItems = () => [{v: "", label: "Auto (as spoken)", icon: "chat"}, ...Object.entries(S.status.cap_langs || {}).map(([k, l]) => ({v: k, label: l, icon: "chat"}))];
 function jobOptions() {
   const n = id => { const v = $(id)?.value ?? ""; return v === "" ? null : Number(v); };     // a streamer's page has no options here
-  const o = {max_clips:n("#o_max"), min_len:n("#o_min"), max_len:n("#o_maxlen")};
+  const autoCount = $("#o_auto_count") ? $("#o_auto_count").value !== "0" : false;
+  const autoLen = $("#o_auto_len") ? $("#o_auto_len").value !== "0" : false;
+  const scoreOn = $("#o_score_on") ? $("#o_score_on").value === "1" : false;
+  const o = {
+    auto_count: autoCount,
+    max_clips: autoCount ? null : n("#o_max"),
+    auto_len: autoLen,
+    min_len: autoLen ? null : n("#o_min"),
+    max_len: autoLen ? null : n("#o_maxlen"),
+    min_score: scoreOn ? Math.min(100, Math.max(0, Number($("#o_min_score")?.value ?? 80))) : 0,
+  };
   if ($("#o_quality")?.value) o.quality = Number($("#o_quality").value);
   if ($("#o_tpl")?.value) o.template = $("#o_tpl").value;
   if ($("#o_camp")?.value) o.campaign = $("#o_camp").value;
@@ -4797,7 +5100,9 @@ function jobOptions() {
   const capt = $("#o_captions");
   if (capt && (!capt.checked || capt.dataset.overridden)) o.captions = capt.checked;
   if ($("#o_lang")?.value) o.lang = $("#o_lang").value;
-  if ($("#o_caplang")?.value) o.cap_lang = $("#o_caplang").value;
+  const trOn = $("#o_translate") ? $("#o_translate").checked : true;
+  o.translate_on = trOn;
+  o.cap_lang = trOn ? ($("#o_caplang")?.value || "en") : "";
   if ($("#o_music_mode")) {
     o.music_mode = $("#o_music_mode").value || "off";
     o.music_track = $("#o_music_track")?.value || "";
@@ -4805,23 +5110,13 @@ function jobOptions() {
   }
   if ($("#o_autoupload")) o.auto_upload = $("#o_autoupload").checked;
   const upMode = document.querySelector('input[name="o_upload_mode"]:checked')?.value;
-  if (upMode) o.schedule_mode = upMode;
+  if (upMode) { o.upload_mode = upMode; o.schedule_mode = upMode; }
   const rr = document.querySelector('input[name="o_rand_range"]:checked')?.value;
   if (rr) o.random_range = Number(rr);
-  if (n("#o_from") !== null) o.range_start = n("#o_from") * 60;
-  if (n("#o_to") !== null) o.range_end = n("#o_to") * 60;
   const udSpeed = uploadDefaults();
   const speedEl = $("#o_speed");
   o.clip_speed = speedEl ? clampClipSpeed(speedEl.value) : (udSpeed.remember_speed ? udSpeed.clip_speed : 1.1);
-  if (speedEl) {
-    const rem = $("#o_speed_remember") ? $("#o_speed_remember").checked : true;
-    saveUploadDefaults(undefined, undefined, undefined, rem ? o.clip_speed : 1.1, rem);
-  }
-  saveUserPrefs({
-    lang: o.lang, tpl: o.template, quality: o.quality,
-    max_clips: o.max_clips, min_len: o.min_len, max_len: o.max_len,
-    captions: capt ? capt.checked : true, music_mode: o.music_mode,
-  });
+  saveAllComposerPrefs();
   return o;
 }
 /* ---------- attachments: nothing starts until Make clips is pressed.
@@ -4868,24 +5163,35 @@ const rgMin = D => Math.min(60, D);
 const rgOpts = x => x.range ? {range_start: Math.round(x.range[0]), range_end: Math.round(x.range[1])} : {};
 function setHtml(A, x, D, frames) {
   if (!D && frames !== null) return "";
-  if (!D) return `<div class="lp-set wait"><div class="rg-head"><b>Length</b><span class="rg-len">Getting video length…</span></div><div class="rg wait"></div></div>`;
+  if (!D) return `<div class="lp-set wait"><div class="rg-head"><b>Quick Trim</b><span class="rg-len">Getting video length…</span></div><div class="rg wait"></div></div>`;
   const dis = A.busy ? " disabled" : "", [a, b] = x.range || [0, D];
+  const full = a < 0.5 && b > D - 0.5;
   const fr = (frames || []).map(f => `<img src="${esc(f)}" alt="" draggable="false">`).join("");
   const nud = (k, l, v) => `<div class="rg-nk"><span>${l}</span><span class="rg-nud"><button type="button" data-rgn="${k}" data-d="-1" data-id="${x.id}" aria-label="${l} one second earlier"${dis}>&minus;</button><input data-rgt="${k}" data-id="${x.id}" value="${hms(v)}" aria-label="${l} of the part"${dis}><button type="button" data-rgn="${k}" data-d="1" data-id="${x.id}" aria-label="${l} one second later"${dis}>+</button></span></div>`;
-  return `<div class="lp-set" data-set="${x.id}" style="--a:${a / D * 100}%;--b:${b / D * 100}%"><div class="rg-head"><b>Quick Trim</b><span class="rg-len">${fmtLen(b - a)} long</span></div>
+  return `<div class="lp-set" data-set="${x.id}" style="--a:${a / D * 100}%;--b:${b / D * 100}%">
     <div class="rg${fr ? "" : frames === null ? " wait" : " nofr"}" data-rg="${x.id}" data-dur="${D}"><div class="rg-fr">${fr}</div>
       <i class="rg-dim l"></i><i class="rg-dim r"></i><div class="rg-win"></div><span class="rg-hd a" data-h="a"></span><span class="rg-hd b" data-h="b"></span></div>
-    <div class="rg-tt">${nud("a", "Start", a)}${nud("b", "End", b)}</div></div>`;
+    <div class="rg-tt">
+      <span class="rg-pill-t" data-rgp="a">${fmtLen(a)}</span>
+      <span class="rg-mid rg-len">${full ? "Clipping the whole video" : `${fmtLen(b - a)} selected`}</span>
+      <span class="rg-pill-t" data-rgp="b">${fmtLen(b)}</span>
+    </div>
+    <details class="rg-adv"><summary>Adjust exact times</summary><div class="rg-adv-in">${nud("a", "Start", a)}${nud("b", "End", b)}</div></details></div>`;
 }
 const rgItem = id => { const A = att(); return [...A.links, ...A.files].find(y => y.id === id); };
 function rgPaint(x) {
   const set = document.querySelector(`[data-set="${x.id}"]`), rg = set?.querySelector(".rg"); if (!rg) return;
   const D = +rg.dataset.dur, [a, b] = x.range || [0, D];
+  const full = a < 0.5 && b > D - 0.5;
   set.style.setProperty("--a", a / D * 100 + "%"); set.style.setProperty("--b", b / D * 100 + "%");
+  const pa = set.querySelector('[data-rgp="a"]'), pb = set.querySelector('[data-rgp="b"]');
+  if (pa) pa.textContent = fmtLen(a);
+  if (pb) pb.textContent = fmtLen(b);
   const [ia, ib] = set.querySelectorAll("[data-rgt]");
   if (ia && document.activeElement !== ia) ia.value = hms(a);
   if (ib && document.activeElement !== ib) ib.value = hms(b);
-  set.querySelector(".rg-len").textContent = `${fmtLen(b - a)} long`;
+  const mid = set.querySelector(".rg-len");
+  if (mid) mid.textContent = full ? "Clipping the whole video" : `${fmtLen(b - a)} selected`;
 }
 function rgSet(x, D, a, b) {
   const m = rgMin(D);
@@ -4950,14 +5256,11 @@ document.addEventListener("change", e => {
 });
 /* one row style for everything: picture on the left, name and details, state on the right */
 function rowHtml(A, {id, kind, thumb, len, title, sub, side, bar, ask}) {
-  const x = [...A.links, ...A.files].find(y => y.id === id), has = !!(ask || "").trim(), open = !!x?.askOpen;
-  const askBtn = ask == null ? "" : `<button type="button" class="ask-ic${has ? " on" : ""}" data-act="askopen" data-id="${id}"${A.busy ? " disabled" : ""}
-      aria-expanded="${open}" title="${has ? esc(ask) : "Tell the AI which moments to clip"}">${ic("bulb")}<span>Tell AI</span></button>`;
-  const askRow = ask == null ? "" : `<div class="lp-askw${open ? " open" : ""}" data-askw="${id}"><div><label class="lp-ask">
-      <input data-ask="${id}" maxlength="300" value="${esc(ask)}"${A.busy ? " disabled" : ""}${open ? "" : ' tabindex="-1"'}
-      placeholder="Which moments should the AI clip? e.g. funny fails or climax" aria-label="Tell the AI which moments to clip"></label></div></div>`;
+  const askRow = ask == null ? "" : `<div class="lp-ask-always" style="flex-basis:100%"><label class="lp-ask">${ic("bulb")}
+      <input data-ask="${id}" maxlength="300" value="${esc(ask)}"${A.busy ? " disabled" : ""}
+      placeholder="Looking for something? Like funny reactions" aria-label="Tell the AI which moments to clip"></label></div>`;
   return `<div class="lp${ask == null ? "" : " has-ask"}" data-row="${id}"><div class="th">${thumb}${len ? `<span class="du">${len}</span>` : ""}</div>
-    <div class="tx"><b title="${esc(title)}">${esc(title)}</b><span>${sub}</span></div>${askBtn}${side || ""}
+    <div class="tx"><b title="${esc(title)}">${esc(title)}</b><span>${sub}</span></div>${side || ""}
     ${A.busy ? "" : `<button type="button" class="rm" data-rm="${kind}" data-id="${id}" aria-label="Remove ${esc(title)}">${ic("x")}</button>`}
     ${askRow}${bar != null ? `<i class="pbar" style="width:${bar}%"></i>` : ""}</div>`;
 }
@@ -5309,19 +5612,18 @@ function clipHtml(j, c) {
     <button class="shot" data-act="openclip" ${a} aria-label="Open clip: ${esc(c.title || c.hook)}">${body}
       <span class="badge l ${scoreCls(c.score)}" title="${c.score ? "AI score" : "Made by hand"}">${c.score ? `Score ${c.score}` : "By hand"}</span><span class="badge r">${fmt(c.end - c.start)}</span>${clipDots(c)}</button>
     <div class="clip-body">
-      <div class="ttl2" title="${esc(c.title || c.hook || "")}">${esc(c.title || c.hook || "Untitled clip")}</div>
+      <div class="clip-top-row">
+        <div class="ttl2" title="${esc(c.title || c.hook || "")}">${esc(c.title || c.hook || "Untitled clip")}</div>
+        ${busyClip ? "" : `<label class="selck" title="Select this clip"><input type="checkbox" data-sel="${key}" ${sel().has(key) ? "checked" : ""} aria-label="Select this clip"></label>`}
+      </div>
       ${c.status === "error" ? `<div class="clip-err">${esc(errShort)}</div>` : ""}
       ${c.status === "error" && !stoppedErr ? `<div class="clip-err-act"><button type="button" class="btn sm ghost" data-act="reportbug" data-j="${j.id}" data-stage="render" data-msg="${esc(c.error || "")}">${ic("bug")}Report to @om_n_15</button></div>` : ""}
       ${c.status === "done" ? clipWhere(c, false, a) : ""}
-      <div class="clip-foot">
-        ${busyClip ? "" : `<label class="selck" title="Select this clip"><input type="checkbox" data-sel="${key}" ${sel().has(key) ? "checked" : ""} aria-label="Select this clip"></label>`}
-        ${c.status === "done" ? `<a class="btn sm icon ghost" href="${m}${esc(c.file)}?download=1" title="Download" aria-label="Download">${ic("down")}</a>` : ""}
-        ${c.status === "done" ? `<button class="btn sm icon ghost" data-act="stufromclip" ${a} title="Open in Clip Studio" aria-label="Open in Clip Studio">${ic("palette")}</button>` : ""}
-        ${c.status === "done" ? `<button class="btn sm ghost" data-act="shareig" ${a} title="Share to Instagram Reels">${ic("instagram")}Reels</button>` : ""}
+      ${c.status === "done" ? `<button class="btn sm${Object.values(c.posts || {}).some(p => p.status !== "cancelled") ? "" : " primary"} clip-post-btn" data-act="openclip" ${a}>${ic("send")}Post</button>` : ""}
+      <div class="clip-icons">
+        ${c.status === "done" ? `<a class="btn sm icon ghost" href="${m}${esc(c.file)}?download=1" title="Download" aria-label="Download">${ic("down")}</a>` : `<button class="btn sm icon ghost" disabled aria-label="Download">${ic("down")}</button>`}
         <button class="btn sm icon ghost" data-act="copy" ${a} title="Copy post text" aria-label="Copy post text">${ic("copy")}</button>
-        ${busyClip ? "" : `<button class="btn sm icon ghost" data-act="delclip" ${a} title="Delete this clip" aria-label="Delete this clip">${ic("trash")}</button>`}
-        <span class="grow"></span>
-        ${c.status === "done" ? `<button class="btn sm${Object.values(c.posts || {}).some(p => p.status !== "cancelled") ? "" : " primary"}" data-act="openclip" ${a}>${ic("send")}Post</button>` : ""}
+        ${busyClip ? `<button class="btn sm icon ghost" disabled aria-label="Delete">${ic("trash")}</button>` : `<button class="btn sm icon ghost" data-act="delclip" ${a} title="Delete this clip" aria-label="Delete this clip">${ic("trash")}</button>`}
       </div>
     </div></article>`;
 }
@@ -5663,6 +5965,78 @@ setInterval(() => {
     const pp = $(`[data-pp="${CSS.escape(id)}"]`); if (pp) pp.textContent = Math.floor(S.prog[id] * 100);
   });
 }, 250);
+const JOB_STEPS = [
+  ["video", "Video"],
+  ["words", "Words"],
+  ["moments", "Moments"],
+  ["clips", "Clips"],
+];
+const JOB_STEP_HINTS = {
+  video: "Fetching your video. You can leave this page, it keeps going.",
+  words: "The captions are made from what is said. You can leave this page, it keeps going.",
+  moments: "AI is picking the sharpest moments for short clips.",
+  clips: "Rendering your clips with captions and framing.",
+  done: "Your clips are ready.",
+};
+function jobThumbUrl(j) {
+  return j.thumb_url || j.thumbUrl || (j.thumb ? `/media/${encodeURIComponent(j.id)}/thumb.jpg` : "");
+}
+function jobStepOf(j) {
+  const s = String(j.step || "").toLowerCase();
+  if (["video", "words", "moments", "clips", "done"].includes(s)) return s;
+  if (j.status === "done") return "done";
+  const st = String(j.stage || "").toLowerCase();
+  if (/clip|render|export|sav|finish/.test(st)) return "clips";
+  if (/moment|pick|find|analyz|score|ai/.test(st)) return "moments";
+  if (/listen|word|transcrib|caption|stt|speech/.test(st)) return "words";
+  const p = Number(j.progress || 0);
+  if (p >= 0.65) return "clips";
+  if (p >= 0.4) return "moments";
+  if (p >= 0.15) return "words";
+  return "video";
+}
+function jobProgHtml(j) {
+  const pct = Math.floor(progShown(j) * 100);
+  const step = jobStepOf(j);
+  const activeIdx = step === "done" ? 4 : Math.max(0, JOB_STEPS.findIndex(x => x[0] === step));
+  const segFill = i => {
+    if (i < activeIdx) return 100;
+    if (i > activeIdx) return 0;
+    const base = i * 25;
+    return Math.max(12, Math.min(96, ((pct - base) / 25) * 100));
+  };
+  const hint = j.status === "paused" ? "Paused after the current step. Press Resume to continue." : (JOB_STEP_HINTS[step] || JOB_STEP_HINTS.video);
+  const canCancel = !/^(starting|pending)-/.test(String(j.id));
+  return `<div class="jprog">
+    <div class="jprog-top">
+      <div class="jprog-stage">${esc(j.stage || "Working…")}</div>
+      <div class="jprog-pct"><span data-pp="${esc(j.id)}">${pct}</span>%</div>
+    </div>
+    <div class="jsteps" role="list" aria-label="Progress steps">
+      ${JOB_STEPS.map(([k, lbl], i) => {
+        const isDone = i < activeIdx, isAct = i === activeIdx;
+        return `<div class="jstep${isDone ? " done" : isAct ? " active" : ""}" role="listitem">
+          <div class="jstep-bar"><i ${isAct ? `data-pj="${esc(j.id)}" data-pt="${j.progress || 0}"` : ""} style="width:${segFill(i).toFixed(1)}%"></i></div>
+          <div class="jstep-lbl">${isDone ? `<span class="jstep-ck">${ic("check")}</span>` : ""}${lbl}</div>
+        </div>`;
+      }).join("")}
+    </div>
+    <div class="jprog-foot">
+      <p class="jprog-hint">${esc(hint)}</p>
+      ${canCancel ? `<button class="btn sm ghost" data-act="canceljob" data-j="${esc(j.id)}">${ic("x")}Cancel</button>` : ""}
+    </div>
+  </div>`;
+}
+function jobSkelHtml(j) {
+  const tu = jobThumbUrl(j);
+  const bg = tu ? `<div class="jsk-bg" style="background-image:url('${esc(tu)}')"></div>` : "";
+  return `<div class="jsk-grid" aria-hidden="true">
+    <div class="jsk-card"><div class="jsk-shot active">${bg}<i class="jsk-spin"></i><b>Your first clip</b><span>appears here</span></div>
+      <div class="jsk-foot"><div class="jsk-bar"></div><div class="jsk-bar short"></div></div></div>
+    <div class="jsk-card"><div class="jsk-shot"></div>
+      <div class="jsk-foot"><div class="jsk-bar"></div><div class="jsk-bar short"></div></div></div>
+  </div>`;
+}
 function jobHtml(j) {
   if (j.status === "live") return liveHtml(j);
   const busy = j.status === "queued" || j.status === "running";
@@ -5670,7 +6044,8 @@ function jobHtml(j) {
   const who = !creatorId() && j.creator ? S.creators.find(c => c.id === j.creator)?.name : "";
   const meta = [who, j.uploader, j.duration ? fmt(j.duration) + " long" : "", j.clips.length ? j.clips.length + (j.clips.length === 1 ? " clip" : " clips") : "",
                 j.took ? "made in " + fmt(j.took) : "", j.kind === "live" ? "recording, " + j.stage.toLowerCase() : ""].filter(Boolean).map(esc).join(" · ");
-  const pic = j.thumbUrl ? `<img src="${esc(j.thumbUrl)}" alt="" loading="lazy">` : j.thumb ? `<img src="/media/${esc(j.id)}/thumb.jpg" alt="" loading="lazy">` : ic(j.source?.type === "file" ? "film" : "link");
+  const tu = jobThumbUrl(j);
+  const pic = tu ? `<img src="${esc(tu)}" alt="" loading="lazy">` : ic(j.source?.type === "file" ? "film" : "link");
   return `<div class="job-head"><div class="jt"><span class="jthumb">${pic}${j.duration ? `<span class="du">${fmt(j.duration)}</span>` : ""}</span><div style="min-width:0"><h3>${esc(j.title || j.source.name)}${paused ? ` <span class="pill warn">Paused</span>` : stopped ? ` <span class="pill">Stopped</span>` : ""}</h3><p class="sub">${campChip(campOf(j))}${j.video_deleted ? `<span class="pill">Video deleted · clips kept</span> ` : ""}${meta}</p></div></div>
       <div class="row" style="flex-wrap:wrap;gap:4px;justify-content:flex-end">
         ${busy ? `<button class="btn sm" data-act="pausejob" data-j="${j.id}" title="Pause after the current step">${ic("pause")} Pause</button>
@@ -5684,7 +6059,8 @@ function jobHtml(j) {
         ${j.clips.some(c => c.status === "done") ? `<button class="btn sm icon ghost" data-act="dlall" data-j="${j.id}" title="Download all clips" aria-label="Download all clips">${ic("down")}</button>` : ""}
         <button class="btn sm icon ghost" data-act="deljob" data-j="${j.id}" title="Delete" aria-label="Delete this video and its clips">${ic("trash")}</button>
         <label class="selck" title="Select this video and its clips"><input type="checkbox" data-sel="j:${j.id}" ${sel().has("j:" + j.id) ? "checked" : ""} aria-label="Select this video"></label>`}</div></div>
-    ${busy || paused ? `<div class="bar"><i data-pj="${esc(j.id)}" data-pt="${j.progress || 0}" style="width:${(progShown(j) * 100).toFixed(1)}%"></i></div><div class="busyrow"><p class="sub">${esc(j.stage)} · <span data-pp="${esc(j.id)}">${Math.floor(progShown(j) * 100)}</span>%</p>${/^(starting|pending)-/.test(String(j.id)) ? "" : `<button class="btn sm ghost" data-act="canceljob" data-j="${esc(j.id)}">${ic("x")}Cancel</button>`}</div>` : ""}
+    ${busy || paused ? jobProgHtml(j) : ""}
+    ${(busy || paused) && !j.clips.length ? jobSkelHtml(j) : ""}
     ${stopped ? `<p class="sub">Stopped by you · ${j.clips.filter(c => c.status === "done").length} finished clip(s) kept. Press Start to finish the video.</p>` : ""}
     ${j.status === "done" && !j.clips.length && j.kind !== "live" && /nothing clip-worthy/i.test(j.stage || "")
       ? `<div class="noclips"><span class="nc-ic">${ic("scissors")}</span><div><b>No clip-worthy moments found</b><span>Press Clip anyway and AI looks again closely to make clips from the best moments.</span></div>
@@ -7042,8 +7418,23 @@ function tplRefresh() {           // every preview open now plays the new video
   if ($("#tpldlg")?.open && S.tpdArgs) tplPickDlg(...S.tpdArgs);
 }
 function tplChoose(id, v) {
-  const i = $("#" + id); if (!i || i.value === v) return;
-  const wrap = i.closest(".tpc"), made = !!wrap.querySelector("[data-made]"), k = i.dataset.k;
+  const i = $("#" + id); if (!i) return;
+  if (i.value === v) return;
+  const wrap = i.closest(".tpc");
+  if (!wrap) {
+    i.value = v;
+    if (id === "o_tpl") {
+      $$("#o_tpl_strip [data-tpl-pick]").forEach(b => {
+        const on = b.dataset.tplPick === v;
+        b.classList.toggle("on", on);
+        b.setAttribute("aria-pressed", String(on));
+      });
+      saveAllComposerPrefs();
+    }
+    for (const ev of ["input", "change"]) i.dispatchEvent(new Event(ev, {bubbles: true}));
+    return;
+  }
+  const made = !!wrap.querySelector("[data-made]"), k = i.dataset.k;
   wrap.outerHTML = tplChip(id, v, {k, made});
   for (const ev of ["input", "change"]) $("#" + id).dispatchEvent(new Event(ev, {bubbles: true}));
 }
@@ -8391,24 +8782,26 @@ function drawClipDlg(full) {
     D.cal = schMonth();
     const stuOpen = c.status === "done" && D.subtab === "studio";
     dlg.innerHTML = `<div class="ce2 ce3">
-      <div class="ce2-l"><div class="ce2-box"><div id="stage" class="ce2-vid">${stage}</div></div></div>
+      <div class="ce2-l" style="position:relative">
+        <button type="button" class="ce3-close-float" data-act="closedlg" aria-label="Close">${ic("x")}</button>
+        <div class="ce2-box"><div id="stage" class="ce2-vid">${stage}</div></div>
+      </div>
       <div class="ce2-r">
+        <span class="ce3-handle" aria-hidden="true"></span>
         <div class="ce3-head"><div><b title="${esc(c.title || c.hook || "")}">${esc(c.title || c.hook || "Untitled clip")}</b>
-          <span>${fmt(c.end - c.start)}${cr ? ` · ${esc(cr.name)}` : ""}${c.score ? ` · Score ${c.score}` : ""}</span>
+          <span>${fmt(c.end - c.start)}${cr ? ` · ${esc(cr.name)}` : ""}${c.score ? ` · Score ${c.score}` : ""}${c.reason ? `<button type="button" class="ce3-reason" data-act="cdreasontoggle" aria-label="Why this clip scored well" title="${esc(c.reason)}">💡</button>` : ""}</span>
+          ${c.reason ? `<p class="ce3-reason-pop" id="cd_reason_pop" hidden>${esc(c.reason)}</p>` : ""}
           ${cp ? `<span class="ce3-camp cc${cp.color}"><i></i>${esc(cp.name)}</span>` : ""}</div>
-          <button class="btn icon ghost sm" data-act="closedlg" aria-label="Close">${ic("x")}</button></div>
+          <button type="button" class="btn icon ghost sm ce3-chev" data-act="cdsheettoggle" aria-label="Collapse or expand sheet">${ic("caret")}</button>
+          <button class="btn icon ghost sm ce3-close-desk" data-act="closedlg" aria-label="Close">${ic("x")}</button></div>
         ${c.status === "done" ? `<div class="cd-subtabs" role="tablist">
-          <button type="button" data-act="cdsubtab" data-k="post" aria-pressed="${!stuOpen}">Post &amp; Style</button>
-          <button type="button" data-act="cdsubtab" data-k="studio" aria-pressed="${stuOpen}">Clip Studio</button>
+          <button type="button" data-act="cdsubtab" data-k="post" aria-pressed="${!stuOpen}">Post</button>
+          <button type="button" data-act="cdsubtab" data-k="studio" aria-pressed="${stuOpen}">Edit video</button>
         </div>` : ""}
         <div id="cd_post_pane" ${stuOpen ? "hidden" : ""}>
         <div class="ce3-f"><label>Title <small id="cdsaved"></small><button type="button" class="btn sm ghost ce3-ai" data-act="writetext">${ic("bolt")}Write again with AI</button></label><input data-tx="title" maxlength="100" value="${esc(c.title)}" placeholder="What the post is called"></div>
         <div class="ce3-f"><label>Caption</label><textarea data-tx="description" rows="3" maxlength="2000" placeholder="Write a caption">${esc(c.description)}</textarea></div>
         <div class="ce3-f"><label>Hashtags</label><input data-tx="hashtags" value="${esc((c.hashtags || []).map(t => "#" + t).join(" "))}" placeholder="#gaming #clips"></div>
-        ${["done", "error"].includes(c.status) ? `<div class="ce3-f"><label>Style</label><div class="ce3-tpl">${tplChip("cd_tpl", tplOf(c.template) ? c.template : "", {made: !tplOf(c.template)})}
-          <button class="btn sm primary" data-act="cdremake" hidden>${ic("scissors")}Make again</button></div>
-          ${c.soft ? `<p class="hq-note">${ic("warn")}This video is low quality, so the zoomed-in part may look soft.</p>` : ""}</div>` : ""}
-        <div class="ce3-f"><label>Smart Music (optional)</label><div id="dmusic" class="music-box"><span class="m-note">Checking the clip's sound and your music options…</span></div></div>
         <div class="ce3-line"></div>
         <div id="dposts"></div>
         ${c.status !== "done" ? `<p class="ce2-note">${c.status === "error" ? "This clip couldn't be made, so it can't be posted." : "It can be posted once it's made."}</p>` : postSoon() ? soonBox() : accs.length ? (accs.every(gone) ? `<p class="ce2-note">It's going to every account you have.</p>` : `
@@ -8419,8 +8812,14 @@ function drawClipDlg(full) {
           <button class="btn primary ce-go" data-act="cdgo">${ic("send")}Post now</button>`)
         : `<div class="ce-empty">${ic("plug")}<span>Connect an account to post.</span><button class="btn sm" data-act="go" data-v="settings" data-t="apps">Connect</button></div>`}
         </div>
-        <div id="cd_studio_pane" class="cd-stu" ${stuOpen ? "" : "hidden"}></div>
-        <div class="ce-foot">${c.status === "done" ? `<a class="btn sm ghost" href="${m}${esc(c.file)}?download=1">${ic("down")}Download</a><button type="button" class="btn sm ghost cd-stu" data-act="stufromclip" data-j="${j.id}" data-c="${esc(c.id)}" title="Open full Studio workspace">${STU_IC}Full Studio</button><button type="button" class="btn sm ghost" data-act="shareig" data-j="${j.id}" data-c="${esc(c.id)}">${ic("instagram")}Share to Instagram</button>` : ""}<span class="grow"></span>
+        <div id="cd_studio_wrap" class="cd-studio-wrap" ${stuOpen ? "" : "hidden"}>
+          ${["done", "error"].includes(c.status) ? `<div class="ce3-f"><label>Style</label><div class="ce3-tpl">${tplChip("cd_tpl", tplOf(c.template) ? c.template : "", {made: !tplOf(c.template)})}
+            <button class="btn sm primary" data-act="cdremake" hidden>${ic("scissors")}Make again</button></div>
+            ${c.soft ? `<p class="hq-note">${ic("warn")}This video is low quality, so the zoomed-in part may look soft.</p>` : ""}</div>` : ""}
+          <div class="ce3-f"><label>Smart Music (optional)</label><div id="dmusic" class="music-box"><span class="m-note">Checking the clip's sound and your music options…</span></div></div>
+          <div id="cd_studio_pane" class="cd-stu"></div>
+        </div>
+        <div class="ce-foot">${c.status === "done" ? `<a class="btn sm ghost" href="${m}${esc(c.file)}?download=1">${ic("down")}Download</a><button type="button" class="btn sm ghost" data-act="copy" data-j="${j.id}" data-c="${esc(c.id)}">${ic("copy")}Copy text</button><button type="button" class="btn sm ghost cd-stu" data-act="stufromclip" data-j="${j.id}" data-c="${esc(c.id)}" title="Open full Studio workspace">${STU_IC}Studio</button>` : ""}<span class="grow"></span>
           <button class="btn sm ghost" data-act="delclip" data-j="${j.id}" data-c="${esc(c.id)}">${ic("trash")}Delete</button></div>
       </div></div>`;
     cdCal(); schTp(); cdLabel(); vpWire();
@@ -11344,10 +11743,18 @@ document.addEventListener("click", async e => {
     if (a === "cpnow") { await send(`/api/posts/${d.id}/${Object.values(jobOf(D.jid)?.clips.find(x => x.id === D.cid)?.posts || {}).length && (jobOf(D.jid).clips.find(x => x.id === D.cid).posts[d.id] || {}).status === "failed" ? "retry" : "now"}`, {}); toast("Trying again now", "ok"); return tick(); }
     if (a === "cpstop") { if (!await ask("Cancel this post?", "It won't be tried again.", "Cancel post", true)) return; await send(`/api/posts/${d.id}/cancel`, {}); toast("Post cancelled", "ok"); return tick(); }
     if (a === "cdtab") { D.tab = d.k; $$("#clipdlg [data-pane]").forEach(x => x.hidden = x.dataset.pane !== d.k); $$("#clipdlg .ce-tabs button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.k === d.k))); return; }
+    if (a === "cdsheettoggle") {
+      const box = $("#clipdlg .ce3"); if (box) box.classList.toggle("sheet-collapsed");
+      return;
+    }
+    if (a === "cdreasontoggle") {
+      const pop = $("#cd_reason_pop"); if (pop) pop.hidden = !pop.hidden;
+      return;
+    }
     if (a === "cdsubtab") {
       D.subtab = d.k;
       if ($("#cd_post_pane")) $("#cd_post_pane").hidden = d.k === "studio";
-      if ($("#cd_studio_pane")) $("#cd_studio_pane").hidden = d.k !== "studio";
+      if ($("#cd_studio_wrap")) $("#cd_studio_wrap").hidden = d.k !== "studio";
       $$("#clipdlg .cd-subtabs button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.k === d.k)));
       if (d.k === "studio") { stuPrep(D.jid, D.cid); drawCdStudio(); }
       return;
