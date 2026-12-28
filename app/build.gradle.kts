@@ -17,7 +17,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = ciVersionCode ?: 5
-        versionName = "1.4.2"
+        versionName = "1.4.3"
         resValue("string", "build_date", ciBuildDate.ifEmpty { "local" })
 
         ndk {

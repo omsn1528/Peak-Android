@@ -430,7 +430,7 @@ def _transcribe_gemini(samples, wav_data: bytes, offset_s: float, chunk_dur: flo
                 if r.status_code in (429, 503):
                     wait = ai.asked_wait(r)
                     time.sleep(min(float(wait), 3.0) if wait is not None else 1.5)
-                pxlog.log("warn", "stt", "gemini_model_fallback", "fallback", api_provider="gemini",
+                pxlog.log("info", "stt", "gemini_model_fallback", "fallback", api_provider="gemini",
                           http_status=r.status_code, error_msg=f"{r.status_code}: {ai._gem(cur)} -> {fb}",
                           context={"from": ai._gem(cur), "to": fb})
                 cur = fb

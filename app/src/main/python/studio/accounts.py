@@ -477,6 +477,9 @@ def youtube_upload(acc: dict, path: Path, title: str, description: str, tags: li
     }
     parts = "snippet,status" + (",recordingDetails" if recorded else "")
     size = path.stat().st_size
+    pxlog.log("info", "youtube", "upload_start", "starting",
+              context={"size_mb": round(size / (1024 * 1024), 2), "privacy": status["privacyStatus"],
+                       "publish_at_utc": publish_at_utc or ""})
     start = _check(
         httpx.post(
             "https://www.googleapis.com/upload/youtube/v3/videos",
@@ -510,7 +513,7 @@ def youtube_upload(acc: dict, path: Path, title: str, description: str, tags: li
                 "Content-Type": "video/mp4",
                 "Content-Length": str(size),
             },
-            timeout=900,
+            timeout=httpx.Timeout(connect=30.0, read=120.0, write=120.0, pool=30.0),
         ),
         "Uploading video to YouTube",
     ).json()

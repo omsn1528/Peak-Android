@@ -6191,15 +6191,28 @@ function drawSchedule() {
   }).join("");
 
   const pData = st.posts || {items: [], total: 0, page: 1, pages: 1};
+  const hasActive = (pData.items || []).some(p => ["posting", "processing"].includes(p.status));
   const postRows = (pData.items || []).map(p => {
     const when = p.publish_at_ist || (p.due_at ? new Date(p.due_at * 1000).toLocaleString([], {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"}) : "Soon");
+    const isRun = ["posting", "processing"].includes(p.status);
     const stCls = ["posted", "published", "uploaded_scheduled"].includes(p.status) ? "ok" : p.status === "failed" ? "bad" : p.status === "cancelled" ? "" : "warn";
+    const stLabel = ({posting: "Posting…", processing: "Processing…", scheduled: "Scheduled", uploaded_scheduled: "Uploaded · Scheduled", uploaded_private: "Uploaded · Private", uploaded_unlisted: "Uploaded · Unlisted", posted: "Posted", published: "Published", failed: "Failed", cancelled: "Cancelled"})[p.status] || p.status;
+    const viaLabel = p.via === "zernio" ? "Zernio" : "Direct";
+    const tries = Number(p.tries || 0);
+    const evTime = p.last_event_at ? new Date(p.last_event_at * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", second: "2-digit"}) : "";
+    const statusLine = p.last_event ? `<div class="sub" style="font-size:12px;opacity:.92">${isRun ? `<i class="cw-spin" style="margin-right:4px"></i>` : ""}${esc(p.last_event)}${evTime ? ` <span style="opacity:.65">(${esc(evTime)})</span>` : ""}</div>` : "";
     return `<div class="card" style="padding:12px;margin-bottom:8px;display:flex;flex-direction:column;gap:8px">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
         <b style="font-size:14px">${esc(p.title || "Untitled Short")}</b>
-        <span class="pill ${stCls}">${esc(p.status)}</span>
+        <div class="row" style="gap:6px;align-items:center">
+          <span class="pill" style="font-size:11px">${esc(viaLabel)}</span>
+          ${tries > 0 ? `<span class="pill warn" style="font-size:11px">Try ${tries}/3</span>` : ""}
+          <span class="pill ${stCls}">${isRun ? `<i class="cw-spin" style="margin-right:4px"></i>` : ""}${esc(stLabel)}</span>
+        </div>
       </div>
-      <div class="sub">${esc(p.account_name || "YouTube")} · ${esc(when)}${p.error ? ` · <span style="color:var(--bad)">${esc(p.error)}</span>` : ""}</div>
+      <div class="sub">${esc(p.account_name || p.platform || "YouTube")} · ${esc(when)}</div>
+      ${statusLine}
+      ${p.error ? `<div style="font-size:12px;color:var(--bad);background:rgba(220,38,38,.08);padding:6px 8px;border-radius:6px;word-break:break-word">${esc(p.error)}</div>` : ""}
       <div class="row" style="gap:6px;flex-wrap:wrap">
         ${p.status === "scheduled" ? `<button type="button" class="btn sm primary" data-act="pnow" data-id="${esc(p.id)}">${ic("send")}Post now</button><button type="button" class="btn sm ghost" data-act="pcancel" data-id="${esc(p.id)}">Cancel</button>` : ""}
         ${["failed", "cancelled"].includes(p.status) ? `<button type="button" class="btn sm primary" data-act="pretry" data-id="${esc(p.id)}">${ic("refresh")}Retry</button>` : ""}
@@ -6207,6 +6220,8 @@ function drawSchedule() {
       </div>
     </div>`;
   }).join("");
+  clearTimeout(S.schFast);
+  if (hasActive) S.schFast = setTimeout(() => S.view === "schedule" && !document.hidden && loadSchedule(), 5000);
 
   put(box, `<div class="sch-wrap" style="display:flex;flex-direction:column;gap:16px">
     ${ytAcc ? "" : `<div class="note" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><span><b>YouTube not connected yet.</b> Connect your channel to auto-upload into slots.</span><button type="button" class="btn sm primary" data-act="go" data-v="settings" data-t="apps">${ic("plug")}Connect YouTube</button></div>`}
@@ -7369,11 +7384,20 @@ async function drawSettings() {
         </section>
         <section class="set-sec"><h2>Caption Key (Groq Whisper)</h2>
           <p class="help">Optional free key from <b>console.groq.com</b> for true word-level acoustic timestamps (~30–80 ms accuracy, 1–2s per clip) while keeping Gemini as your main AI. Falls back to Gemini automatically if rate-limited.</p>
+          <ol class="help" style="margin:6px 0 12px;padding-left:18px;display:grid;gap:4px">
+            <li>Tap <b>Get Free Groq Key</b> below and sign in at <code>console.groq.com</code>.</li>
+            <li>Create an API key (starts with <code>gsk_...</code>) and copy it.</li>
+            <li>Paste it below and tap <b>Save Caption Key</b> — badge turns green.</li>
+          </ol>
           <div class="ai-form">
             <label class="f">Groq API Key<input id="ai_groq_key" type="password" autocomplete="off" spellcheck="false" placeholder="${k.has_groq_key ? `Saved (ends in ${esc(k.groq_key_hint || "****")})` : "gsk_..."}"></label>
           </div>
           <div class="ai-state" style="margin-top:12px">${k.has_groq_key ? `<span class="pill ok">${ic("check")}High-accuracy sync active</span><span class="sub">whisper-large-v3-turbo · ends in ${esc(k.groq_key_hint || "****")}</span>` : `<span class="pill warn">Using Gemini timestamps</span><span class="sub">Add a free Groq key for exact word sync.</span>`}</div>
-          <div class="row" style="margin-top:12px;gap:8px"><button class="btn primary" type="button" data-act="aigroqsave">${ic("check")}Save Caption Key</button>${k.has_groq_key ? `<button class="btn ghost" type="button" data-act="aigroqrm">Remove</button>` : ""}</div>
+          <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
+            <button class="btn primary" type="button" data-act="aigroqsave">${ic("check")}Save Caption Key</button>
+            <button class="btn" type="button" data-act="dfopen" data-u="https://console.groq.com/keys">${ic("upright")}Get Free Groq Key</button>
+            ${k.has_groq_key ? `<button class="btn ghost" type="button" data-act="aigroqrm">Remove</button>` : ""}
+          </div>
         </section>`;
       aiHints();
       const pvCur = k.providers.find(x => x.id === k.provider);

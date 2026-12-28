@@ -2,6 +2,21 @@
 
 All notable changes to **PeakExe for Android** are documented in this file.
 
+## [1.4.3] - 2026-12-28
+
+### Added
+- **Full Upload Lifecycle Logging (`posting.py`, `accounts.py`, `zernio.py`):** Logs `posting.start`, `posting.done`, `posting.retry`, `posting.failed`, `youtube.upload_start`, `zernio_submitted`, `zernio_done`, `zernio_failed`, and `zernio_poll_error` to **Logs & Diagnostics** (no more silent upload stalls).
+- **Schedule Tab Live Upload Status & Logs (`index.html`):** Every scheduled post card now shows `Direct`/`Zernio` badge, live spinner when posting/processing, attempt counter (`Try N/3`), latest event log + timestamp, full error box, and auto-refreshes every 5s during active uploads.
+- **Groq Key Setup Guide & Direct Browser Button (`index.html`):** Added 3-step inline setup guide and **`Get Free Groq Key ↗`** button (`https://console.groq.com/keys`) under **Settings → AI → Caption Key (Groq Whisper)**.
+
+### Fixed
+- **Direct YouTube & Zernio Stuck `"Posting..."` Bugs (`posting.py`, `accounts.py`, `zernio.py`):**
+  - Replaced flat 15-minute `httpx.put(timeout=900)` with explicit `httpx.Timeout(connect=30, read=120, write=120, pool=30)` so stalled uploads fail cleanly with a readable error instead of hanging silently.
+  - Lowered Zernio `WAIT_MAX` from 50h → 6h, surfaced exact Zernio status strings and polling errors (no longer swallowed silently), and reset stuck `posting` items without a `remote_id` on app restart.
+- **Cleaner Diagnostics Logs (`media.py`, `ai.py`, `transcribe.py`):** Downgraded auto-recovered transient notices (`Remote end closed connection... Retrying`, `Failed to download m3u8 information`, and recovered `gemini_model_fallback` 503 switches) from `WARN` → `INFO` so `logs_errors.txt` only highlights real failures.
+
+---
+
 ## [1.4.2] - 2026-12-28
 
 ### Added

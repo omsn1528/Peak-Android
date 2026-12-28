@@ -642,7 +642,7 @@ def _gemini(model, prompt, schema, timeout=None, temperature=0.4, images=None, a
             if r.status_code in (429, 503):
                 wait = asked_wait(r)
                 time.sleep(min(float(wait), 3.0) if wait is not None else 1.5)
-            pxlog.log("warn", "ai", "gemini_model_fallback", "fallback", http_status=r.status_code,
+            pxlog.log("info", "ai", "gemini_model_fallback", "fallback", http_status=r.status_code,
                       error_msg=f"{r.status_code}: {_gem(model)} -> {fb}",
                       context={"from": _gem(model), "to": fb})
             return _gemini(fb, prompt, schema, timeout, temperature, images=images, audio=audio, thinking=thinking, _tried=tried)

@@ -7,11 +7,11 @@ from pathlib import Path
 
 import httpx
 
-from . import accounts, config, ctx
+from . import accounts, config, ctx, pxlog
 
 PLATFORMS = ("youtube", "instagram", "tiktok", "twitter", "linkedin", "threads")
 LIMITS = {"twitter": 280, "threads": 500, "linkedin": 3000, "instagram": 2200, "tiktok": 2200, "youtube": 5000}
-WAIT_MAX = 50 * 3600
+WAIT_MAX = 6 * 3600
 _FILE = "zernio.json"
 
 
@@ -307,16 +307,19 @@ def state(post_id: str) -> tuple:
             if why:
                 break
         return "failed", (why or "Zernio couldn't post it.")[:300]
-    return "waiting", ""
+    return "waiting", st or "pending"
 
 
 def check(p: dict) -> tuple:
     try:
         result = state(p["remote_id"])
     except ZernioError as e:
+        pxlog.log("warn", "zernio", "poll_error", "error",
+                  error_msg=str(e)[:260],
+                  context={"post_id": p.get("id", ""), "remote_id": p.get("remote_id", "")})
         if "didn't accept the API key" in str(e):
             return "failed", str(e)
-        result = ("waiting", "")
+        result = ("waiting", f"poll error: {str(e)[:80]}")
     if result[0] == "waiting" and time.time() - p.get("uploaded_at", time.time()) > WAIT_MAX:
-        return "failed", "Zernio didn't finish this post in two days. Check it on zernio.com."
+        return "failed", "Zernio didn't finish this post within 6 hours. Check it on zernio.com."
     return result

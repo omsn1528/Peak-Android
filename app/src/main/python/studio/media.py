@@ -262,7 +262,12 @@ class _YdlLogger:
         s = _scrub_urls(str(m or "")).strip()
         if not s:
             return
-        for key in ("No supported JavaScript runtime could be found", "writing DASH m4a"):
+        for key in (
+            "No supported JavaScript runtime could be found",
+            "writing DASH m4a",
+            "Remote end closed connection without response",
+            "Failed to download m3u8 information",
+        ):
             if key in s:
                 if key in _YDL_SEEN_NOTICES:
                     return

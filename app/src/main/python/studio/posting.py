@@ -39,8 +39,9 @@ def _ensure_loaded():
                 raw = json.loads(f.read_text(encoding="utf-8"))
                 if isinstance(raw, list):
                     for p in raw:
-                        if p.get("status") == "posting" and not p.get("processing"):
+                        if p.get("status") == "posting" and not p.get("remote_id"):
                             p["status"] = "scheduled"
+                            p["processing"] = False
                     _posts = raw
             except Exception:
                 _posts = []
@@ -85,6 +86,10 @@ def _mirror(p: dict):
             "processing": bool(p.get("processing")),
             "via": p.get("via", ""),
             "draft": bool(p.get("draft")),
+            "tries": int(p.get("tries") or 0),
+            "last_event": p.get("last_event", ""),
+            "last_event_at": p.get("last_event_at") or 0,
+            "started_at": p.get("started_at") or 0,
         }
         cl["posts"] = posts_map
         jobs.save(job)
@@ -667,6 +672,12 @@ def _post(p: dict):
         tags = p.get("tags") or clip.get("hashtags") or []
 
         if accounts.is_zernio(acc):
+            with _lock:
+                p.update(started_at=time.time(), last_event="Uploading to Zernio", last_event_at=time.time())
+                _save()
+            pxlog.log("info", "posting", "start", "starting", job_id=p.get("job", ""),
+                      context={"post_id": p["id"], "platform": acc["platform"], "via": "zernio",
+                               "try": int(p.get("tries", 0)) + 1})
             rid = zernio.post(
                 acc, clip_path, title,
                 cap + ("\n\n#Shorts" if acc["platform"] == "youtube" else ""),
@@ -675,12 +686,22 @@ def _post(p: dict):
             )
             with _lock:
                 p.update(status="posting", processing=True, via="zernio", uploaded_at=time.time(),
-                         remote_id=rid, url="", error=None)
+                         remote_id=rid, url="", error=None,
+                         last_event="Sent to Zernio — waiting for publish", last_event_at=time.time())
                 _save()
                 _mirror(p)
+            pxlog.log("info", "posting", "zernio_submitted", "ok", job_id=p.get("job", ""),
+                      context={"post_id": p["id"], "platform": acc["platform"], "remote_id": rid})
             return
 
         plat = acc["platform"]
+        with _lock:
+            p.update(started_at=time.time(), via="direct",
+                     last_event=f"Uploading to {plat.title()}", last_event_at=time.time())
+            _save()
+        pxlog.log("info", "posting", "start", "starting", job_id=p.get("job", ""),
+                  context={"post_id": p["id"], "platform": plat, "via": "direct",
+                           "try": int(p.get("tries", 0)) + 1, "mode": p.get("schedule_mode", "")})
         if plat == "youtube":
             lang = ((job.get("options") or {}).get("cap_lang") or (clip.get("heard") or {}).get("lang") or job.get("lang") or "")[:2]
             lang = {"ro": "hi"}.get(lang, lang)
@@ -695,16 +716,24 @@ def _post(p: dict):
                 p["posted_at"] = time.time()
                 p["uploaded_at"] = time.time()
                 if p.get("publish_at_utc"):
-                    p.update(status="uploaded_scheduled", processing=False)
+                    p.update(status="uploaded_scheduled", processing=False,
+                             last_event=f"Uploaded & scheduled ({p.get('publish_at_ist') or p.get('publish_at_utc')})",
+                             last_event_at=time.time())
                 elif vis == "private":
-                    p.update(status="uploaded_private", processing=False)
+                    p.update(status="uploaded_private", processing=False,
+                             last_event="Uploaded as Private", last_event_at=time.time())
                 elif vis == "unlisted":
-                    p.update(status="uploaded_unlisted", processing=False)
+                    p.update(status="uploaded_unlisted", processing=False,
+                             last_event="Uploaded as Unlisted", last_event_at=time.time())
                 else:
-                    p.update(status="posting", processing=True)
+                    p.update(status="posting", processing=True,
+                             last_event="Uploaded — YouTube is processing", last_event_at=time.time())
                 p["error"] = None
                 _save()
                 _mirror(p)
+            pxlog.log("info", "posting", "done", "ok", job_id=p.get("job", ""),
+                      context={"post_id": p["id"], "platform": "youtube", "via": "direct",
+                               "status": p["status"], "remote_id": rid, "url": url})
             return
 
         if plat == "instagram":
@@ -727,42 +756,70 @@ def _post(p: dict):
 
         with _lock:
             p.update(status="posted", processing=False, posted_at=time.time(),
-                     remote_id=rid, url=url, error=None)
+                     remote_id=rid, url=url, error=None,
+                     last_event=f"Posted to {acc['name']}", last_event_at=time.time())
             _save()
             _mirror(p)
+        pxlog.log("info", "posting", "done", "ok", job_id=p.get("job", ""),
+                  context={"post_id": p["id"], "platform": plat, "via": "direct",
+                           "remote_id": rid, "url": url})
         if p.get("creator"):
             creators.log(p["creator"], f"Posted to {acc['name']}: {title}")
     except Exception as e:  # noqa: BLE001
         ours = not accounts.is_zernio(acc)
+        err_txt = str(e)[-300:] or type(e).__name__
         with _lock:
             if ours and "spam_risk_too_many_pending_share" in str(e) and p.get("waited", 0) < 8:
                 p["waited"] = p.get("waited", 0) + 1
                 p.update(status="scheduled", due_at=time.time() + 6 * 3600,
-                         error="TikTok already has 5 drafts waiting on this account.")
+                         error="TikTok already has 5 drafts waiting on this account.",
+                         last_event="Waiting (TikTok draft limit)", last_event_at=time.time())
                 _save()
                 _mirror(p)
+                pxlog.log("warn", "posting", "retry", "waiting", job_id=p.get("job", ""),
+                          error_msg=p["error"], context={"post_id": p["id"], "platform": p.get("platform", "")})
                 return
             if ours and ("quotaExceeded" in str(e) or "dailyLimitExceeded" in str(e)):
                 _yt_pause[0] = _pacific_midnight()
                 p.update(status="scheduled", due_at=_yt_pause[0] + 60,
-                         error="YouTube's daily upload allowance is used up. Waiting for reset.")
+                         error="YouTube's daily upload allowance is used up. Waiting for reset.",
+                         last_event="Paused (YouTube quota reset)", last_event_at=time.time())
                 _save()
                 _mirror(p)
+                pxlog.log("warn", "posting", "retry", "quota_wait", job_id=p.get("job", ""),
+                          error_msg=p["error"], context={"post_id": p["id"], "platform": "youtube"})
                 return
             if ours and ("uploadLimitExceeded" in str(e) or "exceeded the number of videos" in str(e)) and p.get("waited", 0) < 3:
                 p["waited"] = p.get("waited", 0) + 1
                 lt = time.localtime(time.time() + 86400)
                 p.update(status="scheduled", due_at=time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 9, 0, 0, 0, 0, -1)),
-                         error="YouTube's daily channel limit was reached. Waiting until tomorrow.")
+                         error="YouTube's daily channel limit was reached. Waiting until tomorrow.",
+                         last_event="Paused (YouTube channel limit)", last_event_at=time.time())
                 _save()
                 _mirror(p)
+                pxlog.log("warn", "posting", "retry", "channel_limit", job_id=p.get("job", ""),
+                          error_msg=p["error"], context={"post_id": p["id"], "platform": "youtube"})
                 return
             p["tries"] = int(p.get("tries", 0)) + 1
-            p["error"] = str(e)[-300:]
+            p["error"] = err_txt
+            p["last_event_at"] = time.time()
             if p["tries"] < 3 and clip and acc:
-                p.update(status="scheduled", due_at=time.time() + 60 * p["tries"])
+                delay = 60 * p["tries"]
+                p.update(status="scheduled", due_at=time.time() + delay,
+                         last_event=f"Retry {p['tries']}/3 in {delay}s")
+                pxlog.log("warn", "posting", "retry", "retry", job_id=p.get("job", ""),
+                          error_msg=err_txt,
+                          context={"post_id": p["id"], "platform": p.get("platform", ""),
+                                   "via": "zernio" if not ours else "direct",
+                                   "tries": p["tries"], "retry_in_s": delay})
             else:
                 p["status"] = "failed"
+                p["last_event"] = f"Failed after {p['tries']} attempt(s)"
+                pxlog.log("error", "posting", "failed", "failed", job_id=p.get("job", ""),
+                          error_msg=err_txt,
+                          context={"post_id": p["id"], "platform": p.get("platform", ""),
+                                   "via": "zernio" if not ours else "direct",
+                                   "tries": p["tries"]})
                 if p.get("creator"):
                     creators.log(p["creator"], f"Post failed on {p['account_name']}: {p['error']}")
             _save()
@@ -790,18 +847,33 @@ def _check_zernio(waiting_list):
             with ctx.as_user(p.get("user", "local")):
                 what, info = zernio.check(p)
                 if what == "posted":
-                    p.update(status="posted", processing=False, posted_at=time.time(), url=info, error=None)
+                    p.update(status="posted", processing=False, posted_at=time.time(), url=info, error=None,
+                             last_event="Published via Zernio", last_event_at=time.time())
+                    pxlog.log("info", "posting", "zernio_done", "ok", job_id=p.get("job", ""),
+                              context={"post_id": p["id"], "platform": p.get("platform", ""),
+                                       "remote_id": p.get("remote_id", ""), "url": info})
                 elif what == "failed":
-                    p.update(status="failed", processing=False, error=info)
+                    p.update(status="failed", processing=False, error=info,
+                             last_event="Failed via Zernio", last_event_at=time.time())
+                    pxlog.log("error", "posting", "zernio_failed", "failed", job_id=p.get("job", ""),
+                              error_msg=str(info)[:300],
+                              context={"post_id": p["id"], "platform": p.get("platform", ""),
+                                       "remote_id": p.get("remote_id", "")})
                 else:
+                    if info:
+                        p["last_event"] = f"Zernio status: {info}"
+                        p["last_event_at"] = time.time()
+                        changed = True
                     if now - p.get("uploaded_at", now) > 600:
                         p["next_check"] = now + 300
                     continue
                 p.pop("next_check", None)
                 _mirror(p)
                 changed = True
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as e:  # noqa: BLE001
+            pxlog.log("warn", "posting", "zernio_poll_error", "error", job_id=p.get("job", ""),
+                      error_msg=f"{type(e).__name__}: {str(e)[:240]}",
+                      context={"post_id": p.get("id", ""), "remote_id": p.get("remote_id", "")})
     if changed:
         _save()
 
@@ -988,7 +1060,11 @@ def _run():
                     if p["status"] != "scheduled" or p.get("paused"):
                         continue
                     p["status"] = "posting"
+                    p["started_at"] = time.time()
+                    p["last_event"] = "Starting upload…"
+                    p["last_event_at"] = time.time()
                     _save()
+                    _mirror(p)
                 with _active_lock:
                     _active.add(p["id"])
 
@@ -996,13 +1072,19 @@ def _run():
                     try:
                         with ctx.as_user(item.get("user", ctx.uid())):
                             _post(item)
+                    except Exception as e:  # noqa: BLE001
+                        pxlog.log("error", "posting", "worker_crash", "error",
+                                  job_id=item.get("job", ""),
+                                  error_msg=f"{type(e).__name__}: {str(e)[:240]}",
+                                  context={"post_id": item.get("id", "")})
                     finally:
                         with _active_lock:
                             _active.discard(item["id"])
 
                 threading.Thread(target=_worker, args=(p,), daemon=True).start()
-        except Exception:
-            pass
+        except Exception as e:  # noqa: BLE001
+            pxlog.log("warn", "posting", "loop_error", "error",
+                      error_msg=f"{type(e).__name__}: {str(e)[:240]}")
 
 
 def start():
