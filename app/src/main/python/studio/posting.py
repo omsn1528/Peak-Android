@@ -26,6 +26,14 @@ def _posts_file() -> Path:
     return d / "posts.json"
 
 
+def _owner_uid() -> str:
+    try:
+        from . import auth
+        return auth.local_user().id
+    except Exception:  # noqa: BLE001
+        return "u_local"
+
+
 def _ensure_loaded():
     global _posts, _loaded
     if _loaded:
@@ -38,7 +46,10 @@ def _ensure_loaded():
             try:
                 raw = json.loads(f.read_text(encoding="utf-8"))
                 if isinstance(raw, list):
+                    fallback_uid = _owner_uid()
                     for p in raw:
+                        if not p.get("user") or p.get("user") == "local":
+                            p["user"] = fallback_uid
                         if p.get("status") == "posting" and not p.get("remote_id"):
                             p["status"] = "scheduled"
                             p["processing"] = False
@@ -626,9 +637,10 @@ def reorder(order: list):
 
 
 def remove(pid: str):
+    uid = ctx.uid()
     with _lock:
         global _posts
-        _posts = [p for p in _posts if not (p["id"] == pid and p.get("user", ctx.uid()) == ctx.uid())]
+        _posts = [p for p in _posts if not (p["id"] == pid and (p.get("user") or uid) == uid)]
         _save()
 
 
@@ -844,7 +856,7 @@ def _check_zernio(waiting_list):
         if now < p.get("next_check", 0):
             continue
         try:
-            with ctx.as_user(p.get("user", "local")):
+            with ctx.as_user(p.get("user") or _owner_uid()):
                 what, info = zernio.check(p)
                 if what == "posted":
                     p.update(status="posted", processing=False, posted_at=time.time(), url=info, error=None,
@@ -887,7 +899,7 @@ def _zernio_links():
         since = now - float(p.get("posted_at") or 0)
         if p.get("via") == "zernio" and p.get("url") and zernio._link(p["platform"], p["url"]) not in ("", p["url"]):
             p["url"] = zernio._link(p["platform"], p["url"])
-            with ctx.as_user(p.get("user", "local")):
+            with ctx.as_user(p.get("user") or _owner_uid()):
                 _mirror(p)
             changed = True
         if p.get("via") != "zernio" or p.get("status") != "posted" or p.get("url") or not p.get("remote_id") \
@@ -895,7 +907,7 @@ def _zernio_links():
             continue
         p["next_check"] = now + (60 if since < 900 else 1800)
         try:
-            with ctx.as_user(p.get("user", "local")):
+            with ctx.as_user(p.get("user") or _owner_uid()):
                 what, info = zernio.check(p)
                 if what == "posted" and info:
                     p["url"] = info
@@ -914,10 +926,10 @@ def check_processing():
         waiting_list = [p for p in _posts if p.get("status") == "posting" and p.get("processing")]
     _check_zernio([p for p in waiting_list if p.get("via") == "zernio"])
     yt_wait = [p for p in waiting_list if p.get("via") != "zernio" and p.get("platform") == "youtube"]
-    for uid in {p.get("user", "local") for p in yt_wait}:
+    for uid in {p.get("user") or _owner_uid() for p in yt_wait}:
         try:
             with ctx.as_user(uid):
-                mine = [p for p in yt_wait if p.get("user", "local") == uid]
+                mine = [p for p in yt_wait if (p.get("user") or _owner_uid()) == uid]
                 for aid in {p["account"] for p in mine}:
                     acc = accounts.get(aid)
                     ps = [p for p in mine if p["account"] == aid and p.get("remote_id")]
@@ -965,7 +977,7 @@ def _stats_for(recent):
 def _stats_loop():
     while True:
         time.sleep(1800)
-        for uid in {p.get("user", "local") for p in list(_posts)}:
+        for uid in {p.get("user") or _owner_uid() for p in list(_posts)}:
             try:
                 with ctx.as_user(uid):
                     _stats_for([p for p in _mine() if p.get("status") == "posted" and time.time() - (p.get("posted_at") or 0) < 14 * 86400])
@@ -1053,7 +1065,7 @@ def _run():
                 with _active_lock:
                     if p["id"] in _active:
                         continue
-                uid = p.get("user") or "local"
+                uid = p.get("user") or _owner_uid()
                 with ctx.as_user(uid):
                     if accounts.settings().get("paused") and not p.get("now"):
                         continue
@@ -1071,7 +1083,7 @@ def _run():
 
                 def _worker(item):
                     try:
-                        with ctx.as_user(item.get("user") or "local"):
+                        with ctx.as_user(item.get("user") or _owner_uid()):
                             _post(item)
                     except Exception as e:  # noqa: BLE001
                         pxlog.log("error", "posting", "worker_crash", "error",
