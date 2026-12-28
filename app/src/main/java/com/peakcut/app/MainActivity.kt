@@ -21,6 +21,7 @@ import android.os.PowerManager
 import android.provider.MediaStore
 import android.provider.Settings
 import org.json.JSONObject
+import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.URLUtil
@@ -890,7 +891,7 @@ class MainActivity : AppCompatActivity() {
                 val pInfo = packageManager.getPackageInfo(packageName, 0)
                 val vCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pInfo.longVersionCode else @Suppress("DEPRECATION") pInfo.versionCode.toLong()
                 val prefs = getSharedPreferences("peakexe_prefs", Context.MODE_PRIVATE)
-                val appliedOta = prefs.getString("applied_ota", "") ?: ""
+                val appliedOta = prefs.getString("ota_version", "") ?: ""
                 val cacheKey = "${vCode}_${appliedOta}"
                 val lastKey = prefs.getString("last_cache_clear_key", "") ?: ""
                 val lastCode = prefs.getLong("last_cache_clear_code", -1L)
@@ -970,8 +971,14 @@ class MainActivity : AppCompatActivity() {
                 ): Boolean {
                     fileCallback?.onReceiveValue(null)
                     fileCallback = filePathCallback
-                    val accepts = fileChooserParams?.acceptTypes?.joinToString(",") ?: ""
-                    val mime = if (accepts.contains("audio") && !accepts.contains("video")) "audio/*" else "video/*"
+                    val accepts = (fileChooserParams?.acceptTypes?.joinToString(",") ?: "").lowercase()
+                    val mime = when {
+                        accepts.contains("zip") -> "application/zip"
+                        accepts.contains("audio") && !accepts.contains("video") -> "audio/*"
+                        accepts.contains("video") -> "video/*"
+                        accepts.contains("image") -> "image/*"
+                        else -> "*/*"
+                    }
                     filePicker.launch(mime)
                     return true
                 }
@@ -1028,6 +1035,9 @@ class MainActivity : AppCompatActivity() {
         thread(isDaemon = true) {
             try {
                 val conn = URL(url).openConnection() as HttpURLConnection
+                CookieManager.getInstance().getCookie(url)?.let { cookie ->
+                    conn.setRequestProperty("Cookie", cookie)
+                }
                 conn.connectTimeout = 8000
                 conn.readTimeout = 30000
                 val code = conn.responseCode

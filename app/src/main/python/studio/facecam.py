@@ -60,7 +60,13 @@ def _ask_cam_shares(jpg_bytes: bytes) -> dict | None:
             return None
         return clean(d)
     except Exception as e:
-        pxlog.log("warn", "render", "facecam_ai", "failed", error_msg=str(e)[:200])
+        msg = str(e)[:200]
+        is_disconnect = (
+            "server disconnected" in msg.lower()
+            or "remoteprotocolerror" in type(e).__name__.lower()
+            or "connection reset" in msg.lower()
+        )
+        pxlog.log("info" if is_disconnect else "warn", "render", "facecam_ai", "fallback", error_msg=msg)
         return None
 
 

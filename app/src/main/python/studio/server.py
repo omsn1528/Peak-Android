@@ -137,14 +137,19 @@ class Gate:
             # Only the upload may be big. Everything else is a small form, and is cut off at 256 KB whatever its
             # headers claim, so nobody can fill the server's memory by posting junk (signed in or not).
             piece = method == "PUT" and path.startswith("/api/upload/")
+            is_restore = method == "POST" and path == "/api/storage/restore"
             cap = ((min(config.MAX_UPLOAD_MB, config.UPLOAD_PART_MB) if piece else config.MAX_UPLOAD_MB) + 8) * 1024 * 1024 \
                 if path == "/api/upload" or piece else 256 * 1024
             if method == "POST" and path.endswith("/logo") and path.startswith(("/api/my-campaigns/", "/api/creators/")):
                 cap = 26 * 1024 * 1024          # a campaign's logo: a picture, a GIF or a short video (MAX_LOGO_MB)
+            elif is_restore:
+                cap = 52 * 1024 * 1024          # backup restore ZIP (_MAX_BACKUP_BYTES = 50 MB) plus multipart overhead
             try:
                 if int(req.headers.get("content-length") or 0) > cap:
                     return await deny(413, f"That file is too big. The limit is {config.MAX_UPLOAD_MB} MB." if path == "/api/upload"
-                                      else "That logo is too big. The limit is 25 MB." if path.endswith("/logo") else "That request is too large.")
+                                      else "That logo is too big. The limit is 25 MB." if path.endswith("/logo")
+                                      else "That backup file is too big. The limit is 50 MB." if is_restore
+                                      else "That request is too large.")
             except ValueError:
                 return await deny(400, "Bad request.")
             seen, inner_receive = 0, receive
@@ -3035,6 +3040,37 @@ def storage_put(request: Request, body: dict = Body(...)):
     except ValueError as e:
         raise HTTPException(400, str(e))
     return storage.info(_on_this_computer(request))
+
+
+@app.get("/api/storage/backup")
+def storage_backup(request: Request):
+    from . import storage
+    _admin(request)
+    raw, fname = storage.make_backup_zip()
+    return Response(
+        content=raw,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{fname}"', "Cache-Control": "no-store"},
+    )
+
+
+@app.post("/api/storage/restore")
+async def storage_restore(request: Request):
+    from . import storage
+    _admin(request)
+    ctype = (request.headers.get("content-type") or "").lower()
+    if "multipart/form-data" in ctype:
+        form = await request.form()
+        up = form.get("file")
+        if up is None or not hasattr(up, "read"):
+            raise HTTPException(400, "Upload a backup ZIP in the 'file' field.")
+        raw = await up.read()
+    else:
+        raw = await request.body()
+    try:
+        return storage.restore_backup_zip(raw)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
 
 @app.get("/api/apps")

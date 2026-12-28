@@ -112,8 +112,65 @@ admin_log = sa.Table(                                                         # 
 )
 
 
+def _sqlite_default_sql(col: sa.Column) -> str:
+    if col.server_default is not None:
+        arg = getattr(col.server_default, "arg", None)
+        if arg is not None:
+            if isinstance(arg, sa.sql.elements.False_):
+                return " DEFAULT 0"
+            if isinstance(arg, sa.sql.elements.True_):
+                return " DEFAULT 1"
+            if isinstance(arg, sa.sql.elements.TextClause):
+                txt = str(arg.text).strip()
+                if txt.lower() in ("false", "0"):
+                    return " DEFAULT 0"
+                if txt.lower() in ("true", "1"):
+                    return " DEFAULT 1"
+                return f" DEFAULT {txt}"
+            if isinstance(arg, bool):
+                return " DEFAULT 1" if arg else " DEFAULT 0"
+            if isinstance(arg, (int, float)):
+                return f" DEFAULT {arg}"
+            s = str(arg)
+            if s.lower() == "false":
+                return " DEFAULT 0"
+            if s.lower() == "true":
+                return " DEFAULT 1"
+            escaped = s.replace("'", "''")
+            return f" DEFAULT '{escaped}'"
+    if not col.nullable:
+        if isinstance(col.type, sa.Boolean):
+            return " DEFAULT 0"
+        if isinstance(col.type, (sa.Integer, sa.Float, sa.Numeric)):
+            return " DEFAULT 0"
+        return " DEFAULT ''"
+    return ""
+
+
 def init():
     meta.create_all(engine)
+    if _SQLITE:
+        # Forward/backward-safe SQLite guard: add any missing columns when upgrading from an older APK
+        # without ever dropping unknown columns added by a newer version (downgrade safe).
+        try:
+            insp = sa.inspect(engine)
+            with engine.begin() as conn:
+                for table in meta.sorted_tables:
+                    if not insp.has_table(table.name):
+                        continue
+                    existing = {c["name"] for c in insp.get_columns(table.name)}
+                    for col in table.columns:
+                        if col.name in existing or col.primary_key:
+                            continue
+                        col_type = col.type.compile(dialect=engine.dialect)
+                        default_sql = _sqlite_default_sql(col)
+                        null_sql = "" if col.nullable else " NOT NULL"
+                        conn.execute(sa.text(
+                            f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {col_type}{null_sql}{default_sql}'
+                        ))
+        except Exception as exc:
+            import logging
+            logging.getLogger(__name__).warning("SQLite schema guard skipped: %s", exc)
 
 
 def now() -> float:

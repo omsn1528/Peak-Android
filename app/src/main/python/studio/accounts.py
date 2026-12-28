@@ -341,7 +341,10 @@ def is_zernio(acc) -> bool:
 
 
 def _all() -> list:
-    return [a for a in _read("accounts.json", []) if a.get("platform") in (ZERNIO_NAMES if is_zernio(a) else PLATFORM_NAMES)]
+    raw = _read("accounts.json", [])
+    if not isinstance(raw, list):
+        return []
+    return [a for a in raw if isinstance(a, dict) and a.get("platform") in (ZERNIO_NAMES if is_zernio(a) else PLATFORM_NAMES)]
 
 
 def get(aid):

@@ -11,7 +11,7 @@ import re
 import traceback
 from pathlib import Path
 
-from . import brain, media, templates
+from . import brain, media, pxlog, templates
 
 SKIP = {"b-cam"}
 TILE_W, TILE_H, COLS = 320, 180, 4
@@ -113,34 +113,34 @@ Timestamped Transcript:
 Return STRICT JSON matching the schema."""
 
 _HEURISTIC_SFX = [
-    (r"\b(wait what|huh|confused|what the|why would|how did)\b|\?\s*$", "huh"),
-    (r"\b(wrong|false|myth|mistake|nope|fake|lie|lies|incorrect)\b", "wrong"),
-    (r"\b(fail|failed|lost|lose|rip|tragic|sad|cry|crying|ruined)\b", "sad-trombone"),
-    (r"\b(bingo|exactly|correct|true|tip|lesson|secret|pro tip)\b", "ding"),
-    (r"\b(winner|jackpot|million|billion|record|first place|let's go)\b", "ding-ding"),
-    (r"\b(announcement|breaking|listen up|round one)\b", "bell"),
+    (r"\b(wait what|huh|confused|what the|why would|how did|kya|kyun|kaise)\b|\?\s*$", "huh"),
+    (r"\b(wrong|false|myth|mistake|nope|fake|lie|lies|incorrect|galat|jhoot|scam)\b", "wrong"),
+    (r"\b(fail|failed|lost|lose|rip|tragic|sad|cry|crying|ruined|barbad)\b", "sad-trombone"),
+    (r"\b(bingo|exactly|correct|true|tip|lesson|secret|pro tip|sach|raaz)\b", "ding"),
+    (r"\b(winner|jackpot|million|billion|record|first place|let's go|crore|lakh)\b", "ding-ding"),
+    (r"\b(announcement|breaking|listen up|round one|alert|warning|khatra|khatre)\b", "bell"),
     (r"\b(countdown|seconds left|waiting|timer|clock)\b", "tick-tock"),
-    (r"\b(plot twist|actually|record scratch|freeze|hold on)\b", "scratch"),
-    (r"\b(next|meanwhile|switch|later|however|now watch)\b", "whoosh"),
+    (r"\b(plot twist|actually|record scratch|freeze|hold on|ruko|asli)\b", "scratch"),
+    (r"\b(next|meanwhile|switch|later|however|now watch|ab dekho)\b", "whoosh"),
     (r"\b(build up|here comes|ready for|watch this|about to)\b", "riser"),
-    (r"\b(boom|exploded|explode|nuked|obliterated)\b", "boom"),
-    (r"\b(drop|beat drop|clutch|insane)\b", "bass-drop"),
+    (r"\b(boom|exploded|explode|nuked|obliterated|dhamaka)\b", "boom"),
+    (r"\b(drop|beat drop|clutch|insane|paisa|bank)\b", "bass-drop"),
     (r"\b(punch|knockout|ko|hit him|smack)\b", "punch"),
     (r"\b(crash|smashed|shattered|broke)\b", "glass-smash"),
 ]
 
 _HEURISTIC_EFFECTS = [
-    (r"\b(boom|insane|crazy|unbelievable|shocked|omg|no way|bro)\b", "zoom_punch", 0.35),
-    (r"\b(explode|explosion|crash|scream|screaming|rage|earthquake|chaos)\b", "shake", 0.45),
-    (r"\b(reveal|boom|drop|twist|surprise|finally)\b", "flash", 0.2),
+    (r"\b(boom|insane|crazy|unbelievable|shocked|omg|no way|bro|bhai|khatra|khatre|scam)\b", "zoom_punch", 0.35),
+    (r"\b(explode|explosion|crash|scream|screaming|rage|earthquake|chaos|alert)\b", "shake", 0.45),
+    (r"\b(reveal|boom|drop|twist|surprise|finally|sach|asli)\b", "flash", 0.2),
     (r"\b(slow|clutch|dramatic|epic|almost|saved)\b", "slow_motion", 1.2),
 ]
 
 _MOOD_KEYWORDS = {
-    "Tense": ("secret", "danger", "horror", "scary", "caught", "exposed", "drama", "war", "fight"),
-    "Mystery": ("mystery", "unsolved", "weird", "theory", "strange", "hidden", "truth", "alien"),
+    "Tense": ("secret", "danger", "horror", "scary", "caught", "exposed", "drama", "war", "fight", "khatra", "khatre", "scam", "bank", "security"),
+    "Mystery": ("mystery", "unsolved", "weird", "theory", "strange", "hidden", "truth", "alien", "raaz", "sach"),
     "Epic": ("epic", "clutch", "champion", "world record", "boss", "legend", "victory", "comeback"),
-    "Energetic": ("crazy", "insane", "hype", "gaming", "fast", "challenge", "sport", "workout"),
+    "Energetic": ("crazy", "insane", "hype", "gaming", "fast", "challenge", "sport", "workout", "paisa"),
     "Chill": ("chill", "podcast", "talk", "interview", "relax", "lofi", "review", "routine"),
     "Calm": ("calm", "story", "history", "doc", "guide", "explain", "study", "peaceful"),
     "Upbeat": ("funny", "meme", "happy", "vlog", "best", "fun", "tips", "hack", "day"),
@@ -261,8 +261,8 @@ def pick(title="", uploader="", video=None, thumb=None, opts=None):
         )
         got = (out or {}).get("id") if isinstance(out, dict) else None
         return got if got in opts_map else None
-    except Exception:  # noqa: BLE001
-        traceback.print_exc()
+    except Exception as e:  # noqa: BLE001
+        pxlog.log("info", "autostyle", "pick_fallback", "fallback", error_msg=str(e)[:200])
         return None
 
 
@@ -573,8 +573,8 @@ def plan_clip(
             )
             if isinstance(out, dict):
                 return _sanitize_ai_plan(out, float(duration or 0.0), style_id, settings, music_items, style_opts)
-        except Exception:  # noqa: BLE001
-            traceback.print_exc()
+        except Exception as e:  # noqa: BLE001
+            pxlog.log("info", "autostyle", "plan_fallback", "fallback", error_msg=str(e)[:200])
 
     return _heuristic_plan(transcript_words, float(duration or 0.0), title, style_id, settings, music_items)
 

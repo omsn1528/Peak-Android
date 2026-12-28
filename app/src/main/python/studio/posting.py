@@ -47,13 +47,17 @@ def _ensure_loaded():
                 raw = json.loads(f.read_text(encoding="utf-8"))
                 if isinstance(raw, list):
                     fallback_uid = _owner_uid()
+                    clean = []
                     for p in raw:
+                        if not isinstance(p, dict):
+                            continue
                         if not p.get("user") or p.get("user") == "local":
                             p["user"] = fallback_uid
                         if p.get("status") == "posting" and not p.get("remote_id"):
                             p["status"] = "scheduled"
                             p["processing"] = False
-                    _posts = raw
+                        clean.append(p)
+                    _posts = clean
             except Exception:
                 _posts = []
         _loaded = True

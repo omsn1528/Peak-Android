@@ -267,8 +267,16 @@ class _YdlLogger:
             "writing DASH m4a",
             "Remote end closed connection without response",
             "Failed to download m3u8 information",
+            "SABR streaming",
+            "Some web_safari client https formats have been skipped",
+            "Some web client https formats have been skipped",
+            "n challenge solving failed",
+            "Signature solving failed",
+            "challenge solver",
+            "missing a url",
+            "YouTube is forcing SABR",
         ):
-            if key in s:
+            if key.lower() in s.lower():
                 if key in _YDL_SEEN_NOTICES:
                     return
                 _YDL_SEEN_NOTICES.add(key)

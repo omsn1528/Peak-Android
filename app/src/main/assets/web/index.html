@@ -638,20 +638,70 @@ img.av{object-fit:cover}
 /* Zernio & Connected Apps Cards */
 .zn-card-dark{background:var(--brand-soft);border:1px solid var(--brand-line);border-radius:18px;padding:18px;display:grid;gap:14px}
 .zn-card-dark h3{color:var(--brand-ink)!important}
+.zn-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.zn-head-t{min-width:0;flex:1}
 .zn-rec{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--brand-deep);background:#fff;border:1px solid var(--brand-line);padding:3px 10px;border-radius:999px;width:fit-content}
 .zn-plats{display:flex;flex-wrap:wrap;gap:6px}
 .zn-plat-pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;color:var(--text);background:#fff;border:1px solid var(--line-2);border-radius:999px;padding:4px 10px}
+.zn-plat-pill .sch-plat{width:18px;height:18px;border-radius:5px;flex:none}
+.zn-plat-pill .sch-plat svg{width:11px;height:11px}
 .zn-key-row{display:flex;gap:8px;flex-wrap:wrap}
-.zn-key-row input{flex:1;min-width:200px;padding:10px 12px;background:#fff}
+.zn-key-row input{flex:1;min-width:200px;height:44px;padding:10px 12px;background:#fff}
+.zn-key-row .btn{height:44px;white-space:nowrap}
+.zn-err{display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border-radius:12px;background:#FDF0F0;border:1px solid rgba(196,43,43,.22);color:var(--bad);font-size:12.5px;line-height:1.4}
+.zn-err svg{flex:none;width:15px;height:15px;margin-top:2px}
 .zn-sec-note{font-size:12px;color:var(--dim);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.zn-sec-note svg{flex:none;width:14px;height:14px;color:var(--good)}
+@media(max-width:520px){
+  .zn-card-dark{padding:15px}
+  .zn-key-row{flex-direction:column}
+  .zn-key-row input,.zn-key-row .btn{width:100%;min-width:0;justify-content:center}
+  .zn-head>.btn,.zn-head>.row{width:100%;justify-content:flex-start}
+}
+/* Storage Backup & Restore Card */
+.stor-backup-card{display:grid;gap:14px;padding:16px;border-radius:16px;background:var(--muted);border:1px solid var(--line)}
+.stor-backup-acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.stor-backup-acts .btn{min-height:42px;justify-content:center}
+.stor-backup-note{display:flex;align-items:flex-start;gap:7px;font-size:12px;color:var(--dim);line-height:1.45;margin:0}
+.stor-backup-note svg{flex:none;width:14px;height:14px;margin-top:2px;color:var(--brand-deep)}
+@media(max-width:520px){
+  .stor-backup-acts{flex-direction:column;align-items:stretch}
+  .stor-backup-acts .btn{width:100%}
+}
 .sec-priv-card{background:var(--good-soft);border:1px solid rgba(15,138,87,.22);border-radius:16px;padding:16px 18px;display:flex;gap:12px;align-items:flex-start;margin-top:16px}
 .sec-priv-card svg{color:var(--good);flex:none;margin-top:2px}
 .sec-priv-card b{display:block;color:var(--brand-ink);font-size:14px;margin-bottom:3px}
 .sec-priv-card p{font-size:12.5px;color:var(--dim);line-height:1.45}
 /* Auto Style Settings Grid */
+.as-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
+.as-summary{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:var(--brand-soft);border:1px solid var(--brand-line);color:var(--brand-ink);font-size:12px;font-weight:700}
+.as-summary i{width:7px;height:7px;border-radius:50%;background:var(--brand);display:inline-block}
+.as-presets{display:flex;flex-wrap:wrap;gap:6px}
+.as-preset{padding:6px 12px;border-radius:999px;border:1px solid var(--line-2);background:#fff;color:var(--text);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;transition:border-color .15s ease,background-color .15s ease,color .15s ease}
+.as-preset:hover{border-color:var(--brand-line);background:var(--muted)}
+.as-preset.on{background:var(--brand-ink);border-color:var(--brand-ink);color:#fff}
 .as-grid{display:grid;gap:10px}
-.as-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;background:var(--muted);border:1px solid var(--line);border-radius:14px}
-.as-row-t{flex:1;min-width:0}.as-row-t b{display:block;font-size:14px;color:var(--text)}.as-row-t small{display:block;font-size:12px;color:var(--dim);margin-top:2px}
+.as-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;background:var(--muted);border:1px solid var(--line);border-radius:14px;transition:border-color .15s ease,background-color .15s ease,opacity .15s ease}
+.as-row.is-on{background:#fff;border-color:var(--brand-line)}
+.as-row.is-dim{opacity:.58}
+.as-row-t{flex:1;min-width:0}.as-row-t b{display:block;font-size:14px;color:var(--text)}.as-row-t small{display:block;font-size:12px;color:var(--dim);margin-top:2px;line-height:1.4}
+.as-slider-wrap{display:flex;align-items:center;gap:10px;min-width:170px}
+.as-slider-wrap input[type=range]{flex:1;min-width:100px;accent-color:var(--brand);cursor:pointer}
+.as-slider-wrap b{min-width:38px;text-align:right;font-size:13px;font-variant-numeric:tabular-nums;color:var(--brand-ink)}
+.as-int-seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:3px;border-radius:11px;background:var(--muted);border:1px solid var(--line)}
+.as-int-seg button{border:0;background:transparent;color:var(--dim);font:inherit;font-size:12.5px;font-weight:600;padding:6px 11px;border-radius:8px;cursor:pointer;transition:background-color .15s ease,color .15s ease}
+.as-int-seg button.on{background:#fff;color:var(--brand-ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.as-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.as-dirty{font-size:12.5px;font-weight:600;color:var(--brand-deep)}
+@media(max-width:560px){
+  .as-row.as-row-stack{flex-direction:column;align-items:stretch;gap:10px}
+  .as-slider-wrap{width:100%;min-width:0}
+  .as-int-seg{width:100%;display:grid;grid-template-columns:repeat(3,1fr)}
+  .as-int-seg button{text-align:center;padding:7px 6px}
+  .as-foot{flex-direction:column;align-items:stretch}
+  .as-foot .row{width:100%}
+  .as-foot .btn.primary{flex:1;justify-content:center}
+}
 .as-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .as-chip{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:10px;background:#fff;border:1px solid var(--line-2);color:var(--text);font-size:12.5px;font-weight:500;cursor:pointer}
 .as-chip input{accent-color:var(--brand)}
@@ -3130,20 +3180,21 @@ const PLAT_MORE = {
 const platOf = k => APPS_BAR[k] || PLAT_MORE[k];
 const ZN_NETS = [["youtube", "YouTube"], ["instagram", "Instagram"], ["tiktok", "TikTok"], ["twitter", "X"], ["linkedin", "LinkedIn"], ["threads", "Threads"]];
 function znCard(z, accs) {
+  const link = z.link || "https://zernio.com";
   const open = S.setupOpen === "zernio" || (!z.ready && S.setupOpen !== "-zernio");
   const rows = accs.length ? `<div class="applist">${accs.map(a => `<div class="accrow">${schPlat(a.platform, true)}
       <div class="acctx"><b>${esc(a.name)}</b><span>${esc(a.detail || "Through Zernio")}</span></div><span class="pill ok"><i></i>Ready</span></div>`).join("")}</div>`
-    : z.ready ? `<p class="zn-empty">No accounts yet. Connect them on <a href="${esc(z.link)}" target="_blank" rel="noopener">Zernio</a> and tap Sync.</p>` : "";
-  const act = `<div class="row">${z.ready ? `<button class="btn sm ghost" data-act="znsync" title="Refresh Zernio accounts">${ic("refresh")}Sync</button>` : ""}<button class="btn ghost icon" data-act="znopen" title="Change the Zernio key" aria-label="Change the Zernio key">${ic("cog")}</button></div>`;
-  const key = !open ? "" : `<div class="zn-key"><input id="zn_key" type="password" aria-label="Zernio API key" placeholder="${z.ready ? "Saved (" + esc(z.hint) + "). Paste a new key to replace it" : "Paste your Zernio key"}" autocomplete="off" spellcheck="false">
-      <button class="btn${z.ready ? " primary" : ""}" data-act="znsave">${z.ready ? "Save" : "Connect"}</button>
-      ${z.ready && !z.from_env ? `<button class="btn ghost" data-act="znforget">Remove key</button>` : ""}</div>${z.from_env ? `<p class="zn-empty">Using the key from environment.</p>` : ""}`;
+    : z.ready ? `<p class="zn-empty">No accounts yet. Connect them on <a href="${esc(link)}" target="_blank" rel="noopener">Zernio</a> and tap Sync.</p>` : "";
+  const act = `<div class="row">${z.ready ? `<button type="button" class="btn sm ghost" data-act="znsync" title="Refresh Zernio accounts">${ic("refresh")}Sync</button>` : ""}<button type="button" class="btn ghost icon" data-act="znopen" title="Change the Zernio key" aria-label="Change the Zernio key">${ic("cog")}</button></div>`;
+  const key = !open ? "" : `<div class="zn-key"><input id="zn_key" type="password" aria-label="Zernio API key" placeholder="${z.ready ? "Saved (" + esc(z.hint || "key") + "). Paste a new key to replace it" : "Paste your Zernio key"}" autocomplete="off" spellcheck="false">
+      <button type="button" class="btn${z.ready ? " primary" : ""}" data-act="znsave">${z.ready ? "Save" : "Connect"}</button>
+      ${z.ready && !z.from_env ? `<button type="button" class="btn ghost" data-act="znforget">Remove key</button>` : ""}</div>${z.from_env ? `<p class="zn-empty">Using the key from environment.</p>` : ""}`;
   return `<div class="zn-card">
     <div class="zn-top"><img class="zn-logo" src="/brand/zernio.png" alt="" width="48" height="48">
       <div class="zn-tx"><b>Zernio (All-in-One)</b><span>${accs.length ? `${accs.length} account${accs.length === 1 ? "" : "s"} connected` : "Post to all 6 platforms with one key"}</span></div>
-      ${z.ready ? act : `<a class="btn primary" href="${esc(z.link)}" target="_blank" rel="noopener" title="Free for 2 accounts, no card needed">Get a free key ${ic("upright")}</a>`}</div>
+      ${z.ready ? act : `<a class="btn primary" href="${esc(link)}" target="_blank" rel="noopener" title="Free for 2 accounts, no card needed">Get a free key ${ic("upright")}</a>`}</div>
     ${key}${rows}
-    <div class="zn-foot"><span class="zn-nets" title="YouTube, Instagram, TikTok, X, LinkedIn and Threads">${ZN_NETS.map(([k]) => schPlat(k)).join("")}</span><a class="zbadge" href="${esc(z.link)}" target="_blank" rel="noopener">All-in-one social connecting via Zernio</a></div></div>`;
+    <div class="zn-foot"><span class="zn-nets" title="YouTube, Instagram, TikTok, X, LinkedIn and Threads">${ZN_NETS.map(([k]) => schPlat(k)).join("")}</span><a class="zbadge" href="${esc(link)}" target="_blank" rel="noopener">All-in-one social connecting via Zernio</a></div></div>`;
 }
 function appsBar() {      // one small button: the apps' icons overlapping, and how many are connected
   const accs = S.accounts || [], n = accs.length;
@@ -7524,7 +7575,16 @@ async function drawSettings() {
         <section class="set-sec"><h2>Full videos</h2><p class="help">Once a video's clips are made, its full video can be deleted to free space on your phone. Your clips always stay, each with a few seconds around it so you can still re-trim it.</p>
           <div class="seg keep-seg" role="group" aria-label="How long full videos are kept">${[[0, "Keep them"], [24, "Delete after 1 day"], [72, "After 3 days"], [168, "After 7 days"]].map(([h, l]) =>
             `<button type="button" data-act="keephours" data-h="${h}" aria-pressed="${(s.keep_hours || 0) === h}">${l}</button>`).join("")}</div>
-          <p class="sub" style="margin-top:10px">${s.keep_hours ? "Each video's timeline shows how long its full video has left." : "Nothing is deleted unless you choose a time."}</p></section>`;
+          <p class="sub" style="margin-top:10px">${s.keep_hours ? "Each video's timeline shows how long its full video has left." : "Nothing is deleted unless you choose a time."}</p></section>
+        <section class="set-sec"><h2>Backup &amp; Restore</h2><p class="help">Export a portable <code>.zip</code> backup of your creators, settings, accounts, and workspace data — or restore one later.</p>
+          <div class="stor-backup-card">
+            <div class="stor-backup-acts">
+              <button type="button" class="btn primary" id="stor_backup_btn" data-act="storbackup">${ic("down")}Export Backup (.zip)</button>
+              <button type="button" class="btn" id="stor_restore_btn" data-act="storrestore">${ic("up")}Restore Backup (.zip)</button>
+              <input type="file" id="stor_restore_inp" accept=".zip,application/zip" hidden aria-label="Choose backup zip file">
+            </div>
+            <p class="stor-backup-note">${ic("warn")}<span>Android requires uninstalling before downgrading to an older APK (e.g. v1.3.1), so export a backup first.</span></p>
+          </div></section>`;
     }
     if (tab === "autostyle") {
       const defAs = {
@@ -7536,33 +7596,44 @@ async function drawSettings() {
       };
       const cfg = Object.assign({}, defAs, await api("/api/autostyle").catch(() => ({})));
       const hw = cfg.hardware || {};
-      const hwLabel = hw.detected ? `${hw.detected[0].toUpperCase() + hw.detected.slice(1)} · ${hw.cores || "?"} cores${hw.ram_gb ? ` · ${hw.ram_gb} GB RAM` : ""}${hw.mediacodec ? " · MediaCodec HW" : ""}` : "auto-detected";
       const mPct = Math.round((Number(cfg.music_volume ?? 0.16)) * 100);
       const sPct = Math.round((Number(cfg.sfx_volume ?? 0.45)) * 100);
-      body.innerHTML = `<section class="set-sec"><h2>Auto Style Intelligence</h2>
+      const onCount = [cfg.use_ai, cfg.change_styles, cfg.switch_style, cfg.add_music, cfg.add_effects, cfg.add_sfx].filter(Boolean).length;
+      const curInt = ["subtle", "medium", "high"].includes(cfg.intensity) ? cfg.intensity : "medium";
+      body.innerHTML = `<section class="set-sec" id="as_wrap"><h2>Auto Style Intelligence</h2>
         <p class="help">Applies only when <b>Auto</b> style is selected. AI picks the best style, music, visual effects, and SFX only where they genuinely fit.</p>
+        <div class="as-bar">
+          <span class="as-summary" id="as_sum"><i></i>${onCount} of 6 smart enhancements on</span>
+          <div class="as-presets" role="group" aria-label="Auto Style presets">
+            <button type="button" class="as-preset" data-act="aspreset" data-p="minimal" aria-pressed="false">Minimal</button>
+            <button type="button" class="as-preset" data-act="aspreset" data-p="balanced" aria-pressed="false">Balanced</button>
+            <button type="button" class="as-preset" data-act="aspreset" data-p="hype" aria-pressed="false">High Energy</button>
+          </div>
+        </div>
         <div class="as-grid">
-          <label class="as-row"><span class="as-row-t"><b>Use AI tokens for smart decisions</b><small>Analyze transcript, pacing &amp; emotion via your AI API key to place effects &amp; SFX accurately</small></span><label class="sw"><input type="checkbox" id="as_ai" ${cfg.use_ai ? "checked" : ""}></label></label>
-          <label class="as-row"><span class="as-row-t"><b>Change / pick style automatically</b><small>Match caption &amp; layout style to the video's energy and topic</small></span><label class="sw"><input type="checkbox" id="as_chg" ${cfg.change_styles ? "checked" : ""}></label></label>
-          <label class="as-row"><span class="as-row-t"><b>Switch style per clip</b><small>Allow each clip in the same video to use a different fitting style</small></span><label class="sw"><input type="checkbox" id="as_sw" ${cfg.switch_style ? "checked" : ""}></label></label>
-          <div class="as-row"><span class="as-row-t"><b>Enhancement intensity</b><small>Controls spacing and how selectively effects &amp; SFX are added (only when required)</small></span>
-            <select id="as_int" style="width:auto;min-width:140px;padding:8px 10px">${[["subtle", "Subtle (minimal)"], ["medium", "Medium (balanced)"], ["high", "High (dynamic)"]].map(([v, l]) => `<option value="${v}" ${cfg.intensity === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+          <label class="as-row ${cfg.use_ai ? "is-on" : ""}" data-as-row="as_ai"><span class="as-row-t"><b>Use AI tokens for smart decisions</b><small>Analyze transcript, pacing &amp; emotion via your AI API key to place effects &amp; SFX accurately</small></span><label class="sw"><input type="checkbox" id="as_ai" ${cfg.use_ai ? "checked" : ""}></label></label>
+          <label class="as-row ${cfg.change_styles ? "is-on" : ""}" data-as-row="as_chg"><span class="as-row-t"><b>Change / pick style automatically</b><small>Match caption &amp; layout style to the video's energy and topic</small></span><label class="sw"><input type="checkbox" id="as_chg" ${cfg.change_styles ? "checked" : ""}></label></label>
+          <label class="as-row ${cfg.switch_style ? "is-on" : ""} ${cfg.change_styles ? "" : "is-dim"}" data-as-row="as_sw" data-as-dep="as_chg"><span class="as-row-t"><b>Switch style per clip</b><small>Allow each clip in the same video to use a different fitting style</small></span><label class="sw"><input type="checkbox" id="as_sw" ${cfg.switch_style ? "checked" : ""}></label></label>
+          <div class="as-row as-row-stack is-on"><span class="as-row-t"><b>Enhancement intensity</b><small>Controls spacing and how selectively effects &amp; SFX are added (only when required)</small></span>
+            <input type="hidden" id="as_int" value="${esc(curInt)}">
+            <div class="as-int-seg" role="radiogroup" aria-label="Enhancement intensity">${[["subtle", "Subtle"], ["medium", "Medium"], ["high", "High"]].map(([v, l]) =>
+              `<button type="button" class="${curInt === v ? "on" : ""}" data-act="asintpick" data-v="${v}" role="radio" aria-checked="${curInt === v}">${l}</button>`).join("")}</div></div>
         </div></section>
         <section class="set-sec"><h2>Background Music</h2>
           <div class="as-grid">
-            <label class="as-row"><span class="as-row-t"><b>Add background music</b><small>Automatically match &amp; duck music under speech</small></span><label class="sw"><input type="checkbox" id="as_music" ${cfg.add_music ? "checked" : ""}></label></label>
-            <div class="as-row"><span class="as-row-t"><b>Music volume</b><small>Target background level under speech</small></span>
-              <div style="display:flex;align-items:center;gap:10px"><input type="range" id="as_mvol" min="5" max="40" value="${mPct}" oninput="this.nextElementSibling.textContent=this.value+'%'"><b style="min-width:36px;text-align:right">${mPct}%</b></div></div>
+            <label class="as-row ${cfg.add_music ? "is-on" : ""}" data-as-row="as_music"><span class="as-row-t"><b>Add background music</b><small>Automatically match &amp; duck music under speech</small></span><label class="sw"><input type="checkbox" id="as_music" ${cfg.add_music ? "checked" : ""}></label></label>
+            <div class="as-row as-row-stack ${cfg.add_music ? "is-on" : "is-dim"}" data-as-dep="as_music"><span class="as-row-t"><b>Music volume</b><small>Target background level under speech</small></span>
+              <div class="as-slider-wrap"><input type="range" id="as_mvol" min="5" max="40" value="${mPct}" aria-label="Music volume"><b>${mPct}%</b></div></div>
           </div></section>
         <section class="set-sec"><h2>Visual Effects (Auto Style only)</h2>
           <div class="as-grid">
-            <label class="as-row"><span class="as-row-t"><b>Add effects automatically</b><small>Zoom punch, Shake, Flash, Slow motion, and Speed up — added only where they fit</small></span><label class="sw"><input type="checkbox" id="as_fx" ${cfg.add_effects ? "checked" : ""}></label></label>
+            <label class="as-row ${cfg.add_effects ? "is-on" : ""}" data-as-row="as_fx"><span class="as-row-t"><b>Add effects automatically</b><small>Zoom punch, Shake, Flash, Slow motion, and Speed up — added only where they fit</small></span><label class="sw"><input type="checkbox" id="as_fx" ${cfg.add_effects ? "checked" : ""}></label></label>
           </div></section>
         <section class="set-sec"><h2>Sounds &amp; SFX (Auto Style only)</h2>
           <div class="as-grid">
-            <label class="as-row"><span class="as-row-t"><b>Add SFX &amp; reactions</b><small>Reactions (Ding, Bong, Glass ting, Wrong, Huh?, Bell, Ding ding, Tick tock, Sad horn), Transitions (Glitch, Scratch, Swoop up/down, Whoosh, Riser), and Pops &amp; clicks</small></span><label class="sw"><input type="checkbox" id="as_sfx" ${cfg.add_sfx ? "checked" : ""}></label></label>
-            <div class="as-row"><span class="as-row-t"><b>SFX volume</b><small>Accent level for reactions &amp; transitions</small></span>
-              <div style="display:flex;align-items:center;gap:10px"><input type="range" id="as_svol" min="10" max="100" value="${sPct}" oninput="this.nextElementSibling.textContent=this.value+'%'"><b style="min-width:36px;text-align:right">${sPct}%</b></div></div>
+            <label class="as-row ${cfg.add_sfx ? "is-on" : ""}" data-as-row="as_sfx"><span class="as-row-t"><b>Add SFX &amp; reactions</b><small>Reactions (Ding, Bong, Glass ting, Wrong, Huh?, Bell, Ding ding, Tick tock, Sad horn), Transitions (Glitch, Scratch, Swoop up/down, Whoosh, Riser), and Pops &amp; clicks</small></span><label class="sw"><input type="checkbox" id="as_sfx" ${cfg.add_sfx ? "checked" : ""}></label></label>
+            <div class="as-row as-row-stack ${cfg.add_sfx ? "is-on" : "is-dim"}" data-as-dep="as_sfx"><span class="as-row-t"><b>SFX volume</b><small>Accent level for reactions &amp; transitions</small></span>
+              <div class="as-slider-wrap"><input type="range" id="as_svol" min="10" max="100" value="${sPct}" aria-label="SFX volume"><b>${sPct}%</b></div></div>
           </div></section>
         <section class="set-sec"><h2>Render Speed &amp; Hardware</h2>
           <p class="help">Smart Auto detects your phone's CPU, RAM, and MediaCodec hardware encoder to balance speed and visual quality.</p>
@@ -7588,8 +7659,15 @@ async function drawSettings() {
               </button>`;
             }).join("")}
           </div>
-          <div class="row" style="margin-top:16px"><button type="button" class="btn primary" data-act="autostylesave">${ic("check")}Save Auto Style settings</button></div>
+          <div class="as-foot">
+            <span class="as-dirty" id="as_dirty" hidden>Unsaved changes</span>
+            <div class="row" style="margin-left:auto">
+              <button type="button" class="btn ghost" data-act="asreset">Reset defaults</button>
+              <button type="button" class="btn primary" id="as_save_btn" data-act="autostylesave">${ic("check")}Save Auto Style settings</button>
+            </div>
+          </div>
         </section>`;
+      if (typeof syncAutoStyleUI === "function") syncAutoStyleUI(false);
     }
     if (tab === "music") {
       const r = await api("/api/music/tracks");
@@ -7866,19 +7944,25 @@ async function drawSettings() {
       };
       const own = `${postSoon() ? soonBox() : ""}<p class="help"${postSoon() ? " hidden" : ""}>${zn ? "Connect platforms directly without Zernio (Optional). PeakExe never asks for or stores your social passwords." : "Press Connect and sign in on the platform's own page."}</p>`;
       const znBlock = zn ? (() => {
+        const znLink = zn.link || "https://zernio.com";
         const znAccs = conn.filter(a => a.via === "zernio");
-        const znRows = znAccs.length ? `<div class="applist">${znAccs.map(a => `<div class="accrow">${schPlat(a.platform, true)}<div class="acctx"><b>${esc(a.name)}</b><span>${esc(a.detail || "Through Zernio")}</span></div><span class="pill ok"><i></i>Connected</span></div>`).join("")}</div>` : "";
+        const znRows = znAccs.length
+          ? `<div class="applist">${znAccs.map(a => `<div class="accrow">${schPlat(a.platform, true)}<div class="acctx"><b>${esc(a.name)}</b><span>${esc(a.detail || "Through Zernio")}</span></div><span class="pill ok"><i></i>Connected</span></div>`).join("")}</div>`
+          : zn.ready ? `<p class="zn-empty">No Zernio accounts connected yet. Link your social accounts on <a href="${esc(znLink)}" target="_blank" rel="noopener">Zernio</a>, then tap <b>Sync</b>.</p>` : "";
+        const syncLbl = zn.ready && zn.synced_at ? ` · Synced ${when(zn.synced_at)}` : "";
         return `<div class="zn-card-dark">
-          <div class="zn-rec">★ RECOMMENDED</div>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-            <div><h3 style="font-size:18px;color:#fff;margin:0">Zernio</h3><p class="sub" style="margin-top:2px">One API key. Six social platforms.</p></div>
-            ${zn.ready ? `<div class="row"><button class="btn sm" data-act="znsync">${ic("refresh")}Sync</button>${!zn.from_env ? `<button class="btn sm ghost" data-act="znforget">Remove</button>` : ""}</div>` : `<a class="btn sm" href="${esc(zn.link)}" target="_blank" rel="noopener">Get a free key ${ic("upright")}</a>`}
+          <div class="zn-rec">★ RECOMMENDED${zn.ready ? ` · CONNECTED${znAccs.length ? ` (${znAccs.length})` : ""}` : ""}</div>
+          <div class="zn-head">
+            <div class="zn-head-t"><h3 style="font-size:18px;color:#fff;margin:0">Zernio</h3><p class="sub" style="margin-top:2px">One API key. Six social platforms.${esc(syncLbl)}</p></div>
+            ${zn.ready ? `<div class="row"><button type="button" class="btn sm" data-act="znsync">${ic("refresh")}Sync</button>${!zn.from_env ? `<button type="button" class="btn sm ghost" data-act="znforget">Disconnect</button>` : ""}</div>` : `<a class="btn sm" href="${esc(znLink)}" target="_blank" rel="noopener">Get a free key ${ic("upright")}</a>`}
           </div>
-          <div class="zn-plats">${ZN_NETS.map(([k, lbl]) => `<span class="zn-plat-pill">${schPlat(k)}<span>${esc(lbl)}</span></span>`).join("")}</div>
+          <div class="zn-plats" aria-label="Supported platforms">${ZN_NETS.map(([k, lbl]) => `<span class="zn-plat-pill">${schPlat(k)}<span>${esc(lbl)}</span></span>`).join("")}</div>
           <div class="zn-key-row">
-            <input id="zn_key" type="password" aria-label="Zernio API key" placeholder="${zn.ready ? "Saved (" + esc(zn.hint) + ") — paste new key to replace" : "Paste your Zernio key here..."}" autocomplete="off" spellcheck="false">
-            <button class="btn primary" data-act="znsave">${zn.ready ? "Update Zernio →" : "Connect Zernio →"}</button>
+            <input id="zn_key" type="password" aria-label="Zernio API key" placeholder="${zn.ready ? "Saved (" + esc(zn.hint || "key") + ") — paste new key to replace" : "Paste your Zernio key here..."}" autocomplete="off" spellcheck="false">
+            <button type="button" class="btn primary" data-act="znsave">${zn.ready ? "Update Zernio →" : "Connect Zernio →"}</button>
           </div>
+          ${zn.from_env ? `<p class="zn-empty" style="margin-top:0">Using the Zernio key configured in environment.</p>` : ""}
+          ${S.znErr ? `<div class="zn-err" role="alert">${ic("warn")}<span>${esc(S.znErr)}</span></div>` : ""}
           ${znRows}
           <div class="zn-sec-note">${ic("check")}<span>Secure API connection • No social passwords required</span></div>
         </div>`;
@@ -8094,6 +8178,124 @@ document.addEventListener("change", async e => {
       toast("Picture layer added.", "ok");
       drawCdStudio();
     } catch (er) { toast(er.message, "bad"); }
+  }
+  if (e.target.id === "stor_restore_inp") {
+    const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
+    if (!/\.zip$/i.test(f.name) && f.type && !/zip/i.test(f.type)) {
+      return toast("Please select a .zip backup file.", "bad");
+    }
+    const ok = await ask(
+      "Restore backup?",
+      `Restore workspace data and settings from "${f.name}"? Existing settings or matching records may be overwritten.`,
+      "Restore backup",
+      true
+    );
+    if (!ok) return;
+    const btn = $("#stor_restore_btn");
+    const prevHtml = btn ? btn.innerHTML : "";
+    if (btn) { btn.disabled = true; btn.textContent = "Restoring…"; }
+    try {
+      const fd = new FormData();
+      fd.append("file", f);
+      const r = await fetch("/api/storage/restore", {method: "POST", body: fd, credentials: "same-origin"});
+      if (r.status === 401) { location.href = "/login"; return; }
+      const out = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(out.detail || out.error || r.statusText || "Restore failed.");
+      const canRestart = !!window.PeakExeAndroid?.restartApp;
+      const msg = out.message || "Backup restored successfully.";
+      if (await ask(
+        "Backup restored",
+        canRestart ? `${msg} Restart PeakExe now so all restored settings take effect?` : `${msg} Reload the page now so all restored settings take effect?`,
+        canRestart ? "Restart now" : "Reload now",
+        false
+      )) {
+        if (canRestart) window.PeakExeAndroid.restartApp();
+        else location.reload();
+        return;
+      }
+      await tick().catch(() => {});
+      toast("Backup restored. Restart PeakExe to reload all cached settings.", "ok");
+      await drawSettings();
+    } catch (er) {
+      toast(er.message || "Could not restore backup.", "bad");
+    } finally {
+      if (btn) { btn.disabled = false; btn.innerHTML = prevHtml; }
+    }
+    return;
+  }
+  if (["as_ai", "as_chg", "as_sw", "as_music", "as_fx", "as_sfx"].includes(e.target.id)) {
+    syncAutoStyleUI(true);
+  }
+});
+const AS_PRESETS = {
+  minimal: {use_ai: true, change_styles: true, switch_style: false, intensity: "subtle", add_music: false, music_volume: 12, add_effects: false, add_sfx: false, sfx_volume: 30},
+  balanced: {use_ai: true, change_styles: true, switch_style: true, intensity: "medium", add_music: true, music_volume: 16, add_effects: true, add_sfx: true, sfx_volume: 45},
+  hype: {use_ai: true, change_styles: true, switch_style: true, intensity: "high", add_music: true, music_volume: 22, add_effects: true, add_sfx: true, sfx_volume: 65},
+};
+function applyAutoStyleCfg(p) {
+  const setCk = (id, v) => { const el = $(id); if (el) el.checked = !!v; };
+  const setVal = (id, v) => { const el = $(id); if (el) el.value = String(v); };
+  setCk("#as_ai", p.use_ai);
+  setCk("#as_chg", p.change_styles);
+  setCk("#as_sw", p.switch_style);
+  setCk("#as_music", p.add_music);
+  setCk("#as_fx", p.add_effects);
+  setCk("#as_sfx", p.add_sfx);
+  setVal("#as_mvol", p.music_volume);
+  setVal("#as_svol", p.sfx_volume);
+  setVal("#as_int", p.intensity);
+  $$(".as-int-seg button").forEach(el => {
+    const on = el.dataset.v === p.intensity;
+    el.classList.toggle("on", on);
+    el.setAttribute("aria-checked", String(on));
+  });
+}
+function syncAutoStyleUI(markDirty = false) {
+  if (!$("#as_wrap")) return;
+  const ids = ["as_ai", "as_chg", "as_sw", "as_music", "as_fx", "as_sfx"];
+  let onCount = 0;
+  ids.forEach(id => {
+    const checked = !!$("#" + id)?.checked;
+    if (checked) onCount++;
+    const row = document.querySelector(`[data-as-row="${id}"]`);
+    if (row) row.classList.toggle("is-on", checked);
+  });
+  document.querySelectorAll("[data-as-dep]").forEach(row => {
+    const depOn = !!$("#" + row.dataset.asDep)?.checked;
+    row.classList.toggle("is-dim", !depOn);
+    if (!row.dataset.asRow) row.classList.toggle("is-on", depOn);
+  });
+  const mvol = $("#as_mvol"), svol = $("#as_svol");
+  if (mvol?.nextElementSibling) mvol.nextElementSibling.textContent = mvol.value + "%";
+  if (svol?.nextElementSibling) svol.nextElementSibling.textContent = svol.value + "%";
+  const sum = $("#as_sum");
+  if (sum) sum.innerHTML = `<i></i>${onCount} of 6 smart enhancements on`;
+  const cur = {
+    use_ai: !!$("#as_ai")?.checked,
+    change_styles: !!$("#as_chg")?.checked,
+    switch_style: !!$("#as_sw")?.checked,
+    intensity: $("#as_int")?.value || "medium",
+    add_music: !!$("#as_music")?.checked,
+    music_volume: Number(mvol?.value || 16),
+    add_effects: !!$("#as_fx")?.checked,
+    add_sfx: !!$("#as_sfx")?.checked,
+    sfx_volume: Number(svol?.value || 45),
+  };
+  $$(".as-preset").forEach(btn => {
+    const p = AS_PRESETS[btn.dataset.p];
+    const match = p && Object.keys(p).every(k => cur[k] === p[k]);
+    btn.classList.toggle("on", !!match);
+    btn.setAttribute("aria-pressed", String(!!match));
+  });
+  const dirty = $("#as_dirty");
+  if (dirty && markDirty) dirty.hidden = false;
+}
+document.addEventListener("input", e => {
+  if (e.target.id === "as_mvol" || e.target.id === "as_svol") {
+    syncAutoStyleUI(true);
+  } else if (e.target.id === "zn_key" && S.znErr) {
+    S.znErr = "";
+    document.querySelector(".zn-err")?.remove();
   }
 });
 function drawClipDlg(full) {
@@ -10709,26 +10911,94 @@ document.addEventListener("click", async e => {
       S.storOpen = false; toast("Saved. Close PeakExe and start it again to switch to the new folder.", "ok"); return drawSettings();
     }
     if (a === "storcancel") { await send("/api/storage", {cancel: true}, "PUT"); toast("Kept the current folder", "ok"); return drawSettings(); }
+    if (a === "storbackup") {
+      if (window.PeakExeAndroid) {
+        toast("Backup download started — check Downloads/PeakExe.", "ok");
+        const link = document.createElement("a");
+        link.href = "/api/storage/backup";
+        link.download = "";
+        document.body.appendChild(link); link.click(); link.remove();
+        return;
+      }
+      const prevHtml = b.innerHTML;
+      b.disabled = true; b.textContent = "Exporting…";
+      try {
+        const r = await fetch("/api/storage/backup");
+        if (r.status === 401) { location.href = "/login"; return; }
+        if (!r.ok) {
+          let d = r.statusText || "Backup failed";
+          try { const j = await r.json(); d = j.detail || j.error || d; } catch {}
+          throw new Error(typeof d === "string" ? d : "Backup failed");
+        }
+        const blob = await r.blob();
+        const cd = r.headers.get("content-disposition") || "";
+        const m = cd.match(/filename\*?=(?:UTF-8''|")?([^";\r\n]+)"?/i);
+        const name = (m && decodeURIComponent(m[1].trim())) || `peakexe-backup-${new Date().toISOString().slice(0, 10)}.zip`;
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url; link.download = name;
+        document.body.appendChild(link); link.click(); link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        toast(`Backup downloaded (${name}).`, "ok");
+      } catch (er) {
+        toast(er.message || "Could not export backup.", "bad");
+      } finally {
+        b.disabled = false; b.innerHTML = prevHtml;
+      }
+      return;
+    }
+    if (a === "storrestore") { $("#stor_restore_inp")?.click(); return; }
     if (a === "appsetup") { S.setupOpen = d.p && S.setupOpen !== d.p ? d.p : ""; return drawSettings(); }
     if (a === "copytext") {
       if (window.PeakExeAndroid?.copyText) window.PeakExeAndroid.copyText(d.t);
       else await navigator.clipboard.writeText(d.t);
       return toast("Copied", "ok");
     }
-    if (a === "znopen") { S.setupOpen = S.setupOpen === "zernio" ? "-zernio" : "zernio"; return drawSettings(); }
-    if (a === "znclose") { S.setupOpen = "-zernio"; return drawSettings(); }
+    if (a === "znopen") { S.setupOpen = S.setupOpen === "zernio" ? "-zernio" : "zernio"; S.znErr = ""; return drawSettings(); }
+    if (a === "znclose") { S.setupOpen = "-zernio"; S.znErr = ""; return drawSettings(); }
     if (a === "znsave") {
-      const k = $("#zn_key").value.trim(); if (!k) { $("#zn_key").focus(); return toast("Paste your Zernio API key.", "bad"); }
-      b.disabled = true; b.textContent = "Checking…";
-      try { const r = await send("/api/zernio", {key: k}, "PUT"); S.setupOpen = "-zernio"; await tick();
-        toast(r.accounts ? `Saved. ${r.accounts} account${r.accounts === 1 ? "" : "s"} ready to post to.` : "Saved. Connect accounts on Zernio and they show up here by themselves.", "ok"); }
-      finally { b.disabled = false; b.textContent = "Save"; }
+      const inp = $("#zn_key"); if (!inp) return;
+      const k = inp.value.trim();
+      if (!k) { S.znErr = "Paste your Zernio API key first."; inp.focus(); drawSettings(); return toast(S.znErr, "bad"); }
+      const prevHtml = b.innerHTML;
+      b.disabled = true; b.textContent = "Checking…"; S.znErr = "";
+      try {
+        const r = await send("/api/zernio", {key: k}, "PUT");
+        S.setupOpen = "-zernio"; S.znErr = ""; await tick();
+        toast(r.accounts ? `Saved. ${r.accounts} account${r.accounts === 1 ? "" : "s"} ready to post to.` : "Saved. Connect accounts on Zernio and tap Sync.", "ok");
+      } catch (er) {
+        S.znErr = er.message || "Could not connect Zernio.";
+        toast(S.znErr, "bad");
+      } finally {
+        b.disabled = false; b.innerHTML = prevHtml;
+      }
       return drawSettings();
     }
-    if (a === "znsync") { b.disabled = true; try { const r = await send("/api/zernio/sync", {}); await tick(); toast(`${r.accounts} Zernio account${r.accounts === 1 ? "" : "s"} ready.`, "ok"); } finally { b.disabled = false; } return drawSettings(); }
+    if (a === "znsync") {
+      const prevHtml = b.innerHTML;
+      b.disabled = true; b.textContent = "Syncing…"; S.znErr = "";
+      try {
+        const r = await send("/api/zernio/sync", {}); await tick();
+        toast(`${r.accounts || 0} Zernio account${r.accounts === 1 ? "" : "s"} ready.`, "ok");
+      } catch (er) {
+        S.znErr = er.message || "Could not sync Zernio accounts.";
+        toast(S.znErr, "bad");
+      } finally {
+        b.disabled = false; b.innerHTML = prevHtml;
+      }
+      return drawSettings();
+    }
     if (a === "znforget") {
-      if (!await ask("Remove the Zernio key?", "Its accounts leave PeakExe too, and posts still waiting for them will fail.", "Remove", true)) return;
-      await api("/api/zernio", {method: "DELETE"}); S.setupOpen = ""; await tick(); return drawSettings();
+      if (!await ask("Disconnect Zernio?", "Its accounts leave PeakExe too, and posts still waiting for them will fail.", "Disconnect", true)) return;
+      S.znErr = "";
+      try {
+        await api("/api/zernio", {method: "DELETE"}); S.setupOpen = ""; await tick();
+        toast("Zernio disconnected.", "ok");
+      } catch (er) {
+        S.znErr = er.message || "Could not disconnect Zernio.";
+        toast(S.znErr, "bad");
+      }
+      return drawSettings();
     }
     if (a === "ytcookies") {
       await send("/api/youtube-cookies", d.remove ? {remove: true} : {text: $("#ytc").value}, "PUT");
@@ -10907,6 +11177,38 @@ document.addEventListener("click", async e => {
         el.classList.toggle("on", on);
         el.setAttribute("aria-checked", String(on));
       });
+      syncAutoStyleUI(true);
+      return;
+    }
+    if (a === "asintpick") {
+      const v = d.v || "medium";
+      if ($("#as_int")) $("#as_int").value = v;
+      $$(".as-int-seg button").forEach(el => {
+        const on = el.dataset.v === v;
+        el.classList.toggle("on", on);
+        el.setAttribute("aria-checked", String(on));
+      });
+      syncAutoStyleUI(true);
+      return;
+    }
+    if (a === "aspreset") {
+      const p = AS_PRESETS[d.p];
+      if (!p) return;
+      applyAutoStyleCfg(p);
+      syncAutoStyleUI(true);
+      toast(`Applied ${d.p === "hype" ? "High Energy" : d.p[0].toUpperCase() + d.p.slice(1)} preset. Tap Save to keep it.`, "");
+      return;
+    }
+    if (a === "asreset") {
+      applyAutoStyleCfg(AS_PRESETS.balanced);
+      if ($("#as_rspeed")) $("#as_rspeed").value = "auto";
+      $$(".rs-card").forEach(el => {
+        const on = el.dataset.v === "auto";
+        el.classList.toggle("on", on);
+        el.setAttribute("aria-checked", String(on));
+      });
+      syncAutoStyleUI(true);
+      toast("Defaults loaded. Tap Save to apply.", "");
       return;
     }
     if (a === "autostylesave") {
@@ -10922,9 +11224,18 @@ document.addEventListener("click", async e => {
         sfx_volume: Number($("#as_svol")?.value || 45) / 100,
         render_speed: $("#as_rspeed")?.value || "auto",
       };
-      await send("/api/autostyle", payload, "PUT");
-      toast("Auto Style settings saved.", "ok");
-      return drawSettings();
+      const prevHtml = b.innerHTML;
+      b.disabled = true; b.textContent = "Saving…";
+      try {
+        await send("/api/autostyle", payload, "PUT");
+        toast("Auto Style settings saved.", "ok");
+        return drawSettings();
+      } catch (er) {
+        toast(er.message || "Could not save Auto Style settings.", "bad");
+      } finally {
+        b.disabled = false; b.innerHTML = prevHtml;
+      }
+      return;
     }
     if (a === "ssave") { await saveSettings(); toast("Saved", "ok"); return drawSettings(); }
     if (a === "plansave") {

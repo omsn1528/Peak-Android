@@ -467,6 +467,21 @@ def hear(model: str, prompt: str, audio: tuple, schema: dict, timeout: float | N
     return _gemini(model, prompt, schema, timeout, temperature, audio=audio)
 
 
+def _post_with_retry(url: str, *, headers=None, json=None, timeout=120):
+    """POST using a fresh HTTP/1.1 client with one retry on stale-socket disconnects."""
+    hdrs = dict(headers or {})
+    hdrs.setdefault("Connection", "close")
+    for attempt in (1, 2):
+        try:
+            with httpx.Client(http2=False, timeout=timeout) as client:
+                return client.post(url, json=json, headers=hdrs)
+        except httpx.TransportError as e:
+            if attempt == 2:
+                raise
+            pxlog.log("info", "ai", "http_retry_disconnect", "retry", api_provider=provider(), error_msg=str(e)[:160])
+            time.sleep(0.4)
+
+
 def word_times(audio: tuple, lang: str = "", timeout: float = 180):
     """Each word said in this sound with its start and end, from Gemini's speech-to-text model: ([{"w", "s", "e"}],
     tokens sent, tokens written), or None when there is no such model in use."""
@@ -479,7 +494,7 @@ def word_times(audio: tuple, lang: str = "", timeout: float = 180):
     body = {"model": "models/" + _gem(model), "generation_config": {"transcription_config": tc},
             "input": [{"type": "audio", "data": base64.b64encode(audio[0]).decode(), "mime_type": audio[1]}]}
     url = os.environ.get("PEAKCUT_AI_INTERACTIONS", "").strip() or base_url().rsplit("/models", 1)[0] + "/interactions"
-    r = httpx.post(url, json=body, headers={"x-goog-api-key": key()}, timeout=timeout)
+    r = _post_with_retry(url, json=body, headers={"x-goog-api-key": key()}, timeout=timeout)
     if r.status_code != 200:
         _fail(r, model)
     data = r.json()
@@ -513,8 +528,8 @@ def see(prompt: str, image: bytes, timeout: float | None = None) -> tuple[str, i
         cur = model
         while True:
             tried.add(_gem(cur))
-            r = httpx.post(f"{base_url()}/{_gem(cur)}:generateContent", json=body,
-                           headers={"x-goog-api-key": key()}, timeout=timeout or 120)
+            r = _post_with_retry(f"{base_url()}/{_gem(cur)}:generateContent", json=body,
+                                 headers={"x-goog-api-key": key()}, timeout=timeout or 120)
             should_fb = (
                 (r.status_code == 404 and _is_model_unavailable(r.text))
                 or r.status_code in (429, 503)
@@ -543,8 +558,8 @@ def see(prompt: str, image: bytes, timeout: float | None = None) -> tuple[str, i
         body = {"model": model, "max_tokens": 300, "messages": [{"role": "user", "content": [
             {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": b64}},
             {"type": "text", "text": prompt}]}]}
-        r = httpx.post(f"{base_url()}/messages", json=body, timeout=timeout or 120,
-                       headers={"x-api-key": key(), "anthropic-version": "2023-06-01"})
+        r = _post_with_retry(f"{base_url()}/messages", json=body, timeout=timeout or 120,
+                             headers={"x-api-key": key(), "anthropic-version": "2023-06-01"})
         if r.status_code != 200:
             _fail(r, model)
         data = r.json()
@@ -555,7 +570,7 @@ def see(prompt: str, image: bytes, timeout: float | None = None) -> tuple[str, i
     body = {"model": model, "stream": False, "messages": [{"role": "user", "content": [
         {"type": "text", "text": prompt},
         {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + b64}}]}]}
-    r = httpx.post(f"{base_url()}/chat/completions", json=body, headers=headers, timeout=timeout or 120)
+    r = _post_with_retry(f"{base_url()}/chat/completions", json=body, headers=headers, timeout=timeout or 120)
     if r.status_code != 200:
         _fail(r, model)
     data = _openai_body(r)
@@ -622,12 +637,12 @@ def _gemini(model, prompt, schema, timeout=None, temperature=0.4, images=None, a
     if thinking:                   # a number is a thinking budget (older models), a word a thinking level (newer ones)
         gen["thinkingConfig"] = {"thinkingBudget": int(thinking)} if str(thinking).isdigit() else {"thinkingLevel": str(thinking)}
     body = {"contents": [{"role": "user", "parts": media + [{"text": prompt}]}], "generationConfig": gen}
-    r = httpx.post(url, json=body, headers=headers, timeout=timeout or 120)
+    r = _post_with_retry(url, json=body, headers=headers, timeout=timeout or 120)
     used_plain = False
     if r.status_code in (400, 422) and not _is_api_key_error(r.text):
         # Models like Gemma in the Gemini list support generateContent without responseSchema.
         plain = {"contents": [{"role": "user", "parts": media + [{"text": _wrapped(prompt, schema)}]}]}
-        r = httpx.post(url, json=plain, headers=headers, timeout=timeout or 120)
+        r = _post_with_retry(url, json=plain, headers=headers, timeout=timeout or 120)
         used_plain = True
     should_fb = (
         (r.status_code == 404 and _is_model_unavailable(r.text))
@@ -722,7 +737,7 @@ def _openai(model, prompt, schema, timeout=None, temperature=0.4, images=None):
     extras = [{"temperature": temperature, "response_format": {"type": "json_object"}}, {"response_format": {"type": "json_object"}}, {}]
     r = None
     for extra in extras:
-        r = httpx.post(f"{base_url()}/chat/completions", json={**body, **extra}, headers=headers, timeout=timeout or 180)
+        r = _post_with_retry(f"{base_url()}/chat/completions", json={**body, **extra}, headers=headers, timeout=timeout or 180)
         if r.status_code not in (400, 422):
             break
     if r.status_code != 200:
@@ -736,8 +751,8 @@ def _anthropic(model, prompt, schema, timeout=None, temperature=0.4, images=None
     content = [{"type": "image", "source": {"type": "base64", "media_type": typ, "data": base64.b64encode(raw).decode()}}
                for raw, typ in (images or [])] + [{"type": "text", "text": _wrapped(prompt, schema)}]
     body = {"model": model, "max_tokens": 8192, "temperature": temperature, "messages": [{"role": "user", "content": content}]}
-    r = httpx.post(f"{base_url()}/messages", json=body, timeout=timeout or 180,
-                   headers={"x-api-key": key(), "anthropic-version": "2023-06-01"})
+    r = _post_with_retry(f"{base_url()}/messages", json=body, timeout=timeout or 180,
+                         headers={"x-api-key": key(), "anthropic-version": "2023-06-01"})
     if r.status_code != 200:
         _fail(r, model)
     data = r.json()

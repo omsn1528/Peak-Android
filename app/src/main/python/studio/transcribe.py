@@ -235,7 +235,7 @@ def _snap_window(words: list[dict], samples, dur: float) -> list[dict]:
         return words
     n_mask = len(mask)
     lag = _best_lag(words, mask, dur, max_shift=1.2)
-    if abs(lag) >= 0.06 and n_mask:
+    if abs(lag) >= 0.04 and n_mask:
         shifted = [
             {
                 "w": w["w"],
@@ -259,7 +259,7 @@ def _snap_window(words: list[dict], samples, dur: float) -> list[dict]:
     # Never overwrite valid provider timestamps with uniform _place_in_islands() distribution
     # on music/SFX or intro/tail clips; only synthesize spread timings if input is degenerate.
     if good_ratio >= 0.70 and mid_ratio >= 0.62:
-        if shift_err > 0.12 and abs(w_start - v_start) <= 0.90 and abs(w_end - v_end) <= 0.90:
+        if shift_err > 0.08 and abs(w_start - v_start) <= 0.90 and abs(w_end - v_end) <= 0.90:
             w_span = max(0.2, w_end - w_start)
             v_span = max(0.2, v_end - v_start)
             scale = max(0.75, min(1.30, v_span / w_span))
@@ -327,22 +327,36 @@ def _align_to_speech(words: list[dict], samples, offset_s: float, chunk_dur: flo
 
 def _transcribe_groq(samples, wav_data: bytes, offset_s: float, chunk_dur: float, lang: str, key: str) -> list[dict]:
     files = {"file": ("clip.wav", wav_data, "audio/wav")}
-    data = [
-        ("model", "whisper-large-v3-turbo"),
-        ("response_format", "verbose_json"),
-        ("timestamp_granularities[]", "word"),
-    ]
+    # Use a dict (not list[tuple]) because httpx's multipart encoder crashes on
+    # list-of-tuples when combined with files=.
+    data: dict[str, object] = {
+        "model": "whisper-large-v3-turbo",
+        "response_format": "verbose_json",
+        "timestamp_granularities[]": "word",
+        "temperature": "0",
+    }
     if lang and lang not in ("auto", ""):
-        data.append(("language", lang))
+        data["language"] = lang
     if lang == "hi":
-        data.append(("prompt", "Transcribe Hindi/Hinglish speech cleanly in natural Roman Hinglish + English words."))
-    r = httpx.post(
-        "https://api.groq.com/openai/v1/audio/transcriptions",
-        headers={"Authorization": f"Bearer {key}"},
-        data=data,
-        files=files,
-        timeout=90,
-    )
+        data["prompt"] = "Transcribe Hindi/Hinglish speech cleanly in natural Roman Hinglish + English words."
+    r = None
+    for attempt in (1, 2):
+        try:
+            with httpx.Client(http2=False, timeout=90.0) as client:
+                r = client.post(
+                    "https://api.groq.com/openai/v1/audio/transcriptions",
+                    headers={"Authorization": f"Bearer {key}", "Connection": "close"},
+                    data=data,
+                    files=files,
+                )
+            break
+        except httpx.TransportError as e:
+            if attempt == 2:
+                raise
+            pxlog.log("info", "stt", "groq_retry_disconnect", "retry", api_provider="groq", error_msg=str(e)[:160])
+            time.sleep(0.5)
+    if r is None:
+        raise RuntimeError("Groq transcription returned no response.")
     if r.status_code == 429:
         ra = r.headers.get("retry-after")
         try:
@@ -381,7 +395,7 @@ def _transcribe_gemini(samples, wav_data: bytes, offset_s: float, chunk_dur: flo
         f"Transcribe every spoken word verbatim in this {chunk_dur:.1f}-second audio clip with exact start and end timestamps (in seconds from 0.00 to {chunk_dur:.1f}). "
         f"{lang_note} "
         'Return ONLY a JSON array: [{"w": "word", "s": 0.12, "e": 0.45}, ...]. '
-        "Timestamps must strictly match when each word is spoken."
+        "Timestamps must strictly match when each word is spoken (tight onset, no trailing lag on fast Hindi/Hinglish phrases)."
     )
     plain_payload = {
         "contents": [{
@@ -488,6 +502,8 @@ def transcribe(audio, on_progress=None, lang: str = DEFAULT_LANG) -> list:
     cuts.append(total_samples)
     parts = len(cuts) - 1
     words = []
+    used_groq = 0
+    used_gemini = 0
     for idx in range(parts):
         a, b = cuts[idx], cuts[idx + 1]
         chunk = audio[a:b]
@@ -497,12 +513,15 @@ def transcribe(audio, on_progress=None, lang: str = DEFAULT_LANG) -> list:
         if gkey:
             try:
                 words.extend(_transcribe_groq(chunk, wav_data, off, dur, lang, gkey))
+                used_groq += 1
             except Exception as e:
-                pxlog.log("warn", "stt", "groq_fallback_gemini", "fallback", error_msg=str(e)[:200])
+                pxlog.log("warn", "stt", "groq_fallback_gemini", "fallback", api_provider="gemini", error_msg=str(e)[:200])
                 got_c = _transcribe_gemini(chunk, wav_data, off, dur, lang)
+                used_gemini += 1
                 words.extend(got_c)
         else:
             got_c = _transcribe_gemini(chunk, wav_data, off, dur, lang)
+            used_gemini += 1
             # Chunk-density guard: if a >=8s Gemini chunk returns too few words (<0.9 words/sec), retry once.
             if dur >= 8.0 and len(got_c) < max(3, int(dur * 0.9)):
                 try:
@@ -516,8 +535,15 @@ def transcribe(audio, on_progress=None, lang: str = DEFAULT_LANG) -> list:
             words.extend(got_c)
         if on_progress:
             on_progress((idx + 1) / parts)
+    actual_provider = (
+        "groq+gemini" if (used_groq and used_gemini)
+        else "groq" if used_groq
+        else "gemini" if used_gemini
+        else ("groq" if gkey else "gemini")
+    )
     pxlog.log("info", "stt", "transcribe", "ok",
               duration_ms=int((time.time() - t0) * 1000),
-              api_provider="groq" if gkey else "gemini",
-              context={"lang": lang, "chunks": parts, "words": len(words)})
+              api_provider=actual_provider,
+              context={"lang": lang, "chunks": parts, "words": len(words),
+                       "groq_chunks": used_groq, "gemini_chunks": used_gemini})
     return words

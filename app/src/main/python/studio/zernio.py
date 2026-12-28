@@ -123,11 +123,22 @@ def _why(r) -> str:
 def _call(method: str, path: str, k: str, **kw):
     if not k:
         raise ZernioError("Add your Zernio API key in Settings, Connected apps, to post through Zernio.")
-    headers = {"Authorization": f"Bearer {k}", "Accept": "application/json", **kw.pop("headers", {})}
-    try:
-        r = httpx.request(method, config.ZERNIO_API + path, headers=headers, timeout=kw.pop("timeout", 30), **kw)
-    except httpx.HTTPError as e:
-        raise ZernioError(f"Couldn't reach Zernio ({type(e).__name__}). Check your internet connection.") from None
+    headers = {"Authorization": f"Bearer {k}", "Accept": "application/json", "Connection": "close", **kw.pop("headers", {})}
+    timeout = kw.pop("timeout", 30)
+    idempotent = method.upper() == "GET" or bool(headers.get("Idempotency-Key"))
+    r = None
+    for attempt in (1, 2):
+        try:
+            with httpx.Client(http2=False, timeout=timeout) as client:
+                r = client.request(method, config.ZERNIO_API + path, headers=headers, **kw)
+            break
+        except httpx.HTTPError as e:
+            if idempotent and attempt == 1 and isinstance(e, (httpx.RemoteProtocolError, httpx.ConnectError)):
+                time.sleep(0.5)
+                continue
+            raise ZernioError(f"Couldn't reach Zernio ({type(e).__name__}). Check your internet connection.") from None
+    if r is None:
+        raise ZernioError("Couldn't reach Zernio. Check your internet connection.")
     if r.status_code >= 400:
         raise ZernioError(_why(r))
     try:

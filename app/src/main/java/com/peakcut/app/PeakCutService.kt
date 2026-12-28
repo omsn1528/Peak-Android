@@ -331,10 +331,11 @@ class PeakCutService : Service() {
             val meta = org.json.JSONObject(metaFile.readText())
             val baseCode = meta.optLong("baseVersionCode", -1L)
             val otaVer = meta.optString("otaVersion", "")
-            if (baseCode in 1 until curCode) {
+            if (baseCode > 0 && baseCode != curCode) {
                 otaDir.deleteRecursively()
                 prefs.edit().remove("ota_version").putBoolean("ota_boot_pending", false).putInt("ota_boot_fails", 0).apply()
-                logOtaEvent("info", "boot_cleared_newer_apk", "ok", "Cleared old OTA $otaVer (baseCode=$baseCode < curCode=$curCode)")
+                val reason = if (baseCode < curCode) "boot_cleared_newer_apk" else "boot_cleared_version_mismatch"
+                logOtaEvent("info", reason, "ok", "Cleared stale OTA $otaVer (baseCode=$baseCode != curCode=$curCode)")
                 return
             }
             if (File(otaDir, "studio").isDirectory) {
