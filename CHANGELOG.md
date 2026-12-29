@@ -2,14 +2,19 @@
 
 All notable changes to **PeakExe for Android** are documented in this file.
 
-## [1.4.4] - 2026-12-28
+## [1.4.4] - 2026-12-29
 
 ### Added
-- **Mobile-First Redesign of Settings → Connected Apps (`index.html`):** Rebuilt layout & responsive styles for **YouTube**, **Instagram**, **TikTok**, **X**, **LinkedIn**, **Threads**, and **Zernio** — compact mobile cards, clean visual hierarchy, full-width tappable buttons (`min-height: 40–42px`), stacked URL copy rows & API inputs, single-column setup forms, and zero clipping/horizontal overflow.
-- **Instagram `Paste code URL` & Real Browser Handoff (`accounts.py`, `server.py`, `index.html`, `MainActivity.kt`):** Android Instagram OAuth now uses `https://127.0.0.1:8765/oauth/instagram/callback` (fixes Meta *Unsafe login blocked*), adds `POST /api/accounts/instagram/code` + **Paste code URL** button, auto-copies the live OAuth link on **Connect**, and opens a real browser (`openInBrowser`, `CATEGORY_BROWSABLE`) so Android never hijacks OAuth links into the native app.
+- **Composer 2.0 & 4-Step Progress Cards:** Streamlined clip creation, 4-step live progress tracking, bottom-sheet previews, and Pause/Resume/Cancel controls.
+- **Clip Speed (`1.1x` Default):** Added configurable clip speed stepper (`0.8x`–`1.5x`) with auto-save and dedicated FFmpeg speed pass.
+- **Mobile-First Connected Apps & Instagram OAuth:** Redesigned all 7 social cards with `Paste code URL` and browser OAuth handoff.
+- **Hinglish Default & Synced Headings:** Set **Hinglish (`rom`)** as default caption language and synced clip headings to Hinglish alongside captions.
 
 ### Fixed
-- **OTA WebView Cache-Clear Reliability (`MainActivity.kt`):** Keyed WebView cache clearing to `versionCode + applied_ota` (instead of `versionCode` alone), preventing future occasional OTA patches from displaying a new version number over stale cached HTML.
+- **Caption Gap & Spelling Accuracy:** Fixed Groq multipart crash, added Gemini mid-clip gap retry (`> 4.5s`), and preserved clean AI Hinglish spellings.
+- **YouTube Route & TLS Hardening:** Prioritized JS-free routes (`android_vr` → `ios` → `tv_simply`) with route memory, `10 MiB` chunks, and IPv4 fallback.
+- **Gemini Fallback & Modal Navigation:** Switched Gemini fallbacks to GA 2.5/2.0 Flash models and fixed modal `Connect` navigation.
+- **Downgrade Guard & OTA Cache Fix:** Blocked lower-semver APK downgrade prompts and keyed WebView cache clearing to `versionCode + applied_ota`.
 
 ---
 
