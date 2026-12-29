@@ -1,0 +1,234 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - ".github/workflows/pages.yml"
+  release:
+    types: [published, edited]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Stage docs into _site
+        run: |
+          rm -rf _site
+          mkdir -p _site
+          cp -r docs/. _site/
+          touch _site/.nojekyll
+
+      - name: Generate _site/release.json
+        env:
+          REPO: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import urllib.error
+          import urllib.request
+          from pathlib import Path
+
+          repo = os.environ["REPO"].strip()
+          token = os.environ.get("GITHUB_TOKEN", "").strip()
+
+          def fetch_bytes(url: str, accept: str = "application/vnd.github+json") -> bytes:
+              headers = {
+                  "Accept": accept,
+                  "User-Agent": "peakexe-pages-workflow",
+              }
+              if token and url.startswith("https://api.github.com/"):
+                  headers["Authorization"] = f"Bearer {token}"
+              req = urllib.request.Request(url, headers=headers)
+              with urllib.request.urlopen(req, timeout=20) as resp:
+                  return resp.read()
+
+          def fetch_json(url: str) -> dict:
+              return json.loads(fetch_bytes(url).decode("utf-8"))
+
+          def asset_sha256(asset: dict | None) -> str:
+              if not asset:
+                  return ""
+              digest = str(asset.get("digest") or "").strip()
+              if digest.lower().startswith("sha256:"):
+                  return digest.split(":", 1)[1].strip().lower()
+              return ""
+
+          def find_apk_asset(assets: list[dict], kind: str) -> dict | None:
+              apks = [a for a in assets if str(a.get("name", "")).lower().endswith(".apk")]
+              if kind == "arm64":
+                  for a in apks:
+                      n = str(a.get("name", "")).lower()
+                      if "64bit" in n or "arm64-v8a" in n:
+                          return a
+                  for a in apks:
+                      n = str(a.get("name", "")).lower()
+                      if "32bit" not in n and "armeabi" not in n:
+                          return a
+                  return None
+              for a in apks:
+                  n = str(a.get("name", "")).lower()
+                  if "32bit" in n or "armeabi-v7a" in n:
+                      return a
+              return None
+
+          def parse_notes_from_body(body: str) -> list[str]:
+              notes: list[str] = []
+              for raw in (body or "").splitlines():
+                  ln = raw.strip()
+                  if ln.startswith("### "):
+                      low = ln.lower()
+                      if "android requirements" in low or "verification checksums" in low:
+                          break
+                      continue
+                  m = re.match(r"^[-*]\s+(.*)$", ln)
+                  if m:
+                      text = re.sub(r"\*\*(.+?)\*\*", r"\1", m.group(1)).strip()
+                      if text:
+                          notes.append(text[:400])
+                  if len(notes) >= 8:
+                      break
+              return notes
+
+          def extract_version(manifest: dict, release: dict, arm64_asset: dict | None) -> str:
+              ver = str(manifest.get("versionName") or "").strip().lstrip("vV")
+              if ver:
+                  return ver
+              for candidate in (
+                  str(release.get("name") or ""),
+                  str(release.get("tag_name") or ""),
+                  str((arm64_asset or {}).get("name") or ""),
+              ):
+                  m = re.search(r"v?(\d+\.\d+(?:\.\d+)*)", candidate)
+                  if m:
+                      return m.group(1)
+              return ""
+
+          release: dict = {}
+          try:
+              release = fetch_json(f"https://api.github.com/repos/{repo}/releases/latest")
+          except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+              print(f"::warning::Failed to fetch releases/latest for {repo}: {exc}")
+
+          assets = release.get("assets") if isinstance(release.get("assets"), list) else []
+          manifest: dict = {}
+          manifest_asset = next(
+              (a for a in assets if str(a.get("name", "")) == "latest-update.json"),
+              None,
+          )
+          if manifest_asset:
+              for accept, url_key in (
+                  ("application/octet-stream", "url"),
+                  ("application/json", "browser_download_url"),
+              ):
+                  url = str(manifest_asset.get(url_key) or "").strip()
+                  if not url:
+                      continue
+                  try:
+                      manifest = json.loads(fetch_bytes(url, accept=accept).decode("utf-8"))
+                      break
+                  except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+                      print(f"::warning::Could not load latest-update.json from {url_key}: {exc}")
+          else:
+              fallback_url = f"https://github.com/{repo}/releases/latest/download/latest-update.json"
+              try:
+                  manifest = json.loads(
+                      fetch_bytes(fallback_url, accept="application/json").decode("utf-8")
+                  )
+              except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+                  print(f"::warning::latest-update.json unavailable (using release metadata fallback): {exc}")
+
+          arm64_asset = find_apk_asset(assets, "arm64")
+          arm32_asset = find_apk_asset(assets, "arm32")
+
+          changelog = manifest.get("changelog")
+          notes = (
+              [str(item).strip()[:400] for item in changelog if str(item).strip()][:8]
+              if isinstance(changelog, list) and changelog
+              else parse_notes_from_body(str(release.get("body") or ""))
+          )
+
+          payload = {
+              "version": extract_version(manifest, release, arm64_asset),
+              "tag": str(release.get("tag_name") or manifest.get("tag") or "latest"),
+              "publishedAt": str(release.get("published_at") or manifest.get("buildDate") or ""),
+              "arm64Url": str(
+                  (arm64_asset or {}).get("browser_download_url")
+                  or manifest.get("signedApkUrl")
+                  or manifest.get("debugApkUrl")
+                  or ""
+              ),
+              "arm64Size": int(
+                  manifest.get("signedApkSize")
+                  or (arm64_asset or {}).get("size")
+                  or manifest.get("debugApkSize")
+                  or 0
+              ),
+              "arm64Sha256": str(
+                  manifest.get("signedApkSha256")
+                  or asset_sha256(arm64_asset)
+                  or manifest.get("debugApkSha256")
+                  or ""
+              ).lower(),
+              "arm32Url": str(
+                  (arm32_asset or {}).get("browser_download_url")
+                  or manifest.get("arm32ApkUrl")
+                  or ""
+              ),
+              "arm32Size": int(
+                  manifest.get("arm32ApkSize")
+                  or (arm32_asset or {}).get("size")
+                  or 0
+              ),
+              "arm32Sha256": str(
+                  manifest.get("arm32ApkSha256")
+                  or asset_sha256(arm32_asset)
+                  or ""
+              ).lower(),
+              "notes": notes,
+          }
+
+          out_path = Path("_site/release.json")
+          out_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+          print(f"Wrote {out_path} (version={payload['version'] or 'unknown'}, tag={payload['tag']})")
+          PY
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PeakExe for Android — On-Device AI Short-Clip Creator</title>
+  <meta name="description" content="Create viral 9:16 short clips directly on Android. Powered by FFmpegKit, Chaquopy (Python 3.11 + FastAPI), Auto Style Director, and Groq Whisper + Gemini synced captions. Bring your own AI key.">
+  <meta name="theme-color" content="#1E1612">
+  <link rel="canonical" href="https://omsn1528.github.io/PeakExe-Android/">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="apple-touch-icon" href="assets/favicon.svg">
+
+  <!-- Open Graph / Social -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="PeakExe for Android">
+  <meta property="og:title" content="PeakExe v1.4.4 — On-Device AI Short-Clip Creator for Android">
+  <meta property="og:description" content="Clip YouTube, Twitch, Kick, or local videos into vertical Shorts/Reels/TikToks on your phone with FFmpegKit, Python 3.11 + FastAPI, Auto Style, and synced captions.">
+  <meta property="og:url" content="https://omsn1528.github.io/PeakExe-Android/">
+  <meta property="og:image" content="https://omsn1528.github.io/PeakExe-Android/screenshots/home-clips.jpg">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="PeakExe v1.4.4 — On-Device AI Short-Clip Creator for Android">
+  <meta name="twitter:description" content="Bring your own AI key. Clipping, captions, effects, and rendering run locally on your Android phone.">
+  <meta name="twitter:image" content="https://omsn1528.github.io/PeakExe-Android/screenshots/home-clips.jpg">
+
+  <!-- SoftwareApplication Structured Data -->
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "PeakExe for Android",
+      "softwareVersion": "1.4.4",
+      "operatingSystem": "Android 8.0+",
+      "applicationCategory": "MultimediaApplication",
+      "description": "On-device AI short-clip creator for Android powered by FFmpegKit, Chaquopy (Python 3.11 + FastAPI), Auto Style Director, and a mobile-first WebView studio.",
+      "url": "https://omsn1528.github.io/PeakExe-Android/",
+      "downloadUrl": "https://github.com/omsn1528/PeakExe-Android/releases/latest",
+      "image": "https://omsn1528.github.io/PeakExe-Android/screenshots/home-clips.jpg",
+      "sameAs": [
+        "https://github.com/omsn1528/PeakExe-Android",
+        "https://t.me/om_n_15"
+      ],
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      }
+    }
+  </script>
+
+  <!-- Pre-paint theme anti-flash -->
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("peakexe-theme");
+        var theme = saved === "light" || saved === "dark"
+          ? saved
+          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        document.documentElement.dataset.theme = theme;
+      } catch (e) {
+        document.documentElement.dataset.theme = "dark";
+      }
+    })();
+  </script>
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <!-- Header -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="PeakExe Home">
+        <img class="brand-logo logo-dark-theme" src="assets/logo-light.svg" alt="PeakExe" width="128" height="28">
+        <img class="brand-logo logo-light-theme" src="assets/logo.svg" alt="PeakExe" width="128" height="28">
+        <span class="brand-tag" data-release-version>v1.4.4</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#engines">Engines</a>
+        <a href="#studio">Studio</a>
+        <a href="#features">Features</a>
+        <a href="#quickstart">Quick Start</a>
+        <a href="#changelog">Changelog</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+
+      <div class="header-actions">
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="Switch to light theme" title="Toggle theme">
+          <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+
+        <a id="header-dl" class="btn btn-primary btn-sm header-cta" href="https://github.com/omsn1528/PeakExe-Android/releases/latest">
+          Download APK
+        </a>
+
+        <button id="menu-toggle" class="icon-btn menu-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-drawer">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <nav id="mobile-drawer" class="mobile-drawer" aria-label="Mobile navigation">
+      <a href="#engines">5 Core Engines</a>
+      <a href="#studio">Studio Showcase</a>
+      <a href="#features">Power Features</a>
+      <a href="#quickstart">Quick Start</a>
+      <a href="#changelog">Changelog &amp; Docs</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/omsn1528/PeakExe-Android/releases/latest">Download Latest APK</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <!-- Hero Split -->
+    <section id="top" class="hero">
+      <div class="container">
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <div class="eyebrow">
+              <span class="eyebrow-dot" aria-hidden="true"></span>
+              <span data-release-version>v1.4.4</span> · PeakCut Unofficial Port
+            </div>
+
+            <h1>Turn long videos into <span class="accent">viral 9:16 clips</span> right on your phone.</h1>
+
+            <p class="hero-lead">
+              PeakExe runs a full AI short-clip studio locally on Android—FFmpegKit rendering, Python 3.11 + FastAPI backend, Auto Style Director, and synced captions. Bring your own AI key and keep every clip on your device.
+            </p>
+
+            <div class="hero-cta">
+              <a id="dl-arm64" class="btn btn-primary" href="https://github.com/omsn1528/PeakExe-Android/releases/latest">
+                Download arm64 APK
+              </a>
+              <a id="dl-arm32" class="btn btn-secondary" href="https://github.com/omsn1528/PeakExe-Android/releases/latest">
+                32-bit arm32
+              </a>
+              <a class="btn btn-ghost" href="https://github.com/omsn1528/PeakExe-Android" target="_blank" rel="noopener">
+                GitHub
+              </a>
+            </div>
+
+            <div class="release-meta">
+              <span class="release-pill">Android 8.0+ (API 26)</span>
+              <span id="hero-release-date">Latest release · 2026-12-28</span>
+              <span>Free &amp; open source · BYO API key</span>
+            </div>
+
+            <div id="checksum-box" class="checksum-box" hidden></div>
+          </div>
+
+          <div class="hero-visual">
+            <div class="phone-glow" aria-hidden="true"></div>
+
+            <div class="float-chip float-chip-top" aria-hidden="true">
+              <span class="chip-dot emerald"></span>
+              <span>100% On-Device Render</span>
+            </div>
+
+            <div class="phone-frame">
+              <div class="phone-notch" aria-hidden="true"></div>
+              <div class="phone-screen">
+                <img src="screenshots/home-clips.jpg" alt="PeakExe for Android home screen with generated clips" width="306" height="663">
+              </div>
+            </div>
+
+            <div class="float-chip float-chip-bottom" aria-hidden="true">
+              <span class="chip-dot amber"></span>
+              <span>Auto Style + SFX</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="stats-strip" aria-label="PeakExe highlights">
+          <div class="stat-card">
+            <div class="stat-value">50 clips</div>
+            <div class="stat-label">Generated per source video</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value">20+ styles</div>
+            <div class="stat-label">Caption &amp; vertical layouts</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value">8+ providers</div>
+            <div class="stat-label">BYO AI key + Groq Whisper</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value">~150 KB</div>
+            <div class="stat-label">SHA-256 verified OTA patches</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5 Core Engines -->
+    <section id="engines" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <div class="eyebrow">Architecture</div>
+          <h2>Five core engines inside one Android APK</h2>
+          <p>No cloud render queues or hidden subscriptions. Everything from download to subtitle burn-in executes inside a clean, local mobile pipeline.</p>
+        </div>
+
+        <div class="engines-grid">
+          <article class="engine-card">
+            <div class="engine-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="4" width="20" height="16" rx="2"/>
+                <path d="m10 9 5 3-5 3V9z"/>
+              </svg>
+            </div>
+            <h3>FFmpegKit Render Engine</h3>
+            <p>Full GPL <code>ffmpeg-kit</code> with MediaCodec hardware encoding, automatic <code>libx264</code> fallback, vertical 9:16 framing, and a local HTTP-to-HTTPS Range proxy.</p>
+            <span class="engine-meta">FFmpegBridge.kt · render.py</span>
+          </article>
+
+          <article class="engine-card">
+            <div class="engine-icon emerald" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="4 17 10 11 4 5"/>
+                <line x1="12" y1="19" x2="20" y2="19"/>
+              </svg>
+            </div>
+            <h3>Chaquopy Python 3.11 + FastAPI</h3>
+            <p>Embedded local backend running on <code>127.0.0.1:8765</code> inside a <code>START_NOT_STICKY</code> foreground service with SQLite storage and OPEN/EXIT notification controls.</p>
+            <span class="engine-meta">PeakCutService.kt · server.py</span>
+          </article>
+
+          <article class="engine-card">
+            <div class="engine-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3l1.9 5.8H20l-4.9 3.6 1.9 5.8L12 14.6l-5 3.6 1.9-5.8L4 8.8h6.1z"/>
+              </svg>
+            </div>
+            <h3>Auto Style Director</h3>
+            <p>Plans per-clip caption styles, 28 bundled CC0 sound effects, background music ducking, and smoothstep zoom punch, shake, flash, and speed effects.</p>
+            <span class="engine-meta">autostyle.py · library/</span>
+          </article>
+
+          <article class="engine-card">
+            <div class="engine-icon emerald" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 7h16M4 12h10M4 17h13"/>
+                <circle cx="19" cy="17" r="2"/>
+              </svg>
+            </div>
+            <h3>Synced Caption Engine</h3>
+            <p>Optional free Groq Whisper (<code>whisper-large-v3-turbo</code>) acoustic word timestamps plus Gemini STT fallback, short-gap bridging, orphan rebalance, and exact tail fade.</p>
+            <span class="engine-meta">transcribe.py · brain.py</span>
+          </article>
+
+          <article class="engine-card">
+            <div class="engine-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="6" y="2" width="12" height="20" rx="2.5"/>
+                <path d="M11 18h2"/>
+              </svg>
+            </div>
+            <h3>Native Android Shell &amp; OTA</h3>
+            <p>Zero-copy local video path reuse, external browser OAuth handoff, buffered APK updater with SHA-256 verification, and 2-strike rollback OTA hot-patches.</p>
+            <span class="engine-meta">MainActivity.kt · updates.py</span>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Studio Showcase -->
+    <section id="studio" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div class="eyebrow">Interactive Studio</div>
+          <h2>Designed for thumbs, built for creators</h2>
+          <p>Tap through real PeakExe v1.4.4 screens and preview bundled vertical caption styles right here.</p>
+        </div>
+
+        <div class="studio-tabs" role="tablist" aria-label="PeakExe app screens">
+          <button class="tab-btn" type="button" role="tab" aria-selected="true" aria-controls="studio-panel" data-studio-tab="home">Home &amp; Clips</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" tabindex="-1" aria-controls="studio-panel" data-studio-tab="create">Make Clips</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" tabindex="-1" aria-controls="studio-panel" data-studio-tab="apps">Connected Apps</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" tabindex="-1" aria-controls="studio-panel" data-studio-tab="settings">Settings</button>
+        </div>
+
+        <div id="studio-panel" class="showcase-panel" role="tabpanel">
+          <div class="showcase-phone">
+            <div class="phone-frame">
+              <div class="phone-notch" aria-hidden="true"></div>
+              <div class="phone-screen">
+                <img id="studio-img" src="screenshots/home-clips.jpg" alt="PeakExe Home screen and generated vertical clips" width="272" height="589">
+              </div>
+            </div>
+          </div>
+
+          <div class="showcase-copy">
+            <h3 id="studio-title">All Videos &amp; Generated Clips</h3>
+            <p id="studio-desc">Paste a YouTube, Twitch, or Kick link—or share straight from any app. Score viral moments, preview synced 9:16 clips, and export or post in one tap.</p>
+            <ul id="studio-bullets" class="check-list">
+              <li>
+                <span class="check-icon" aria-hidden="true">
+                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M3 8.5L6.2 11.7L13 4.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </span>
+                <span>Supports Android ACTION_SEND for shared links and local videos</span>
+              </li>
+              <li>
+                <span class="check-icon" aria-hidden="true">
+                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M3 8.5L6.2 11.7L13 4.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </span>
+                <span>Zero-copy local video reuse keeps originals safe in your gallery</span>
+              </li>
+              <li>
+                <span class="check-icon" aria-hidden="true">
+                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M3 8.5L6.2 11.7L13 4.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </span>
+                <span>One-tap preview, Clip Studio edit, gallery save, or social post</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Caption Style Live Demos -->
+        <div class="demos-block">
+          <div class="demos-head">
+            <h3>Caption Style Live Previews</h3>
+            <span>Bundled directly from PeakExe's studio assets (tap to play)</span>
+          </div>
+
+          <div class="demos-grid">
+            <article class="demo-card" data-demo-card>
+              <div class="demo-media">
+                <video src="assets/demo-clean.mp4" poster="assets/demo-clean.jpg" muted loop playsinline preload="metadata" aria-label="Clean caption style demo"></video>
+                <button class="demo-play-btn" type="button" data-demo-toggle aria-pressed="false">▶ Play</button>
+              </div>
+              <div class="demo-info">
+                <h4>Clean <span class="demo-tag">Minimal</span></h4>
+                <p>Crisp speech-locked subtitles for podcasts, tutorials, and interviews.</p>
+              </div>
+            </article>
+
+            <article class="demo-card" data-demo-card>
+              <div class="demo-media">
+                <video src="assets/demo-bounce.mp4" poster="assets/demo-bounce.jpg" muted loop playsinline preload="metadata" aria-label="Bounce caption style demo"></video>
+                <button class="demo-play-btn" type="button" data-demo-toggle aria-pressed="false">▶ Play</button>
+              </div>
+              <div class="demo-info">
+                <h4>Bounce <span class="demo-tag">Popular</span></h4>
+                <p>Active-word pop with punchy timing designed for high retention.</p>
+              </div>
+            </article>
+
+            <article class="demo-card" data-demo-card>
+              <div class="demo-media">
+                <video src="assets/demo-hype.mp4" poster="assets/demo-hype.jpg" muted loop playsinline preload="metadata" aria-label="Hype caption style demo"></video>
+                <button class="demo-play-btn" type="button" data-demo-toggle aria-pressed="false">▶ Play</button>
+              </div>
+              <div class="demo-info">
+                <h4>Hype <span class="demo-tag">High Energy</span></h4>
+                <p>Bold kinetic emphasis tuned for gaming, streaming, and reaction clips.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Power Features Bento Grid -->
+    <section id="features" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <div class="eyebrow">Power Features</div>
+          <h2>Everything needed to go from source video to published Short</h2>
+          <p>Practical mobile engineering paired with full creative control.</p>
+        </div>
+
+        <div class="bento-grid">
+          <article class="bento-card bento-span-7 accent">
+            <span class="bento-kicker">Clip From Anywhere</span>
+            <h3>Links, Share Sheet &amp; Zero-Copy Local Videos</h3>
+            <p>Paste a YouTube, Twitch, or Kick URL, share straight into PeakExe via Android <code>ACTION_SEND</code>, or pick a local gallery video without duplicating gigabytes into app storage. Choose Tell AI, Quick Trim, Clip It Yourself, or Rising now.</p>
+            <div class="pill-row">
+              <span class="mini-pill">YouTube</span>
+              <span class="mini-pill">Twitch</span>
+              <span class="mini-pill">Kick</span>
+              <span class="mini-pill">Local Zero-Copy</span>
+              <span class="mini-pill">480p / 720p / 1080p</span>
+            </div>
+          </article>
+
+          <article class="bento-card bento-span-5">
+            <span class="bento-kicker">Bring Your Own Key</span>
+            <h3>Dual AI Model Fallback</h3>
+            <p>Pick distinct Primary and Fallback models so rate limits (429/503) never stall a batch. Pair Gemini with a free Groq Whisper key for fast acoustic word sync.</p>
+            <div class="pill-row">
+              <span class="mini-pill">Gemini</span>
+              <span class="mini-pill">OpenAI</span>
+              <span class="mini-pill">Groq</span>
+              <span class="mini-pill">OpenRouter</span>
+              <span class="mini-pill">Anthropic</span>
+              <span class="mini-pill">Ollama</span>
+            </div>
+          </article>
+
+          <article class="bento-card bento-span-5 emerald-accent">
+            <span class="bento-kicker">Multi-Platform Publishing</span>
+            <h3>Zernio All-in-One &amp; Direct OAuth</h3>
+            <p>Connect 6 platforms with a single Zernio API key or authorize directly in your external browser—including v1.4.4's Instagram Paste code URL flow and live Schedule status cards.</p>
+            <div class="pill-row">
+              <span class="mini-pill">YouTube</span>
+              <span class="mini-pill">Instagram</span>
+              <span class="mini-pill">TikTok</span>
+              <span class="mini-pill">X</span>
+              <span class="mini-pill">LinkedIn</span>
+              <span class="mini-pill">Threads</span>
+            </div>
+          </article>
+
+          <article class="bento-card bento-span-7">
+            <span class="bento-kicker">Post-Editing &amp; Performance</span>
+            <h3>Clip Studio + Smart Hardware Render Speed</h3>
+            <p>Fine-tune any generated clip with text layers, color filters, timeline effects, crop controls, and built-in CC0 sound/music packs. Smart Hardware auto-detects CPU, RAM, ABI, and MediaCodec to pick <strong>Fast</strong>, <strong>Balanced</strong>, or <strong>High Quality</strong> presets.</p>
+            <div class="pill-row">
+              <span class="mini-pill">28 CC0 SFX</span>
+              <span class="mini-pill">Smooth Ducking</span>
+              <span class="mini-pill">Facecam Split</span>
+              <span class="mini-pill">MediaCodec HW</span>
+            </div>
+          </article>
+
+          <article class="bento-card bento-span-6">
+            <span class="bento-kicker">Always Up To Date</span>
+            <h3>OTA Hot-Patches &amp; In-App Updater</h3>
+            <p>Receive lightweight ~150 KB Python/web patches with SHA-256 checks and automatic crash-loop rollback. Full APK updates cache for 24 hours in <code>Downloads/PeakExe/</code> with in-place install.</p>
+          </article>
+
+          <article class="bento-card bento-span-6">
+            <span class="bento-kicker">Private &amp; Diagnosable</span>
+            <h3>Local Storage &amp; Timestamped Logs</h3>
+            <p>Zero bundled API keys, tokens, or tracking. All credentials and media stay in device storage, and one tap exports scrubbed diagnostics ZIPs when reporting an issue on Telegram.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3-Step Quick Start -->
+    <section id="quickstart" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div class="eyebrow">Quick Start</div>
+          <h2>Up and clipping in 3 simple steps</h2>
+          <p>Download once, paste your key, and turn long-form content into shareable vertical clips.</p>
+        </div>
+
+        <div class="steps-grid">
+          <article class="step-card">
+            <span class="step-num">1</span>
+            <h3>Install &amp; Allow Background Render</h3>
+            <p>Download the matching signed APK (<code>arm64-v8a</code> recommended for most phones), grant Storage &amp; Notification permissions, and set <strong>Battery → Unrestricted</strong> so Android won't kill long FFmpeg jobs.</p>
+          </article>
+
+          <article class="step-card">
+            <span class="step-num">2</span>
+            <h3>Add Your AI Key</h3>
+            <p>Open <strong>Menu → Settings → AI</strong>, pick Gemini, OpenAI, Groq, OpenRouter, xAI, Anthropic, Ollama, or a custom endpoint, and save your key. Optionally add a free Groq Whisper key for ultra-fast captions.</p>
+          </article>
+
+          <article class="step-card">
+            <span class="step-num">3</span>
+            <h3>Paste Link &amp; Make Clips</h3>
+            <p>Paste a YouTube/Twitch/Kick URL or pick a local video on Home, leave <strong>Auto style</strong> enabled, and tap <strong>Make clips</strong>. Edit in Clip Studio, save to <code>Movies/PeakExe</code>, or publish straight to socials.</p>
+          </article>
+        </div>
+
+        <div class="req-bar">
+          <span><strong>OS:</strong> Android 8.0+ (API 26)</span>
+          <span><strong>CPU:</strong> arm64-v8a (recommended) or armeabi-v7a</span>
+          <span><strong>Memory:</strong> 3 GB+ RAM recommended</span>
+          <span><strong>Storage:</strong> ~250 MB free internal storage</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- v1.4.4 Changelog & Docs -->
+    <section id="changelog" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <div class="eyebrow">Release Notes &amp; Docs</div>
+          <h2>What's new in <span data-release-version>v1.4.4</span></h2>
+          <p>Highlights pulled directly from PeakExe's changelog and documentation.</p>
+        </div>
+
+        <div class="changelog-layout">
+          <article class="card">
+            <div class="release-header">
+              <h3>PeakExe <span data-release-version>v1.4.4</span></h3>
+              <span id="release-date" class="release-date">Released Dec 28, 2026</span>
+            </div>
+
+            <ul id="release-notes-list" class="changelog-list">
+              <li><strong>Mobile-First Connected Apps Redesign:</strong> Rebuilt layout &amp; responsive styles for YouTube, Instagram, TikTok, X, LinkedIn, Threads, and Zernio with full-width tappable buttons (<code>40–42px</code>), stacked URL copy rows, and zero horizontal overflow.</li>
+              <li><strong>Instagram Paste code URL &amp; Real Browser Handoff:</strong> Switches Android Instagram OAuth to <code>https://127.0.0.1:8765/oauth/instagram/callback</code> (fixes Meta <em>Unsafe login blocked</em>), auto-copies the live link, adds <strong>Paste code URL</strong>, and forces a real browser via <code>CATEGORY_BROWSABLE</code>.</li>
+              <li><strong>OTA WebView Cache-Clear Reliability:</strong> Keyed WebView cache clearing to <code>versionCode + applied_ota</code> so future OTA patches never serve stale cached HTML under a new version badge.</li>
+            </ul>
+
+            <div class="doc-links">
+              <a class="btn btn-secondary btn-sm" href="https://github.com/omsn1528/PeakExe-Android/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Full Changelog</a>
+              <a class="btn btn-ghost btn-sm" href="https://github.com/omsn1528/PeakExe-Android/blob/main/README.md" target="_blank" rel="noopener">Read README</a>
+              <a class="btn btn-ghost btn-sm" href="https://github.com/omsn1528/PeakExe-Android/releases" target="_blank" rel="noopener">All Releases</a>
+            </div>
+          </article>
+
+          <aside class="card">
+            <div class="release-header">
+              <h3>Recent Milestones</h3>
+            </div>
+            <div class="history-list">
+              <div class="history-item">
+                <h4>v1.4.3 — Dec 28, 2026</h4>
+                <p>Full upload lifecycle logging, upgraded Schedule status cards with 4s auto-refresh, Groq key setup guide, and background <code>NoUser</code> crash fix.</p>
+              </div>
+              <div class="history-item">
+                <h4>v1.4.2 — Dec 28, 2026</h4>
+                <p>Groq Whisper caption key, dual AI model fallback picker, zero-copy local video reuse, and complete clip/video storage deletion.</p>
+              </div>
+              <div class="history-item">
+                <h4>v1.4.0 — Dec 27, 2026</h4>
+                <p>Direct zero-copy local video linking with Scoped Storage fallback and live in-app + splash version badges.</p>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="section">
+      <div class="container">
+        <div class="section-head center">
+          <div class="eyebrow">FAQ</div>
+          <h2>Common questions</h2>
+          <p>Quick answers about APKs, API keys, privacy, and background rendering.</p>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item">
+            <summary>Should I download the arm64-v8a or armeabi-v7a APK?</summary>
+            <div class="faq-body">Almost all modern Android phones (2017+) are 64-bit ARM and should install <code>arm64-v8a</code> for the best speed and compatibility. Only choose <code>armeabi-v7a</code> if you have an older 32-bit Android device.</div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Is PeakExe free? Do I need my own AI API key?</summary>
+            <div class="faq-body">Yes, PeakExe itself is completely free with no subscriptions or bundled credentials. You bring your own API key from Gemini, OpenAI, Groq, OpenRouter, xAI, Anthropic, Ollama, or a custom OpenAI-compatible server.</div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Why do I need to set Battery to Unrestricted?</summary>
+            <div class="faq-body">Android aggressively suspends background Python and FFmpeg processes when the screen turns off. Setting PeakExe's Battery usage to <strong>Unrestricted</strong> lets long renders finish reliably. Tap <strong>EXIT</strong> in the notification anytime to stop the service and free RAM immediately.</div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Where are my clips, keys, and tokens stored?</summary>
+            <div class="faq-body">Everything stays locally on your phone inside PeakExe's app data directory. Exported clips save to <code>Movies/PeakExe</code> and cached update APKs save to <code>Downloads/PeakExe</code>. No personal accounts or keys are bundled.</div>
+          </details>
+
+          <details class="faq-item">
+            <summary>How do OTA Quick Patches work?</summary>
+            <div class="faq-body">Small Python and UI fixes ship as ~150 KB OTA patches verified with SHA-256 checksums. If a patch fails to boot twice, PeakExe automatically rolls back to the APK's bundled runtime while keeping all your keys and clips safe.</div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Where can I report a bug or get help?</summary>
+            <div class="faq-body">Open <strong>Settings → Logs &amp; Diagnostics</strong> to export a scrubbed diagnostics ZIP, then message <a href="https://t.me/om_n_15" target="_blank" rel="noopener" style="color: var(--amber); font-weight: 700;">@om_n_15 on Telegram</a> or open an issue on GitHub.</div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Telegram Community CTA -->
+    <section class="section" style="padding-top: 12px;">
+      <div class="container">
+        <div class="cta-banner">
+          <div class="cta-copy">
+            <h2>Need help or want to report a bug?</h2>
+            <p>Join the PeakExe creator chat directly on Telegram (<strong>@om_n_15</strong>) for quick troubleshooting, update drops, and feature feedback.</p>
+          </div>
+          <div class="cta-actions">
+            <a class="btn btn-emerald" href="https://t.me/om_n_15" target="_blank" rel="noopener">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"/>
+              </svg>
+              Message on Telegram
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/omsn1528/PeakExe-Android/releases/latest">
+              Get Latest APK
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <a class="brand" href="#top" aria-label="Back to top">
+        <img class="brand-logo logo-dark-theme" src="assets/logo-light.svg" alt="PeakExe" width="116" height="26">
+        <img class="brand-logo logo-light-theme" src="assets/logo.svg" alt="PeakExe" width="116" height="26">
+      </a>
+
+      <div class="footer-links">
+        <a href="https://github.com/omsn1528/PeakExe-Android" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/omsn1528/PeakExe-Android/releases/latest" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/omsn1528/PeakExe-Android/blob/main/README.md" target="_blank" rel="noopener">README</a>
+        <a href="https://github.com/omsn1528/PeakExe-Android/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
+        <a href="https://t.me/om_n_15" target="_blank" rel="noopener">Telegram</a>
+      </div>
+
+      <div class="footer-note">
+        <span>PeakCut Unofficial Port · Built for Android 8.0+</span>
+        <span>No API keys, cookies, or credentials bundled.</span>
+      </div>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
