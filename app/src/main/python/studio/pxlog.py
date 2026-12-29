@@ -26,7 +26,25 @@ from pathlib import Path
 
 from . import config
 
-APP_VERSION = os.environ.get("PEAKEXE_VERSION", "1.4.3-android")
+def _resolve_app_version() -> str:
+    env_ver = (os.environ.get("PEAKEXE_VERSION") or "").strip()
+    if env_ver:
+        return env_ver
+    cfg_ver = str(getattr(config, "APP_VERSION", "") or getattr(config, "VERSION", "") or "").strip()
+    if cfg_ver:
+        return cfg_ver
+    try:
+        from . import android_bridge
+        info = android_bridge.app_update_info() or {}
+        vname = str(info.get("versionName") or "").strip()
+        if vname:
+            return vname if "-android" in vname else f"{vname}-android"
+    except Exception:
+        pass
+    return "1.4.5-android"
+
+
+APP_VERSION = _resolve_app_version()
 RETENTION_DAYS = 7
 MAX_QUEUE = 1024
 HIGH_WATER = 800
@@ -506,14 +524,13 @@ def bug_report(job_id: str = "", error_id: str = "", fallback_msg: str = "", sta
     ev = None
     if error_id:
         matches = [e for e in get_logs(limit=200) if e["id"] == error_id]
-        ev = matches[0] if matches else None
+        cand = matches[0] if matches else None
+        if cand and (not fallback_msg or cand.get("level") in ("warn", "error", "critical")):
+            ev = cand
     if not ev and job_id:
         errs = get_logs(limit=20, error_only=True, job_id=job_id)
         ev = errs[0] if errs else None
-    if not ev and job_id:
-        recent_job = get_logs(limit=5, job_id=job_id)
-        ev = recent_job[0] if recent_job else None
-    if not ev:
+    if not ev and not job_id and not error_id:
         errs = get_logs(limit=5, error_only=True)
         ev = errs[0] if errs else None
 
@@ -560,7 +577,7 @@ def bug_report(job_id: str = "", error_id: str = "", fallback_msg: str = "", sta
         "PEAKEXE – BUG REPORT\n\n"
         f"Error ID: {eid}\n"
         f"Date & Time: {dt}\n"
-        f"Application Version: {APP_VERSION}\n"
+        f"Application Version: {_resolve_app_version()}\n"
         f"Platform / Device: {_device_summary()}\n"
         f"Feature: {feat}\n"
         f"Operation: {op}\n"

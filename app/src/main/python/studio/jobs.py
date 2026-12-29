@@ -1593,12 +1593,14 @@ def _render_one(job, clip, words):
 CLIP_MINUTES = float(config.env("PEAKCUT_CLIP_MINUTES", "25"))     # the longest one clip may take to make
 
 
-def _wait_for_clips(job, futures, began, workers):
+def _wait_for_clips(job, futures, began, workers, clip_stage=None):
     """Wait for a video's clips, but not for ever. A clip that hangs (a download that stalls, an encoder that
     freezes) used to keep the whole video "in progress", and no other clip could be re-made. Now it is marked as
-    failed after CLIP_MINUTES and the video finishes with the clips that did work."""
+    failed after CLIP_MINUTES in its current substage (download/stt/render) and the video finishes with the clips
+    that did work."""
     left = list(futures)
     late = "This clip took too long and was stopped. Open it and press Save and re-make to try again."
+    budget_s = CLIP_MINUTES * 60
     while left:
         _checkpoint(job)              # paused or ended while clips were being made
         still = []
@@ -1606,12 +1608,49 @@ def _wait_for_clips(job, futures, began, workers):
             if f.done():
                 f.result()
                 continue
-            t = began.get(clip["id"])
-            if t and time.time() - t > CLIP_MINUTES * 60:
-                clip.update(status="error", error=late)
-                creators.log(job["creator"], f"Clip stopped after {CLIP_MINUTES:g} minutes: {clip.get('title') or clip.get('hook') or clip['id']}")
-                save(job)
-                continue
+            cid = clip["id"]
+            t = began.get(cid)
+            if t:
+                stage_name, stage_at = (clip_stage or {}).get(cid, ("render", t))
+                now = time.time()
+                stage_elapsed = now - stage_at
+                if stage_elapsed > budget_s:
+                    # Guard against false timeout if the future completed right around the deadline.
+                    if f.done():
+                        f.result()
+                        continue
+                    if clip.get("status") == "done":
+                        continue
+                    cancelled = f.cancel()
+                    total_elapsed_s = round(now - t, 1)
+                    stage_elapsed_s = round(stage_elapsed, 1)
+                    clip.update(status="error", error=late)
+                    pxlog.log(
+                        "error",
+                        "render",
+                        "clip_timeout",
+                        "error",
+                        job_id=job.get("id", ""),
+                        stage=stage_name,
+                        error_code="RENDER_TIMEOUT",
+                        error_msg=late,
+                        duration_ms=int(total_elapsed_s * 1000),
+                        context={
+                            "clip_id": cid,
+                            "stage": stage_name,
+                            "elapsed_s": total_elapsed_s,
+                            "stage_elapsed_s": stage_elapsed_s,
+                            "clip_minutes": CLIP_MINUTES,
+                            "cancelled": cancelled,
+                            "thread_already_started": not cancelled,
+                        },
+                    )
+                    creators.log(
+                        job["creator"],
+                        f"Clip stopped after {CLIP_MINUTES:g} minutes in {stage_name}: {clip.get('title') or clip.get('hook') or cid}",
+                    )
+                    save(job)
+                    continue
             still.append((f, clip))
         left = still
         if left:
@@ -2164,18 +2203,22 @@ def _run_job(job):
 
     exact = {}      # clip id -> (from, to, words): our own model's words for just that clip
 
-    began = {}      # clip id -> when work on it started
+    began = {}       # clip id -> when work on it started
+    clip_stage = {}  # clip id -> (substage: download|stt|render, substage_started_at)
 
     def make(clip, words_now):
         _checkpoint(job)                 # paused or ended: do not start another clip
-        began[clip["id"]] = time.time()
+        cid = clip["id"]
+        began[cid] = time.time()
         if src["type"] == "url" and (pieces or not whole_video()):
+            clip_stage[cid] = ("download", time.time())
             _fetch_piece(job, clip, audio, audio_offset=audio_offset)
             _checkpoint(job)
         # Skip the narrow clip-only STT pass when _listen() is about to transcribe the full
         # padded clip window [start - HEAR_BEFORE, end + HEAR_AFTER] for this clip.
         will_listen = not clip.get("heard") and not clip.get("version") and not clip.get("listen_error") and can_listen()
         if clip["status"] != "error" and clip.get("captions", True) and yt_model and not will_listen:
+            clip_stage[cid] = ("stt", time.time())
             a0 = max(lo, int((clip["start"] - audio_offset - 1.5) * 16000))
             b0 = min(hi, int((clip["end"] - audio_offset + 1.5) * 16000))
             try:
@@ -2189,6 +2232,7 @@ def _run_job(job):
                 words_now = tw
         if clip["status"] != "error":
             _checkpoint(job)             # do not start a render after Pause or End
+            clip_stage[cid] = ("render", time.time())
             render_one(job, clip, words_now)
 
     cpus = os.cpu_count() or 4
@@ -2388,7 +2432,7 @@ def _run_job(job):
         job["ask_result"] = "matched"
     if futures:
         _set(job, stage="Finishing the clips", step="clips", progress=max(job["progress"], 0.92))
-    _wait_for_clips(job, futures, began, renders._max_workers)
+    _wait_for_clips(job, futures, began, renders._max_workers, clip_stage=clip_stage)
     if exact:
         for a_s, b_s, tw in exact.values():
             words = [w for w in words if not a_s <= w["s"] < b_s] + tw
