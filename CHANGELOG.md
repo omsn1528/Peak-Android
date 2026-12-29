@@ -5,16 +5,28 @@ All notable changes to **PeakExe for Android** are documented in this file.
 ## [1.4.4] - 2026-12-29
 
 ### Added
-- **Composer 2.0 & 4-Step Progress Cards:** Streamlined clip creation, 4-step live progress tracking, bottom-sheet previews, and Pause/Resume/Cancel controls.
-- **Clip Speed (`1.1x` Default):** Added configurable clip speed stepper (`0.8x`–`1.5x`) with auto-save and dedicated FFmpeg speed pass.
-- **Mobile-First Connected Apps & Instagram OAuth:** Redesigned all 7 social cards with `Paste code URL` and browser OAuth handoff.
-- **Hinglish Default & Synced Headings:** Set **Hinglish (`rom`)** as default caption language and synced clip headings to Hinglish alongside captions.
+- **Composer 2.0 & 4-Step Progress Cards:** Redesigned clip workspace, live 4-step progress tracking, bottom-sheet clip cards, and Pause/Resume/Cancel.
+- **Clip Speed (`1.1x` Default):** Added `0.8x`–`1.5x` speed stepper with FFmpeg speed pass, Auto Recommended label, and cleaner controls.
+- **Mobile-First Connected Apps & Instagram OAuth:** Rebuilt 7 social cards with HTTPS OAuth, `Paste code URL`, auto-copy, and browser handoff.
+- **Hinglish Default & Synced Headings:** Set Hinglish (`rom`) as default caption language and synced clip headings alongside captions.
 
 ### Fixed
-- **Caption Gap & Spelling Accuracy:** Fixed Groq multipart crash, added Gemini mid-clip gap retry (`> 4.5s`), and preserved clean AI Hinglish spellings.
-- **YouTube Route & TLS Hardening:** Prioritized JS-free routes (`android_vr` → `ios` → `tv_simply`) with route memory, `10 MiB` chunks, and IPv4 fallback.
-- **Gemini Fallback & Modal Navigation:** Switched Gemini fallbacks to GA 2.5/2.0 Flash models and fixed modal `Connect` navigation.
+- **Caption Gap & Spelling Accuracy:** Fixed Groq STT multipart crash, added Gemini gap retry (`> 4.5s`), and preserved clean AI Hinglish spellings.
+- **YouTube Route & TLS Hardening:** Prioritized `android_vr` → `ios` → `tv_simply` with persisted route memory, `10 MiB` chunks, and IPv4 fallback.
+- **Gemini Fallback & Modal Navigation:** Switched to GA 2.5/2.0 Flash fallbacks, fixed modal `Connect` navigation, and added `100` AI calls cap.
 - **Downgrade Guard & OTA Cache Fix:** Blocked lower-semver APK downgrade prompts and keyed WebView cache clearing to `versionCode + applied_ota`.
+
+### UI & UX
+- **Composer 2.0 & Coming Soon Pages:** Added `step`/`thumb_url` progress card backend, Coming Soon UI for Home/Discover/Campaigns, and Add-by-hand polish.
+- **Connected Apps Redesign:** Rebuilt YouTube, Instagram, TikTok, X, LinkedIn, Threads, and Zernio cards (`40–42px` buttons, stacked URL rows, zero overflow).
+- **Selection Bar & Speed Controls:** Redesigned Android `#selbar`, removed redundant `End` job button and `Remember` toggles, and polished `Auto Style`.
+- **Settings, Navigation & Updater UI:** Fixed modal `Connect` closing open dialogs before Settings, restored Settings scroll/route state, and added `updVerCmp` guard.
+
+### Backend & Release
+- **Instagram OAuth & Browser Handoff:** Forced `https://127.0.0.1:8765/oauth/instagram/callback` redirect URI with `CATEGORY_BROWSABLE` `openInBrowser` helper.
+- **STT, Headings & Zernio Fixes:** Fixed Groq multipart warnings, `< 0.9 w/s` gap retry, heading angle, `bulk_post` counts, Zernio, and Backup/Restore.
+- **Pre-Build Stability & Test Workflow:** Split pre-build timeouts, fixed asset handling, synced `test-apk` `versionCode`, and added `_is_newer_apk()` guard.
+- **Repo Rename & Launch Site:** Renamed repository references to `omsn1528/PeakExe-Android`, added v1.4.4 README screenshots, and launched GitHub Pages.
 
 ---
 

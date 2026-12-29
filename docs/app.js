@@ -1,14 +1,22 @@
-/* PeakExe v1.4.4 — Launch Site Interactions & Release Hydration */
+/* PeakExe v1.4.4 · PeakExe Port For Peakcut — Launch Site Interactions */
 (function () {
   "use strict";
 
   const THEME_KEY = "peakexe-theme";
+  const THEMES = ["midnight", "amoled", "daylight"];
+  const THEME_META = {
+    midnight: { label: "Midnight", color: "#07080c" },
+    amoled: { label: "AMOLED", color: "#000000" },
+    daylight: { label: "Daylight", color: "#f7f8fb" },
+  };
   const FALLBACK_RELEASE_URL = "https://github.com/omsn1528/PeakExe-Android/releases/latest";
   const FALLBACK_VERSION = "1.4.4";
 
   const root = document.documentElement;
+  const prefersReducedMotion =
+    window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  /* ── Toast helper ───────────────────────────────────────────── */
+  /* ── Toast helper ─────────────────────────────────────────────── */
   const toastEl = document.getElementById("toast");
   let toastTimer = null;
 
@@ -22,34 +30,51 @@
     }, 2200);
   }
 
-  /* ── Theme switcher ─────────────────────────────────────────── */
+  /* ── 3-Way Theme Switcher (Midnight / AMOLED / Daylight) ──────── */
   const themeBtn = document.getElementById("theme-toggle");
+  const themeLabel = document.getElementById("theme-label");
+  const themeMetaTag = document.querySelector('meta[name="theme-color"]');
 
-  function applyTheme(theme) {
-    const next = theme === "light" ? "light" : "dark";
+  function normalizeTheme(val) {
+    if (THEMES.includes(val)) return val;
+    if (val === "light") return "daylight";
+    return "midnight";
+  }
+
+  function applyTheme(theme, persist) {
+    const next = normalizeTheme(theme);
     root.dataset.theme = next;
-    try {
-      window.localStorage.setItem(THEME_KEY, next);
-    } catch (_) {
-      // Ignore storage errors in private browsing
-    }
+    const info = THEME_META[next];
+    if (themeLabel) themeLabel.textContent = info.label;
+    if (themeMetaTag) themeMetaTag.setAttribute("content", info.color);
     if (themeBtn) {
       themeBtn.setAttribute(
         "aria-label",
-        next === "light" ? "Switch to dark theme" : "Switch to light theme"
+        "Theme: " + info.label + ". Tap to switch theme."
       );
-      themeBtn.setAttribute("title", next === "light" ? "Dark theme" : "Light theme");
+      themeBtn.setAttribute("title", "Theme: " + info.label + " (tap to cycle)");
+    }
+    if (persist) {
+      try {
+        window.localStorage.setItem(THEME_KEY, next);
+      } catch (_) {
+        // Ignore storage errors in private browsing
+      }
     }
   }
 
+  applyTheme(root.dataset.theme || "midnight", false);
+
   if (themeBtn) {
-    applyTheme(root.dataset.theme || "dark");
     themeBtn.addEventListener("click", () => {
-      applyTheme(root.dataset.theme === "light" ? "dark" : "light");
+      const current = normalizeTheme(root.dataset.theme);
+      const next = THEMES[(THEMES.indexOf(current) + 1) % THEMES.length];
+      applyTheme(next, true);
+      showToast(THEME_META[next].label + " theme");
     });
   }
 
-  /* ── Mobile navigation drawer ───────────────────────────────── */
+  /* ── Mobile Navigation Drawer ─────────────────────────────────── */
   const menuBtn = document.getElementById("menu-toggle");
   const mobileDrawer = document.getElementById("mobile-drawer");
 
@@ -67,106 +92,229 @@
     });
   }
 
-  /* ── Interactive Studio Showcase tabs ───────────────────────── */
-  const STUDIO_TABS = {
-    home: {
-      img: "screenshots/home-clips.jpg",
-      alt: "PeakExe Home screen and generated vertical clips",
-      title: "All Videos & Generated Clips",
-      desc: "Paste a YouTube, Twitch, or Kick link—or share straight from any app. Score viral moments, preview synced 9:16 clips, and export or post in one tap.",
-      bullets: [
-        "Supports Android ACTION_SEND for shared links and local videos",
-        "Zero-copy local video reuse keeps originals safe in your gallery",
-        "One-tap preview, Clip Studio edit, gallery save, or social post",
-      ],
+  /* ── Auto-Animated 4-Screenshot Hero Phone Showcase ───────────── */
+  const HERO_SLIDES = [
+    {
+      kicker: "01 / 04 · Live Preview",
+      title: "Home & Clips",
+      desc: "4-step live job cards, bottom-sheet previews & one-tap export",
     },
-    create: {
-      img: "screenshots/create-clips.jpg",
-      alt: "PeakExe Make Clips screen and style picker",
-      title: "Make Clips & Auto Style Picker",
-      desc: "Tune clip count, duration, viral score threshold, and clipping mode (Tell AI, Quick Trim, Clip It Yourself, or Rising now). Let Auto Style direct the rest.",
-      bullets: [
-        "20+ caption & vertical layout presets ready out of the box",
-        "Up to 50 clips per video with 480p / 720p / 1080p data saver",
-        "Smart Auto picks styles, music, SFX, and effects per clip",
-      ],
+    {
+      kicker: "02 / 04 · Composer 2.0",
+      title: "Make Clips",
+      desc: "Auto Style, 1.1x Clip Speed, Hinglish captions & 28 CC0 SFX",
     },
-    apps: {
-      img: "screenshots/connected-apps.jpg",
-      alt: "PeakExe mobile-first Connected Apps screen with Zernio and direct OAuth",
-      title: "Connected Apps & Publishing (New in v1.4.4)",
-      desc: "Redesigned mobile-first cards for Zernio All-in-One and direct OAuth across YouTube, Instagram, TikTok, X, LinkedIn, and Threads.",
-      bullets: [
-        "One Zernio API key connects 6 social platforms simultaneously",
-        "Instagram Paste code URL flow fixes Meta Unsafe login blocked",
-        "Real browser handoff with full-width tappable setup controls",
-      ],
+    {
+      kicker: "03 / 04 · 6 Platforms",
+      title: "Connected Apps",
+      desc: "Zernio 1-key or direct OAuth + Instagram Paste code URL",
     },
-    settings: {
-      img: "screenshots/settings.jpg",
-      alt: "PeakExe Settings dashboard",
-      title: "AI Keys, Render Speed & Diagnostics",
-      desc: "Control everything locally from one clean dashboard—BYO AI keys, Groq Whisper caption key, hardware render presets, OTA Quick Patches, and logs.",
-      bullets: [
-        "Separate Primary + Fallback AI model dropdowns",
-        "Hardware pills (CPU, RAM, 64-bit, MediaCodec HW) + 4 speed presets",
-        "Timestamped diagnostics ZIP export for instant Telegram support",
-      ],
+    {
+      kicker: "04 / 04 · Local Control",
+      title: "Settings",
+      desc: "BYO AI keys, Groq Whisper, hardware speed & safe OTA updates",
     },
-  };
+  ];
 
-  const tabButtons = Array.from(document.querySelectorAll("[data-studio-tab]"));
-  const studioImg = document.getElementById("studio-img");
-  const studioTitle = document.getElementById("studio-title");
-  const studioDesc = document.getElementById("studio-desc");
-  const studioBullets = document.getElementById("studio-bullets");
+  const heroStage = document.getElementById("hero-stage");
+  const heroPhone = document.getElementById("hero-phone");
+  const slideEls = Array.from(document.querySelectorAll("#hero-screen .screen-slide"));
+  const pillEls = Array.from(document.querySelectorAll("[data-stage-tab]"));
+  const stageKicker = document.getElementById("stage-kicker");
+  const stageTitle = document.getElementById("stage-title");
+  const stageDesc = document.getElementById("stage-desc");
+  const autoplayBtn = document.getElementById("stage-autoplay-btn");
 
-  function setStudioTab(key) {
-    const data = STUDIO_TABS[key];
-    if (!data) return;
+  const SLIDE_INTERVAL_MS = 3800;
+  let activeSlide = 0;
+  let isPaused = Boolean(prefersReducedMotion);
+  let slideTimer = null;
 
-    tabButtons.forEach((btn) => {
-      const active = btn.dataset.studioTab === key;
-      btn.setAttribute("aria-selected", String(active));
-      btn.tabIndex = active ? 0 : -1;
+  function restartPillAnimation(pill) {
+    const fill = pill.querySelector(".stage-pill-fill");
+    if (!fill) return;
+    fill.style.animation = "none";
+    void fill.offsetWidth;
+    fill.style.animation = "";
+  }
+
+  function renderSlide(index, resetTimer) {
+    const total = HERO_SLIDES.length;
+    activeSlide = ((index % total) + total) % total;
+    const meta = HERO_SLIDES[activeSlide];
+
+    slideEls.forEach((img, i) => {
+      img.classList.toggle("is-active", i === activeSlide);
     });
 
-    if (studioImg) {
-      studioImg.src = data.img;
-      studioImg.alt = data.alt;
+    pillEls.forEach((pill, i) => {
+      const active = i === activeSlide;
+      pill.classList.toggle("is-active", active);
+      pill.setAttribute("aria-selected", String(active));
+      pill.tabIndex = active ? 0 : -1;
+      if (active) restartPillAnimation(pill);
+    });
+
+    if (stageKicker) stageKicker.textContent = meta.kicker;
+    if (stageTitle) stageTitle.textContent = meta.title;
+    if (stageDesc) stageDesc.textContent = meta.desc;
+
+    if (resetTimer && !isPaused) startSlideTimer();
+  }
+
+  function stopSlideTimer() {
+    window.clearInterval(slideTimer);
+    slideTimer = null;
+  }
+
+  function startSlideTimer() {
+    stopSlideTimer();
+    if (isPaused || slideEls.length < 2) return;
+    slideTimer = window.setInterval(() => {
+      renderSlide(activeSlide + 1, false);
+    }, SLIDE_INTERVAL_MS);
+  }
+
+  function setPaused(paused) {
+    isPaused = paused;
+    if (heroStage) heroStage.classList.toggle("is-paused", paused);
+    if (autoplayBtn) {
+      autoplayBtn.classList.toggle("is-paused", paused);
+      autoplayBtn.setAttribute(
+        "aria-label",
+        paused ? "Resume screenshot slideshow" : "Pause screenshot slideshow"
+      );
     }
-    if (studioTitle) studioTitle.textContent = data.title;
-    if (studioDesc) studioDesc.textContent = data.desc;
-    if (studioBullets) {
-      studioBullets.innerHTML = "";
-      data.bullets.forEach((text) => {
-        const li = document.createElement("li");
-        li.innerHTML =
-          '<span class="check-icon" aria-hidden="true">' +
-          '<svg width="12" height="12" viewBox="0 0 16 16" fill="none">' +
-          '<path d="M3 8.5L6.2 11.7L13 4.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' +
-          "</svg></span>";
-        const span = document.createElement("span");
-        span.textContent = text;
-        li.appendChild(span);
-        studioBullets.appendChild(li);
-      });
+    if (paused) {
+      stopSlideTimer();
+    } else {
+      const activePill = pillEls[activeSlide];
+      if (activePill) restartPillAnimation(activePill);
+      startSlideTimer();
     }
   }
 
-  tabButtons.forEach((btn, idx) => {
-    btn.addEventListener("click", () => setStudioTab(btn.dataset.studioTab));
-    btn.addEventListener("keydown", (e) => {
-      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-      e.preventDefault();
-      const dir = e.key === "ArrowRight" ? 1 : -1;
-      const next = (idx + dir + tabButtons.length) % tabButtons.length;
-      tabButtons[next].focus();
-      setStudioTab(tabButtons[next].dataset.studioTab);
+  if (heroStage && slideEls.length) {
+    pillEls.forEach((pill) => {
+      pill.addEventListener("click", () => {
+        const idx = Number(pill.dataset.stageTab || 0);
+        setPaused(true);
+        renderSlide(idx, false);
+      });
     });
+
+    if (autoplayBtn) {
+      autoplayBtn.addEventListener("click", () => {
+        setPaused(!isPaused);
+      });
+    }
+
+    if (heroPhone) {
+      // Touch swipe support on the phone mockup
+      let touchStartX = 0;
+      let touchStartY = 0;
+
+      heroPhone.addEventListener(
+        "touchstart",
+        (e) => {
+          if (!e.touches || !e.touches.length) return;
+          touchStartX = e.touches[0].clientX;
+          touchStartY = e.touches[0].clientY;
+        },
+        { passive: true }
+      );
+
+      heroPhone.addEventListener(
+        "touchend",
+        (e) => {
+          if (!e.changedTouches || !e.changedTouches.length) return;
+          const dx = e.changedTouches[0].clientX - touchStartX;
+          const dy = e.changedTouches[0].clientY - touchStartY;
+          if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+            setPaused(true);
+            renderSlide(activeSlide + (dx < 0 ? 1 : -1), false);
+          }
+        },
+        { passive: true }
+      );
+
+      heroPhone.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight") {
+          e.preventDefault();
+          setPaused(true);
+          renderSlide(activeSlide + 1, false);
+        } else if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          setPaused(true);
+          renderSlide(activeSlide - 1, false);
+        }
+      });
+    }
+
+    // Pause automatically while tab is hidden
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        stopSlideTimer();
+      } else if (!isPaused) {
+        startSlideTimer();
+      }
+    });
+
+    setPaused(isPaused);
+    renderSlide(0, !isPaused);
+  }
+
+  /* ── Mobile Horizontal Snap-Scroll Dot Indicators ─────────────── */
+  document.querySelectorAll("[data-carousel]").forEach((track) => {
+    const key = track.dataset.carousel;
+    const dotsWrap = document.querySelector('[data-dots-for="' + key + '"]');
+    if (!dotsWrap) return;
+
+    const items = Array.from(track.querySelectorAll(".snap-item"));
+    if (items.length < 2) return;
+
+    dotsWrap.innerHTML = "";
+    const dots = items.map((_, i) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "carousel-dot" + (i === 0 ? " is-active" : "");
+      btn.setAttribute("aria-label", "Go to card " + (i + 1) + " of " + items.length);
+      btn.addEventListener("click", () => {
+        items[i].scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });
+      });
+      dotsWrap.appendChild(btn);
+      return btn;
+    });
+
+    let rafId = null;
+    function syncActiveDot() {
+      const trackLeft = track.getBoundingClientRect().left;
+      let bestIdx = 0;
+      let bestDist = Infinity;
+      items.forEach((item, i) => {
+        const dist = Math.abs(item.getBoundingClientRect().left - trackLeft);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIdx = i;
+        }
+      });
+      dots.forEach((d, i) => d.classList.toggle("is-active", i === bestIdx));
+    }
+
+    track.addEventListener(
+      "scroll",
+      () => {
+        if (rafId) return;
+        rafId = window.requestAnimationFrame(() => {
+          syncActiveDot();
+          rafId = null;
+        });
+      },
+      { passive: true }
+    );
   });
 
-  /* ── Caption Demo Videos (play/pause cleanly, one active) ──── */
+  /* ── Caption Demo Videos (One Active at a Time) ───────────────── */
   const demoCards = Array.from(document.querySelectorAll("[data-demo-card]"));
 
   function updateDemoBtn(video, btn) {
@@ -206,7 +354,7 @@
     video.addEventListener("pause", () => updateDemoBtn(video, btn));
   });
 
-  /* ── Copy helper for SHA-256 checksums ──────────────────────── */
+  /* ── Copy Helper for SHA-256 Checksums ────────────────────────── */
   function copyText(text, label) {
     if (!text) return;
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -236,7 +384,7 @@
     document.body.removeChild(ta);
   }
 
-  /* ── Release Metadata Hydration (./release.json) ────────────── */
+  /* ── Release Metadata Hydration (./release.json) ──────────────── */
   function formatDate(iso) {
     if (!iso) return "";
     const d = new Date(iso);
@@ -248,16 +396,28 @@
     });
   }
 
+  function cleanPlainLine(line) {
+    return String(line || "")
+      .replace(/^[-*•]\s*/, "")
+      .replace(/\*\*(.+?)\*\*/g, "$1")
+      .replace(/__(.+?)__/g, "$1")
+      .replace(/`([^`]+)`/g, "$1")
+      .trim();
+  }
+
+  function formatBytes(val) {
+    if (typeof val === "string" && /[a-z]/i.test(val)) return val.trim();
+    const n = Number(val);
+    if (!Number.isFinite(n) || n <= 0) return "";
+    return (n / (1024 * 1024)).toFixed(1) + " MB";
+  }
+
   function renderChecksums(rel) {
     const box = document.getElementById("checksum-box");
     if (!box) return;
     const rows = [];
-    if (rel.arm64Sha256) {
-      rows.push({ label: "arm64 SHA-256", value: String(rel.arm64Sha256) });
-    }
-    if (rel.arm32Sha256) {
-      rows.push({ label: "arm32 SHA-256", value: String(rel.arm32Sha256) });
-    }
+    if (rel.arm64Sha256) rows.push({ label: "arm64 SHA-256", value: String(rel.arm64Sha256) });
+    if (rel.arm32Sha256) rows.push({ label: "arm32 SHA-256", value: String(rel.arm32Sha256) });
     if (!rows.length) {
       box.hidden = true;
       return;
@@ -287,29 +447,26 @@
   }
 
   function renderNotes(notes) {
+    const card = document.getElementById("live-release-card");
     const list = document.getElementById("release-notes-list");
-    if (!list || !notes) return;
+    if (!card || !list || !notes) return;
+
     const items = Array.isArray(notes)
-      ? notes
+      ? notes.map(cleanPlainLine).filter(Boolean)
       : String(notes)
           .split(/\r?\n/)
-          .map((line) => line.replace(/^[-*]\s*/, "").trim())
-          .filter(Boolean);
+          .map(cleanPlainLine)
+          .filter((line) => line && !/^#{1,6}\s/.test(line));
+
     if (!items.length) return;
 
     list.innerHTML = "";
-    items.slice(0, 8).forEach((text) => {
+    items.slice(0, 10).forEach((text) => {
       const li = document.createElement("li");
       li.textContent = text;
       list.appendChild(li);
     });
-  }
-
-  function formatBytes(val) {
-    if (typeof val === "string" && /[a-z]/i.test(val)) return val.trim();
-    const n = Number(val);
-    if (!Number.isFinite(n) || n <= 0) return "";
-    return (n / (1024 * 1024)).toFixed(1) + " MB";
+    card.hidden = false;
   }
 
   function applyRelease(rel) {
@@ -328,13 +485,16 @@
     if (arm64Btn) {
       arm64Btn.href = rel.arm64Url || FALLBACK_RELEASE_URL;
       const sizeTxt = formatBytes(rel.arm64Size);
-      arm64Btn.textContent = "Download arm64 APK" + (sizeTxt ? " (" + sizeTxt + ")" : "");
+      const span = arm64Btn.querySelector("span");
+      const label = "Download APK" + (sizeTxt ? " (" + sizeTxt + ")" : "");
+      if (span) span.textContent = label;
+      else arm64Btn.textContent = label;
     }
 
     if (arm32Btn) {
       arm32Btn.href = rel.arm32Url || FALLBACK_RELEASE_URL;
       const sizeTxt = formatBytes(rel.arm32Size);
-      arm32Btn.textContent = "32-bit arm32" + (sizeTxt ? " (" + sizeTxt + ")" : "");
+      arm32Btn.textContent = "arm32" + (sizeTxt ? " (" + sizeTxt + ")" : " APK");
     }
 
     if (headerDl) {
@@ -343,7 +503,7 @@
 
     const publishedEl = document.getElementById("release-date");
     if (publishedEl && rel.publishedAt) {
-      publishedEl.textContent = "Published " + formatDate(rel.publishedAt);
+      publishedEl.textContent = formatDate(rel.publishedAt);
     }
 
     const metaDateEl = document.getElementById("hero-release-date");
@@ -363,7 +523,7 @@
         if (data) applyRelease(data);
       })
       .catch(() => {
-        // Graceful fallback to static v1.4.4 metadata & GitHub Releases link
+        // Keep static v1.4.4 fallback content cleanly
       });
   }
 })();

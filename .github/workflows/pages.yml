@@ -96,7 +96,12 @@ jobs:
                       return a
               return None
 
-          def parse_notes_from_body(body: str) -> list[str]:
+          def clean_bullet(text: str) -> str:
+              text = re.sub(r"\*\*(.+?)\*\*", r"\1", text)
+              text = text.replace("`", "")
+              return text.strip()[:400]
+
+          def parse_notes_from_body(body: str, limit: int = 8) -> list[str]:
               notes: list[str] = []
               for raw in (body or "").splitlines():
                   ln = raw.strip()
@@ -107,10 +112,31 @@ jobs:
                       continue
                   m = re.match(r"^[-*]\s+(.*)$", ln)
                   if m:
-                      text = re.sub(r"\*\*(.+?)\*\*", r"\1", m.group(1)).strip()
+                      text = clean_bullet(m.group(1))
                       if text:
-                          notes.append(text[:400])
-                  if len(notes) >= 8:
+                          notes.append(text)
+                  if len(notes) >= limit:
+                      break
+              return notes
+
+          def parse_notes_from_changelog(target_ver: str, limit: int = 16) -> list[str]:
+              cl_path = Path("CHANGELOG.md")
+              if not cl_path.exists():
+                  return []
+              cl = cl_path.read_text(encoding="utf-8")
+              pattern = rf"(?m)^## \[{re.escape(target_ver)}\][^\n]*\n(.*?)(?=\n---|\n## \[|\Z)"
+              m_sec = re.search(pattern, cl, flags=re.S)
+              if not m_sec:
+                  return []
+              notes: list[str] = []
+              for raw in m_sec.group(1).splitlines():
+                  ln = raw.strip()
+                  m = re.match(r"^[-*]\s+(.*)$", ln)
+                  if m:
+                      text = clean_bullet(m.group(1))
+                      if text:
+                          notes.append(text)
+                  if len(notes) >= limit:
                       break
               return notes
 
@@ -165,16 +191,22 @@ jobs:
           arm64_asset = find_apk_asset(assets, "arm64")
           arm32_asset = find_apk_asset(assets, "arm32")
 
+          version = extract_version(manifest, release, arm64_asset)
+          tag = str(release.get("tag_name") or manifest.get("tag") or "latest")
           changelog = manifest.get("changelog")
-          notes = (
-              [str(item).strip()[:400] for item in changelog if str(item).strip()][:8]
-              if isinstance(changelog, list) and changelog
-              else parse_notes_from_body(str(release.get("body") or ""))
-          )
+          notes = []
+          if version == "1.4.4" or tag.strip().lstrip("vV") == "1.4.4":
+              notes = parse_notes_from_changelog("1.4.4", limit=16)
+          if not notes:
+              notes = (
+                  [clean_bullet(str(item)) for item in changelog if str(item).strip()][:8]
+                  if isinstance(changelog, list) and changelog
+                  else parse_notes_from_body(str(release.get("body") or ""))
+              )
 
           payload = {
-              "version": extract_version(manifest, release, arm64_asset),
-              "tag": str(release.get("tag_name") or manifest.get("tag") or "latest"),
+              "version": version,
+              "tag": tag,
               "publishedAt": str(release.get("published_at") or manifest.get("buildDate") or ""),
               "arm64Url": str(
                   (arm64_asset or {}).get("browser_download_url")
