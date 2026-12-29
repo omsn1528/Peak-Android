@@ -3050,7 +3050,10 @@ def storage_put(request: Request, body: dict = Body(...)):
 def storage_backup(request: Request):
     from . import storage
     _admin(request)
-    raw, fname = storage.make_backup_zip()
+    try:
+        raw, fname = storage.make_backup_zip()
+    except OSError as e:
+        raise HTTPException(500, "Could not create backup: " + safe.friendly(e, 200))
     return Response(
         content=raw,
         media_type="application/zip",
@@ -3068,13 +3071,19 @@ async def storage_restore(request: Request):
         up = form.get("file")
         if up is None or not hasattr(up, "read"):
             raise HTTPException(400, "Upload a backup ZIP in the 'file' field.")
-        raw = await up.read()
+        raw = await up.read(storage._MAX_BACKUP_BYTES + 1)
     else:
         raw = await request.body()
+    if len(raw) > storage._MAX_BACKUP_BYTES:
+        raise HTTPException(413, "That backup file is too big. The limit is 50 MB.")
     try:
         return storage.restore_backup_zip(raw)
+    except storage.BackupTooLargeError as e:
+        raise HTTPException(413, str(e))
     except ValueError as e:
         raise HTTPException(400, str(e))
+    except (RuntimeError, OSError) as e:
+        raise HTTPException(500, "Could not restore backup: " + safe.friendly(e, 200))
 
 
 @app.get("/api/apps")

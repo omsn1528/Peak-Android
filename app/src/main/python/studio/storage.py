@@ -166,43 +166,95 @@ _BACKUP_ROOT_JSON = {
     "storage.json",
     "auto_style.json",
     "scheduler.json",
+    "keep.json",
+    "vocabulary.json",
 }
-_BACKUP_EXTS = {".json", ".db", ".sqlite", ".sqlite3"}
+_BACKUP_DB_EXTS = {".db", ".sqlite", ".sqlite3"}
+_SKIP_DIRS = {"jobs", "clips", "videos", "live", "uploads", "tmp", "cache", "backups", "models", "fonts", "certs"}
+_SKIP_SUFFIXES = (".tmp", ".part", ".lock", ".bak", "-wal", "-shm", "-journal")
 _MAX_BACKUP_BYTES = 50 * 1024 * 1024
+_MAX_RESTORE_TOTAL_BYTES = 50 * 1024 * 1024
 _MAX_RESTORE_FILES = 500
+_MAX_ZIP_RATIO = 100
+_STREAM_CHUNK = 64 * 1024
+
+
+class BackupTooLargeError(ValueError):
+    """Raised when a backup ZIP or its expanded content exceeds safety limits."""
+
+
+def _is_safe_zip_member(raw_name: str) -> bool:
+    """Reject absolute paths, backslashes, drive letters, colons, traversal, null bytes, and control chars."""
+    if not raw_name or "\x00" in raw_name or "\\" in raw_name or ":" in raw_name:
+        return False
+    if any(ord(ch) < 32 for ch in raw_name):
+        return False
+    if raw_name.startswith("/"):
+        return False
+    parts = raw_name.split("/")
+    if any(p in ("", ".", "..") for p in parts):
+        return False
+    return True
 
 
 def _is_safe_rel(rel: str) -> bool:
-    if not rel or rel.startswith(("/", "\\")) or "\x00" in rel:
+    if not _is_safe_zip_member(rel):
         return False
-    norm = rel.replace("\\", "/")
-    parts = norm.split("/")
-    if any(p in ("", ".", "..") for p in parts):
+    low = rel.lower()
+    if low.endswith(_SKIP_SUFFIXES):
         return False
+    parts = rel.split("/")
     if len(parts) == 1:
-        return parts[0] in _BACKUP_ROOT_JSON or Path(parts[0]).suffix.lower() in (".db", ".sqlite", ".sqlite3")
-    if parts[0] == "users" and len(parts) in (3, 4):
-        return Path(parts[-1]).suffix.lower() == ".json"
+        name = parts[0]
+        return name in _BACKUP_ROOT_JSON or Path(name).suffix.lower() in _BACKUP_DB_EXTS
+    if parts[0] == "users":
+        if len(parts) in (3, 4):
+            return Path(parts[-1]).suffix.lower() == ".json"
+        if len(parts) == 5 and parts[2] == "creators" and parts[4] == "creator.json":
+            return True
     return False
 
 
-def _validate_sqlite_bytes(data: bytes) -> bool:
+def _validate_sqlite_file(path: Path) -> bool:
     import sqlite3
-    import tempfile
-    if not data.startswith(b"SQLite format 3\x00"):
-        return False
     try:
-        with tempfile.NamedTemporaryFile(suffix=".db", delete=True) as tf:
-            tf.write(data)
-            tf.flush()
-            conn = sqlite3.connect(tf.name)
-            try:
-                row = conn.execute("PRAGMA integrity_check").fetchone()
-                return bool(row and str(row[0]).lower() == "ok")
-            finally:
-                conn.close()
+        with path.open("rb") as f:
+            header = f.read(16)
+        if header != b"SQLite format 3\x00":
+            return False
+        conn = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
+        try:
+            row = conn.execute("PRAGMA integrity_check").fetchone()
+            return bool(row and str(row[0]).lower() == "ok")
+        finally:
+            conn.close()
     except Exception:
         return False
+
+
+def _is_temp_name(name: str) -> bool:
+    low = name.lower()
+    return low.endswith(_SKIP_SUFFIXES) or low.startswith((".", "~$"))
+
+
+def _read_zip_member_to_file(zf, info, dest: Path, remaining: int) -> int:
+    """Stream-extract a ZIP member to dest while enforcing actual decompressed byte limit."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    written = 0
+    with zf.open(info, "r") as src, dest.open("wb") as out:
+        while True:
+            chunk = src.read(_STREAM_CHUNK)
+            if not chunk:
+                break
+            written += len(chunk)
+            if written > remaining:
+                raise BackupTooLargeError("Expanded backup exceeds 50 MB safety limit.")
+            out.write(chunk)
+    try:
+        os.chmod(dest, 0o600)
+    except OSError:
+        pass
+    return written
 
 
 def make_backup_zip() -> tuple[bytes, str]:
@@ -211,179 +263,309 @@ def make_backup_zip() -> tuple[bytes, str]:
     import zipfile
     data_dir = config.DATA_DIR.resolve()
     buf = io.BytesIO()
-    included = []
+    included: list[str] = []
+    skipped_large: list[str] = []
+    total_raw = 0
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for p in sorted(data_dir.iterdir()):
-            if not p.is_file() or p.is_symlink():
-                continue
-            rel = p.name
-            if not _is_safe_rel(rel):
-                continue
-            try:
-                if p.stat().st_size > _MAX_BACKUP_BYTES:
+        if data_dir.is_dir():
+            for p in sorted(data_dir.iterdir()):
+                try:
+                    if not p.is_file() or p.is_symlink() or _is_temp_name(p.name):
+                        continue
+                    rel = p.name
+                    if not _is_safe_rel(rel):
+                        continue
+                    sz = p.stat().st_size
+                    if sz > _MAX_BACKUP_BYTES or total_raw + sz > _MAX_BACKUP_BYTES:
+                        skipped_large.append(rel)
+                        continue
+                    zf.writestr(rel, p.read_bytes())
+                    included.append(rel)
+                    total_raw += sz
+                except OSError:
                     continue
-                zf.writestr(rel, p.read_bytes())
-                included.append(rel)
-            except OSError:
-                continue
         users_dir = data_dir / "users"
         if users_dir.is_dir() and not users_dir.is_symlink():
             for root, dirs, files in os.walk(users_dir):
-                dirs[:] = [d for d in dirs if d not in ("jobs", "clips", "tmp", "cache", "backups")]
+                dirs[:] = sorted(d for d in dirs if d not in _SKIP_DIRS and not d.startswith("."))
                 for fn in sorted(files):
+                    if _is_temp_name(fn):
+                        continue
                     fp = Path(root) / fn
-                    if not fp.is_file() or fp.is_symlink():
-                        continue
                     try:
+                        if not fp.is_file() or fp.is_symlink():
+                            continue
                         rel = fp.resolve().relative_to(data_dir).as_posix()
-                    except ValueError:
-                        continue
-                    if not _is_safe_rel(rel):
-                        continue
-                    try:
-                        if fp.stat().st_size > _MAX_BACKUP_BYTES:
+                        if not _is_safe_rel(rel):
+                            continue
+                        sz = fp.stat().st_size
+                        if sz > _MAX_BACKUP_BYTES or total_raw + sz > _MAX_BACKUP_BYTES:
+                            skipped_large.append(rel)
                             continue
                         zf.writestr(rel, fp.read_bytes())
                         included.append(rel)
-                    except OSError:
+                        total_raw += sz
+                    except (OSError, ValueError):
                         continue
-        zf.writestr(
-            "_manifest.json",
-            json.dumps({"format": 1, "created_at": time.time(), "files": included}, indent=1),
-        )
+        manifest = {
+            "app": "PeakExe",
+            "format": 1,
+            "version": str(getattr(config, "RELEASE", "") or ""),
+            "created_at": time.time(),
+            "file_count": len(included),
+            "files": included,
+        }
+        if skipped_large:
+            manifest["skipped_large"] = skipped_large
+        zf.writestr("_manifest.json", json.dumps(manifest, indent=1))
     ts = time.strftime("%Y%m%d-%H%M%S", time.localtime())
     return buf.getvalue(), f"peakexe-backup-{ts}.zip"
 
 
-def restore_backup_zip(raw_bytes: bytes) -> dict:
-    """Validate and restore a backup ZIP safely: path-traversal guard, JSON/SQLite validation, backup-before-overwrite."""
-    import io
-    import zipfile
-    if not raw_bytes:
-        raise ValueError("Empty backup file.")
-    if len(raw_bytes) > _MAX_BACKUP_BYTES:
-        raise ValueError("Backup ZIP is too large (max 50 MB).")
+def _copy_file_atomic(src: Path, dst: Path) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(dst.name + ".tmp")
     try:
-        zf = zipfile.ZipFile(io.BytesIO(raw_bytes), "r")
-    except zipfile.BadZipFile:
-        raise ValueError("Invalid ZIP backup file.")
-
-    with zf:
-        infos = zf.infolist()
-        if len(infos) > _MAX_RESTORE_FILES:
-            raise ValueError("Backup ZIP contains too many files.")
-        staged: list[tuple[str, bytes]] = []
-        skipped: list[str] = []
-        total_out = 0
-        for info in infos:
-            if info.is_dir():
-                continue
-            # Reject symlinks
-            if (info.external_attr >> 16) & 0o170000 == 0o120000:
-                raise ValueError(f"Refusing symlink inside backup: {info.filename}")
-            rel = info.filename.replace("\\", "/").lstrip("/")
-            if info.filename.startswith(("/", "\\")) or ".." in info.filename.replace("\\", "/").split("/"):
-                raise ValueError(f"Unsafe path in backup: {info.filename}")
-            if rel == "_manifest.json":
-                continue
-            if not _is_safe_rel(rel):
-                skipped.append(rel)
-                continue
-            total_out += int(info.file_size or 0)
-            if total_out > _MAX_BACKUP_BYTES:
-                raise ValueError("Expanded backup exceeds 50 MB safety limit.")
-            content = zf.read(info)
-            ext = Path(rel).suffix.lower()
-            if ext == ".json":
-                try:
-                    parsed = json.loads(content.decode("utf-8"))
-                except (UnicodeDecodeError, ValueError) as e:
-                    raise ValueError(f"Invalid JSON in backup file '{rel}': {e}")
-                if not isinstance(parsed, (dict, list)):
-                    raise ValueError(f"Unexpected JSON root in '{rel}'.")
-            elif ext in (".db", ".sqlite", ".sqlite3"):
-                if not _validate_sqlite_bytes(content):
-                    raise ValueError(f"Corrupt SQLite database in backup file '{rel}'.")
-            else:
-                skipped.append(rel)
-                continue
-            staged.append((rel, content))
-
-    if not staged:
-        raise ValueError("No valid PeakExe config or database files found in backup.")
-
-    data_dir = config.DATA_DIR.resolve()
-    ts = time.strftime("%Y%m%d-%H%M%S", time.localtime())
-    safety_dir = data_dir / "backups" / f"pre-restore-{ts}"
-    safety_dir.mkdir(parents=True, exist_ok=True)
-    db_files = [rel for rel, _ in staged if Path(rel).suffix.lower() in (".db", ".sqlite", ".sqlite3")]
-    if db_files:
-        try:
-            from . import db as _db
-            _db.engine.dispose()
-        except Exception:
-            pass
-    restored: list[str] = []
-    for rel, content in staged:
-        target = (data_dir / rel).resolve()
-        if data_dir not in target.parents:
-            raise ValueError(f"Unsafe destination path: {rel}")
-        if target.is_file():
-            bk = safety_dir / rel
-            bk.parent.mkdir(parents=True, exist_ok=True)
-            try:
-                bk.write_bytes(target.read_bytes())
-            except OSError:
-                pass
-        if Path(rel).suffix.lower() in (".db", ".sqlite", ".sqlite3"):
-            for sidecar in ("-wal", "-shm", "-journal"):
-                sc_path = target.with_name(target.name + sidecar)
-                if sc_path.is_file():
-                    bk_sc = safety_dir / (rel + sidecar)
-                    bk_sc.parent.mkdir(parents=True, exist_ok=True)
-                    try:
-                        bk_sc.write_bytes(sc_path.read_bytes())
-                    except OSError:
-                        pass
-                    try:
-                        sc_path.unlink(missing_ok=True)
-                    except OSError:
-                        pass
-        target.parent.mkdir(parents=True, exist_ok=True)
-        tmp = target.with_name(target.name + ".tmp")
-        tmp.write_bytes(content)
+        with src.open("rb") as fsrc, tmp.open("wb") as fdst:
+            while True:
+                chunk = fsrc.read(_STREAM_CHUNK)
+                if not chunk:
+                    break
+                fdst.write(chunk)
         try:
             os.chmod(tmp, 0o600)
         except OSError:
             pass
-        tmp.replace(target)
-        restored.append(rel)
+        tmp.replace(dst)
+    except Exception:
+        tmp.unlink(missing_ok=True)
+        raise
 
-    # Invalidate in-memory caches and re-run forward-safe DB schema init on restored SQLite files.
+
+def restore_backup_zip(raw_bytes: bytes) -> dict:
+    """Validate and atomically restore a backup ZIP with staging, pre-restore backup, and rollback."""
+    import io
+    import shutil
+    import tempfile
+    import zipfile
+
+    if not raw_bytes:
+        raise ValueError("Empty backup file.")
+    if len(raw_bytes) > _MAX_BACKUP_BYTES:
+        raise BackupTooLargeError("Backup ZIP is too large (max 50 MB).")
     try:
-        config._kept.clear()
-    except Exception:
-        pass
+        zf = zipfile.ZipFile(io.BytesIO(raw_bytes), "r")
+    except (zipfile.BadZipFile, zipfile.LargeZipFile, OSError):
+        raise ValueError("Invalid or corrupted ZIP backup file.")
+
+    data_dir = config.DATA_DIR.resolve()
+    data_dir.mkdir(parents=True, exist_ok=True)
+    stage_parent = data_dir / "tmp"
+    stage_parent.mkdir(parents=True, exist_ok=True)
+    staging_dir = Path(tempfile.mkdtemp(prefix="peakexe-restore-", dir=str(stage_parent))).resolve()
+
     try:
-        from . import posting as _posting
-        with _posting._lock:
-            _posting._posts = []
-            _posting._loaded = False
-    except Exception:
-        pass
-    if db_files:
+        staged: list[tuple[str, Path]] = []
+        skipped: list[str] = []
+        seen_paths: set[str] = set()
+        total_out = 0
+
+        with zf:
+            infos = zf.infolist()
+            if not infos:
+                raise ValueError("Backup ZIP is empty.")
+            if len(infos) > _MAX_RESTORE_FILES:
+                raise ValueError(f"Backup ZIP contains too many entries (max {_MAX_RESTORE_FILES}).")
+
+            for info in infos:
+                raw_name = info.filename
+                if info.is_dir():
+                    # Still guard directory entry names against zip-slip / backslashes / drive letters.
+                    trimmed = raw_name.rstrip("/")
+                    if trimmed and not _is_safe_zip_member(trimmed):
+                        raise ValueError(f"Unsafe path in backup: {raw_name}")
+                    continue
+
+                # Reject encrypted entries.
+                if info.flag_bits & 0x1:
+                    raise ValueError(f"Encrypted ZIP entries are not supported: {raw_name}")
+
+                # Reject symlinks and special Unix file types (FIFO, sockets, devices).
+                mode_type = (info.external_attr >> 16) & 0o170000
+                if mode_type == 0o120000:
+                    raise ValueError(f"Refusing symlink inside backup: {raw_name}")
+                if mode_type not in (0, 0o100000):
+                    raise ValueError(f"Refusing special file inside backup: {raw_name}")
+
+                if not _is_safe_zip_member(raw_name):
+                    raise ValueError(f"Unsafe path in backup: {raw_name}")
+
+                if raw_name in seen_paths:
+                    raise ValueError(f"Duplicate file entry in backup: {raw_name}")
+                seen_paths.add(raw_name)
+
+                # Early header-based zip-bomb check.
+                hdr_size = int(info.file_size or 0)
+                comp_size = max(1, int(info.compress_size or 0))
+                if hdr_size > _MAX_RESTORE_TOTAL_BYTES:
+                    raise BackupTooLargeError("Expanded backup exceeds 50 MB safety limit.")
+                if hdr_size > 1024 * 1024 and (hdr_size / comp_size) > _MAX_ZIP_RATIO:
+                    raise BackupTooLargeError(f"Suspicious compression ratio in backup entry '{raw_name}'.")
+
+                if raw_name == "_manifest.json":
+                    m_dest = staging_dir / "_manifest.json"
+                    _read_zip_member_to_file(zf, info, m_dest, 1024 * 1024)
+                    try:
+                        manifest = json.loads(m_dest.read_text(encoding="utf-8"))
+                    except (UnicodeDecodeError, ValueError, OSError) as e:
+                        raise ValueError(f"Invalid manifest in backup: {e}")
+                    if not isinstance(manifest, dict):
+                        raise ValueError("Invalid manifest structure in backup.")
+                    continue
+
+                if not _is_safe_rel(raw_name):
+                    skipped.append(raw_name)
+                    continue
+
+                remaining = _MAX_RESTORE_TOTAL_BYTES - total_out
+                if remaining <= 0:
+                    raise BackupTooLargeError("Expanded backup exceeds 50 MB safety limit.")
+
+                staged_path = (staging_dir / raw_name).resolve()
+                if staging_dir not in staged_path.parents:
+                    raise ValueError(f"Unsafe staged path in backup: {raw_name}")
+
+                try:
+                    written = _read_zip_member_to_file(zf, info, staged_path, remaining)
+                except (zipfile.BadZipFile, RuntimeError, zlib_error()) as e:
+                    raise ValueError(f"Corrupted entry in backup '{raw_name}': {e}")
+                total_out += written
+
+                ext = staged_path.suffix.lower()
+                if ext == ".json":
+                    try:
+                        parsed = json.loads(staged_path.read_text(encoding="utf-8"))
+                    except (UnicodeDecodeError, ValueError, OSError) as e:
+                        raise ValueError(f"Invalid JSON in backup file '{raw_name}': {e}")
+                    if not isinstance(parsed, (dict, list)):
+                        raise ValueError(f"Unexpected JSON root in '{raw_name}'.")
+                elif ext in _BACKUP_DB_EXTS:
+                    if not _validate_sqlite_file(staged_path):
+                        raise ValueError(f"Corrupt SQLite database in backup file '{raw_name}'.")
+                else:
+                    staged_path.unlink(missing_ok=True)
+                    skipped.append(raw_name)
+                    continue
+
+                staged.append((raw_name, staged_path))
+
+        if not staged:
+            raise ValueError("No valid PeakExe config or database files found in backup.")
+
+        # Phase 2: Back up current state strictly before modifying anything.
+        ts = time.strftime("%Y%m%d-%H%M%S", time.localtime())
+        safety_dir = (data_dir / "backups" / f"pre-restore-{ts}").resolve()
+        safety_dir.mkdir(parents=True, exist_ok=True)
+
+        backup_records: list[tuple[str, Path, Path | None, list[tuple[Path, Path]]]] = []
+        for rel, _staged_path in staged:
+            target = (data_dir / rel).resolve()
+            if data_dir not in target.parents:
+                raise ValueError(f"Unsafe destination path: {rel}")
+            if target.exists() and (target.is_symlink() or not target.is_file()):
+                raise ValueError(f"Cannot overwrite non-regular file at '{rel}'.")
+            bk_path: Path | None = None
+            if target.is_file():
+                bk_path = (safety_dir / rel).resolve()
+                _copy_file_atomic(target, bk_path)
+            sidecar_backups: list[tuple[Path, Path]] = []
+            if target.suffix.lower() in _BACKUP_DB_EXTS:
+                for sidecar in ("-wal", "-shm", "-journal"):
+                    sc_path = target.with_name(target.name + sidecar)
+                    if sc_path.is_file() and not sc_path.is_symlink():
+                        bk_sc = (safety_dir / (rel + sidecar)).resolve()
+                        _copy_file_atomic(sc_path, bk_sc)
+                        sidecar_backups.append((sc_path, bk_sc))
+            backup_records.append((rel, target, bk_path, sidecar_backups))
+
+        # Phase 3: Swap staged files into live location with automatic rollback on any failure.
+        db_files = [rel for rel, _ in staged if Path(rel).suffix.lower() in _BACKUP_DB_EXTS]
+        if db_files:
+            try:
+                from . import db as _db
+                _db.engine.dispose()
+            except Exception:
+                pass
+
+        applied: list[tuple[Path, Path | None, list[tuple[Path, Path]]]] = []
+        restored: list[str] = []
         try:
-            from . import db as _db
-            _db.engine.dispose()
-            _db.init()
+            for (rel, staged_path), (_b_rel, target, bk_path, sidecar_backups) in zip(staged, backup_records):
+                applied.append((target, bk_path, sidecar_backups))
+                for sc_path, _bk_sc in sidecar_backups:
+                    sc_path.unlink(missing_ok=True)
+                _copy_file_atomic(staged_path, target)
+                restored.append(rel)
+        except Exception as swap_err:
+            # Roll back every touched file to its pre-restore state.
+            for target, bk_path, sidecar_backups in reversed(applied):
+                try:
+                    if bk_path is not None and bk_path.is_file():
+                        _copy_file_atomic(bk_path, target)
+                    else:
+                        target.unlink(missing_ok=True)
+                    for sc_path, bk_sc in sidecar_backups:
+                        if bk_sc.is_file():
+                            _copy_file_atomic(bk_sc, sc_path)
+                except OSError:
+                    pass
+            if db_files:
+                try:
+                    from . import db as _db
+                    _db.engine.dispose()
+                except Exception:
+                    pass
+            raise RuntimeError(
+                f"Restore failed and previous data was rolled back: {swap_err}"
+            ) from swap_err
+
+        # Invalidate in-memory caches and re-run forward-safe DB schema init on restored SQLite files.
+        try:
+            config._kept.clear()
         except Exception:
             pass
+        try:
+            from . import creators as _creators
+            _creators._mem.clear()
+        except Exception:
+            pass
+        try:
+            from . import posting as _posting
+            with _posting._lock:
+                _posting._posts = []
+                _posting._loaded = False
+        except Exception:
+            pass
+        if db_files:
+            try:
+                from . import db as _db
+                _db.engine.dispose()
+                _db.init()
+            except Exception:
+                pass
 
-    return {
-        "ok": True,
-        "restored": restored,
-        "skipped": skipped,
-        "backup": str(safety_dir.name),
-        "restart_required": True,
-        "message": "Backup restored. Please close and reopen PeakExe to reload all data cleanly.",
-    }
+        return {
+            "ok": True,
+            "restored": restored,
+            "skipped": skipped,
+            "backup": str(safety_dir.name),
+            "restart_required": True,
+            "message": "Backup restored. Please close and reopen PeakExe to reload all data cleanly.",
+        }
+    finally:
+        shutil.rmtree(staging_dir, ignore_errors=True)
+
+
+def zlib_error():
+    import zlib
+    return zlib.error

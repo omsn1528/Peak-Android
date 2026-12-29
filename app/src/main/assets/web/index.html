@@ -175,6 +175,7 @@ main{background:var(--bg);margin:8px 8px 8px 0;border-radius:var(--r-lg);height:
 .ttabs .tabbtn.on{background:var(--brand-soft);color:var(--brand-ink)}
 .ttabs .tabbtn.on .n{background:#fff}
 #actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+#actions:empty{display:none}
 #actions a.btn{text-decoration:none}
 @media (max-width:560px){#actions .btn .long{display:none}}
 @media (max-width:900px){.ttabs .tabbtn .lbl{display:none}.ttabs .tabbtn{padding:0 10px}}
@@ -315,6 +316,18 @@ label.ck input{accent-color:var(--brand);margin:0}
 #view{position:relative;z-index:1}
 .hero h2{font-size:clamp(21px,5.2vw,28px);font-weight:700;letter-spacing:-.03em;color:var(--brand-ink);line-height:1.2;text-wrap:balance}
 .hero>p{color:var(--dim);margin:8px auto 22px;max-width:520px;font-size:15px}
+.gh-star-wrap{display:flex;justify-content:center;margin:16px auto 0}
+.gh-star-cta{display:inline-flex;align-items:center;gap:10px;max-width:100%;padding:7px 13px 7px 8px;border-radius:999px;border:1px solid var(--line-2);background:var(--bg);color:var(--text);text-decoration:none;font-size:13px;line-height:1.3;transition:border-color .15s ease,background-color .15s ease,transform .15s ease}
+.gh-star-cta:hover{border-color:var(--brand);background:var(--brand-soft);transform:translateY(-1px)}
+.gh-star-cta:active{transform:none}
+.gh-star-ic{width:26px;height:26px;border-radius:999px;background:var(--muted);color:var(--brand-ink);display:grid;place-items:center;flex:none}
+.gh-star-ic svg{width:15px;height:15px}
+.gh-star-copy{display:inline-flex;align-items:center;gap:7px;min-width:0;flex-wrap:wrap;justify-content:center}
+.gh-star-title{color:var(--dim);font-weight:500}
+.gh-star-btn{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:var(--brand-soft);border:1px solid var(--brand-line);color:var(--brand-deep);font-weight:700;font-size:12px;white-space:nowrap}
+.gh-star-btn svg{width:13px;height:13px;color:var(--brand)}
+.gh-star-arrow{width:13px;height:13px;color:var(--faint);flex:none}
+@media (max-width:560px){.gh-star-wrap{margin-top:14px}.gh-star-cta{padding:6px 11px 6px 7px;gap:8px;font-size:12.5px}.gh-star-arrow{display:none}}
 .composer{max-width:760px;margin:0 auto;background:#fff;border:1px solid var(--line-2);border-radius:var(--r-lg);text-align:left;transition:background-color .15s ease,border-color .15s ease}
 .composer:has(#url:focus){border-color:#FFB27A}
 .composer.compact{max-width:none;margin-bottom:28px;background:var(--muted)}
@@ -3086,6 +3099,7 @@ const I = {
  "list": "<path d=\"M40,128a8,8,0,0,1,8-8H216a8,8,0,0,1,0,16H48A8,8,0,0,1,40,128ZM48,72H216a8,8,0,0,0,0-16H48a8,8,0,0,0,0,16ZM216,184H48a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z\"/>",
  "coins": "<path d=\"M184,89.57V84c0-25.08-37.83-44-88-44S8,58.92,8,84v40c0,20.89,26.25,37.49,64,42.46V172c0,25.08,37.83,44,88,44s88-18.92,88-44V132C248,111.3,222.58,94.81,184,89.57ZM96,56c43.82,0,72,14.54,72,28s-28.18,28-72,28S24,97.46,24,84,52.18,56,96,56ZM24,109.77C39.29,120.73,65.77,128,96,128s56.71-7.27,72-18.23V124c0,13.46-28.18,28-72,28s-72-14.54-72-28ZM160,200c-43.82,0-72-14.54-72-28v-4.29c2.65.19,5.31.29,8,.29,37.41,0,69.82-10.78,81.7-26.25C209.1,146.79,232,158.94,232,172,232,185.46,203.82,200,160,200Z\"/>",
  "github": "<path fill-rule=\"evenodd\" transform=\"scale(16)\" d=\"M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z\"/>",
+ "star": "<path d=\"M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z\"/>",
  "instagram": "<rect x=\"32\" y=\"32\" width=\"192\" height=\"192\" rx=\"56\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"18\"/><circle cx=\"128\" cy=\"128\" r=\"42\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"18\"/><circle cx=\"184\" cy=\"72\" r=\"13\"/>",
  "search": "<path d=\"M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z\"/>",
  "chat": "<path d=\"M128,24A104,104,0,0,0,36.18,176.88L24.83,210.93a16,16,0,0,0,20.24,20.24l34.05-11.35A104,104,0,1,0,128,24Zm0,192a87.87,87.87,0,0,1-44.06-11.81,8,8,0,0,0-6.54-.67L40,216,52.47,178.6a8,8,0,0,0-.66-6.54A88,88,0,1,1,128,216Zm12-88a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm-44,0a12,12,0,1,1-12-12A12,12,0,0,1,96,128Zm88,0a12,12,0,1,1-12-12A12,12,0,0,1,184,128Z\"/>",
@@ -3134,6 +3148,7 @@ const I = {
  "bell": "<path d=\"M221.8,175.94C216.25,166.38,208,139.33,208,104a80,80,0,1,0-160,0c0,35.34-8.26,62.38-13.81,71.94A16,16,0,0,0,48,200H88.81a40,40,0,0,0,78.38,0H208a16,16,0,0,0,13.8-24.06ZM128,216a24,24,0,0,1-22.62-16h45.24A24,24,0,0,1,128,216ZM48,184c7.7-13.24,16-43.92,16-80a64,64,0,1,1,128,0c0,36.05,8.28,66.73,16,80Z\"/>",
  "plug": "<path d=\"M237.66,18.34a8,8,0,0,0-11.32,0l-52.4,52.41-5.37-5.38a32.05,32.05,0,0,0-45.26,0L100,88.69l-6.34-6.35A8,8,0,0,0,82.34,93.66L88.69,100,65.37,123.31a32,32,0,0,0,0,45.26l5.38,5.37-52.41,52.4a8,8,0,0,0,11.32,11.32l52.4-52.41,5.37,5.38a32,32,0,0,0,45.26,0L156,167.31l6.34,6.35a8,8,0,0,0,11.32-11.32L167.31,156l23.32-23.31a32,32,0,0,0,0-45.26l-5.38-5.37,52.41-52.4A8,8,0,0,0,237.66,18.34Zm-116.29,161a16,16,0,0,1-22.62,0L76.69,157.25a16,16,0,0,1,0-22.62L100,111.31,144.69,156Zm57.94-57.94L156,144.69,111.31,100l23.32-23.31a16,16,0,0,1,22.62,0l22.06,22A16,16,0,0,1,179.31,121.37ZM88.57,35A8,8,0,0,1,103.43,29l8,20A8,8,0,0,1,96.57,55ZM24.57,93A8,8,0,0,1,35,88.57l20,8A8,8,0,0,1,49,111.43l-20-8A8,8,0,0,1,24.57,93ZM231.43,163a8,8,0,0,1-10.4,4.46l-20-8A8,8,0,1,1,207,144.57l20,8A8,8,0,0,1,231.43,163Zm-64,58.06A8,8,0,0,1,152.57,227l-8-20A8,8,0,0,1,159.43,201Z\"/>",
  "github": "<path fill-rule=\"evenodd\" transform=\"scale(16)\" d=\"M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z\"/>",
+ "star": "<path d=\"M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z\"/>",
  "moon": "<path d=\"M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23Z\"/>",
  "upright": "<path d=\"M200,64V168a8,8,0,0,1-16,0V83.31L69.66,197.66a8,8,0,0,1-11.32-11.32L172.69,72H88a8,8,0,0,1,0-16H192A8,8,0,0,1,200,64Z\"/>",
  "home_f": "<path d=\"M224,120v96a8,8,0,0,1-8,8H160a8,8,0,0,1-8-8V164a4,4,0,0,0-4-4H108a4,4,0,0,0-4,4v52a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V120a16,16,0,0,1,4.69-11.31l80-80a16,16,0,0,1,22.62,0l80,80A16,16,0,0,1,224,120Z\"/>",
@@ -3377,15 +3392,15 @@ function znCard(z, accs) {
     ${key}${rows}
     <div class="zn-foot"><span class="zn-nets" title="YouTube, Instagram, TikTok, X, LinkedIn and Threads">${ZN_NETS.map(([k]) => schPlat(k)).join("")}</span><a class="zbadge" href="${esc(link)}" target="_blank" rel="noopener">All-in-one social connecting via Zernio</a></div></div>`;
 }
-function appsBar() {      // one small button: the apps' icons overlapping, and how many are connected
+function appsBar() {      // one small button: the apps' icons overlapping, only shown when 0 apps are connected
   const accs = S.accounts || [], n = accs.length;
+  if (n > 0) return "";
   const shown = Object.keys(APPS_BAR);
-  for (const a of accs) if (!shown.includes(a.platform) && platOf(a.platform) && shown.length < 4) shown.push(a.platform);
   const icons = shown.map(k => {
     const [name, bg, svg] = platOf(k);
-    return `<span class="ab-logo${accs.some(a => a.platform === k) ? " on" : ""}" style="background:${bg}" title="${name}">${svg}</span>`;
+    return `<span class="ab-logo" style="background:${bg}" title="${name}">${svg}</span>`;
   }).join("");
-  return `<button class="btn appsbtn" data-act="go" data-v="settings" data-t="apps" title="Connected apps"><span class="ab-stack">${icons}</span>${n ? `${n} connected` : "Connect apps"}</button>`;
+  return `<button class="btn appsbtn" data-act="go" data-v="settings" data-t="apps" title="Connected apps"><span class="ab-stack">${icons}</span>Connect apps</button>`;
 }
 const platLogo = k => `<span class="logo" style="background:${PLAT[k].bg};color:${PLAT[k].fg}">${PLAT[k].svg}</span>`;
 const avatarUrl = (c, k) => `/api/creators/${encodeURIComponent(c.id)}/avatar?${k ? "p=" + k + "&" : ""}v=${Math.round(((k ? c.profiles?.[k] : c.profile) || {}).at || 0)}`;
@@ -4633,7 +4648,8 @@ function go(v, tab, fromHistory) {
   const view = $("#view");
   if (window._gaStop) { window._gaStop(); window._gaStop = null; }
   $("#heroSlot").innerHTML = v === "overview" ? `<section class="hero"><div class="ga-bg" id="appAscii" aria-hidden="true"></div>${updCard()}<h2>What do you want to clip today?</h2>
-      <p>Paste a link or drop in videos. You get captioned shorts back.</p><div id="add"></div></section>` : "";
+      <p>Paste a link or drop in videos. You get captioned shorts back.</p><div id="add"></div>
+      <div class="gh-star-wrap"><a class="gh-star-cta" href="https://github.com/omsn1528/PeakExe-Android/" target="_blank" rel="noopener noreferrer" data-act="dfopen" data-u="https://github.com/omsn1528/PeakExe-Android/"><span class="gh-star-ic">${ic("github")}</span><span class="gh-star-copy"><span class="gh-star-title">Like PeakExe?</span><span class="gh-star-btn">${ic("star")}<span>Star on GitHub</span></span></span><svg class="gh-star-arrow" viewBox="0 0 256 256" aria-hidden="true">${I.upright}</svg></a></div></section>` : "";
   if (v === "overview") { view.innerHTML = `<div id="homeRise"></div><div id="homeLive"></div><div id="homeCamps"></div><div id="ov"></div>`; if (typeof loadRising === "function") loadRising(); drawHomeLive(); loadHomeLive(); drawHomeCamps(); if (!S.cp.rows || Date.now() - (S.cp.at || 0) > 600000) loadCampaigns(); }
   else if (v === "library") view.innerHTML = `<div id="add"></div><div id="jobs"></div>`;
   else if (v === "settings") view.innerHTML = `<div id="sform"></div>`;
@@ -6884,18 +6900,8 @@ function drawSchedule() {
   put(box, `<div class="sch-wrap" style="display:flex;flex-direction:column;gap:16px">
     ${ytAcc ? "" : `<div class="note" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><span><b>YouTube not connected yet.</b> Connect your channel to auto-upload into slots.</span><button type="button" class="btn sm primary" data-act="go" data-v="settings" data-t="apps">${ic("plug")}Connect YouTube</button></div>`}
     <section class="card" style="padding:16px">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-        <div><h2 style="margin:0;font-size:16px">Daily YouTube Slots</h2><p class="sub" style="margin:2px 0 0">Clips with Auto-schedule enabled automatically fill these daily times.</p></div>
-        <div class="row slot-add-row" style="gap:8px;align-items:center">
-          <input type="time" id="slot_new_time" value="19:00" aria-label="New slot time" style="padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)">
-          <button type="button" class="btn sm primary" data-act="slotadd">${ic("plus")}Add slot</button>
-        </div>
-      </div>
-      ${slotRows || `<div class="empty"><b>No daily slots</b>Add at least one daily time slot above.</div>`}
-    </section>
-    <section class="card" style="padding:16px">
       <div class="sch-toolbar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-        <h2 style="margin:0;font-size:16px">YouTube Schedule (${pData.total || 0})</h2>
+        <h2 style="margin:0;font-size:16px">Platform Schedule (${pData.total || 0})</h2>
         <div class="row" style="gap:8px;flex-wrap:wrap">
           <select id="sch_filter" aria-label="Filter status">
             <option value="all" ${st.status === "all" ? "selected" : ""}>All statuses</option>
@@ -6918,6 +6924,16 @@ function drawSchedule() {
         <span class="sub">Page ${pData.page} of ${pData.pages}</span>
         <button type="button" class="btn sm ghost" data-act="schpage" data-p="${Math.min(pData.pages, pData.page + 1)}" ${pData.page >= pData.pages ? "disabled" : ""}>Next</button>
       </div>` : ""}
+    </section>
+    <section class="card" style="padding:16px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <div><h2 style="margin:0;font-size:16px">Daily YouTube Slots</h2><p class="sub" style="margin:2px 0 0">Clips with Auto-schedule enabled automatically fill these daily times.</p></div>
+        <div class="row slot-add-row" style="gap:8px;align-items:center">
+          <input type="time" id="slot_new_time" value="19:00" aria-label="New slot time" style="padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)">
+          <button type="button" class="btn sm primary" data-act="slotadd">${ic("plus")}Add slot</button>
+        </div>
+      </div>
+      ${slotRows || `<div class="empty"><b>No daily slots</b>Add at least one daily time slot above.</div>`}
     </section>
   </div>`);
 }
@@ -8789,8 +8805,10 @@ document.addEventListener("change", async e => {
     );
     if (!ok) return;
     const btn = $("#stor_restore_btn");
+    const expBtn = $("#stor_backup_btn");
     const prevHtml = btn ? btn.innerHTML : "";
-    if (btn) { btn.disabled = true; btn.textContent = "Restoring…"; }
+    if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); btn.textContent = "Restoring…"; }
+    if (expBtn) expBtn.disabled = true;
     try {
       const fd = new FormData();
       fd.append("file", f);
@@ -8816,7 +8834,8 @@ document.addEventListener("change", async e => {
     } catch (er) {
       toast(er.message || "Could not restore backup.", "bad");
     } finally {
-      if (btn) { btn.disabled = false; btn.innerHTML = prevHtml; }
+      if (btn) { btn.disabled = false; btn.removeAttribute("aria-busy"); btn.innerHTML = prevHtml; }
+      if (expBtn) expBtn.disabled = false;
     }
     return;
   }
@@ -11488,7 +11507,7 @@ document.addEventListener("click", async e => {
     if (a === "updhow") return updateHow();
     if (a === "dfopen" && d.u) {
       if (window.PeakExeAndroid?.openExternalUrl) window.PeakExeAndroid.openExternalUrl(d.u);
-      else window.open(d.u, "_blank", "noopener");
+      else window.open(d.u, "_blank", "noopener,noreferrer");
       return;
     }
     if (a === "dfscroll") {
@@ -11530,16 +11549,22 @@ document.addEventListener("click", async e => {
     }
     if (a === "storcancel") { await send("/api/storage", {cancel: true}, "PUT"); toast("Kept the current folder", "ok"); return drawSettings(); }
     if (a === "storbackup") {
+      if (b.disabled) return;
       if (window.PeakExeAndroid) {
+        const prevHtml = b.innerHTML;
+        b.disabled = true; b.setAttribute("aria-busy", "true"); b.textContent = "Starting…";
         toast("Backup download started — check Downloads/PeakExe.", "ok");
         const link = document.createElement("a");
         link.href = "/api/storage/backup";
         link.download = "";
         document.body.appendChild(link); link.click(); link.remove();
+        setTimeout(() => { b.disabled = false; b.removeAttribute("aria-busy"); b.innerHTML = prevHtml; }, 1200);
         return;
       }
       const prevHtml = b.innerHTML;
-      b.disabled = true; b.textContent = "Exporting…";
+      const resBtn = $("#stor_restore_btn");
+      b.disabled = true; b.setAttribute("aria-busy", "true"); b.textContent = "Exporting…";
+      if (resBtn) resBtn.disabled = true;
       try {
         const r = await fetch("/api/storage/backup");
         if (r.status === 401) { location.href = "/login"; return; }
@@ -11561,11 +11586,12 @@ document.addEventListener("click", async e => {
       } catch (er) {
         toast(er.message || "Could not export backup.", "bad");
       } finally {
-        b.disabled = false; b.innerHTML = prevHtml;
+        b.disabled = false; b.removeAttribute("aria-busy"); b.innerHTML = prevHtml;
+        if (resBtn) resBtn.disabled = false;
       }
       return;
     }
-    if (a === "storrestore") { $("#stor_restore_inp")?.click(); return; }
+    if (a === "storrestore") { const inp = $("#stor_restore_inp"); if (inp && !b.disabled) inp.click(); return; }
     if (a === "appsetup") { S.setupOpen = d.p && S.setupOpen !== d.p ? d.p : ""; return drawSettings(); }
     if (a === "copytext") {
       if (window.PeakExeAndroid?.copyText) window.PeakExeAndroid.copyText(d.t);
