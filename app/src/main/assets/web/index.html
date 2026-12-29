@@ -1087,7 +1087,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 .upd-card{display:inline-flex;align-items:center;gap:8px;max-width:100%;height:30px;margin:0 auto 14px;padding:0 10px 0 4px;border:1px solid var(--line);border-radius:999px;background:#fff;font:inherit;font-size:13px;color:var(--text);cursor:pointer;white-space:nowrap;transition:border-color .15s ease}
 .upd-card:hover{border-color:var(--brand)}
 .upd-card .upd-tag{flex:none;height:22px;padding:0 8px;border-radius:999px;background:var(--brand-ink);color:#fff;font-size:11px;font-weight:700;letter-spacing:.04em;display:inline-flex;align-items:center}
-.upd-card .upd-txt{overflow:hidden;text-overflow:ellipsis}
+.upd-card .upd-txt{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .upd-tag.live{background:var(--live);gap:5px}
 .appsbtn{gap:8px;padding-left:8px}
 .ab-stack{display:inline-flex}
@@ -1105,6 +1105,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 .upd-tag.tiktok{background:#000}
 .upd-tag.live i{width:6px;height:6px;border-radius:50%;background:#fff;animation:pulse 1.6s ease-in-out infinite}
 .upd-tag.soon{background:var(--brand-soft);color:var(--brand-deep);border:1px solid color-mix(in srgb,var(--brand) 30%,transparent)}
+.upd-tag.tg{background:#229ED9;color:#fff}
 .soon-card{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(135deg,#fff 0%,color-mix(in srgb,var(--muted) 75%,#fff) 100%)}
 .soon-card.full{flex-direction:column;align-items:flex-start;padding:24px 22px;gap:16px;background:#fff}
 .soon-head{display:flex;align-items:flex-start;gap:13px;min-width:0;flex:1}
@@ -4120,11 +4121,12 @@ const WN_ART = {
 const updRows = () => wnList().map(x => x.art
   ? `<div class="wn-big"><div class="wn-art ${x.art}">${WN_ART[x.art] || ""}</div><div class="wn-big-t"><h3><span class="wn-ic">${ic(x.ic)}</span>${esc(x.t)}${x.tag ? `<em>${esc(x.tag)}</em>` : ""}</h3><p>${esc(x.d)}</p></div></div>`
   : `<div class="wn-tile"><span class="wn-ic">${ic(x.ic)}</span><div><h3>${esc(x.t)}${x.tag ? `<em>${esc(x.tag)}</em>` : ""}</h3><p>${esc(x.d)}</p></div></div>`).join("");
-// the pills above the Home heading: GTA VI (coming soon), and connecting a posting account
+// the pills above the Home heading: GTA VI (coming soon), Telegram community, and connecting a posting account
 const updCard = () => {
   const ok = S.status?.open || {}, has = p => (S.accounts || []).some(a => a.platform === p);
   const pills = [];
   pills.push(`<button class="upd-card" data-act="gta"><span class="upd-tag soon">GTA VI</span><span class="upd-txt">Clip GTA streams live · Coming soon</span>${ic("arrowr")}</button>`);
+  pills.push(`<button type="button" class="upd-card" data-act="dfopen" data-u="https://t.me/om_n_15"><span class="upd-tag tg">Telegram</span><span class="upd-txt">Chat for help, errors & feedback</span>${ic("arrowr")}</button>`);
   const pf = ["instagram", "tiktok"].find(p => ok[p] && !has(p));
   if (pf) pills.push(`<button type="button" class="upd-card" data-act="oauth" data-pf="${pf}"><span class="upd-tag ${pf}">${pf === "instagram" ? "Instagram" : "TikTok"}</span><span class="upd-txt">Connect to post clips</span>${ic("arrowr")}</button>`);
   return `<div class="hero-pills">${pills.join("")}</div>`;
