@@ -33,12 +33,22 @@
 <table>
   <tr>
     <td align="center">
-      <img src="docs/screenshots/home-clips.jpg" alt="PeakExe Home and Generated Clips" width="280"><br>
+      <img src="docs/screenshots/home-clips.jpg" alt="PeakExe Home and Generated Clips" width="260"><br>
       <sub><b>All Videos &amp; Generated Clips</b> — Paste links or upload, score clips, preview &amp; post</sub>
     </td>
     <td align="center">
-      <img src="docs/screenshots/settings.jpg" alt="PeakExe Settings Dashboard" width="280"><br>
+      <img src="docs/screenshots/create-clips.jpg" alt="PeakExe Clip Creation and Style Picker" width="260"><br>
+      <sub><b>Make Clips &amp; Style Picker</b> — Clip count, duration, score threshold &amp; Auto style</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="docs/screenshots/settings.jpg" alt="PeakExe Settings Dashboard" width="260"><br>
       <sub><b>Settings</b> — AI keys, Connected Apps, Auto Style, Storage, Diagnostics &amp; Updates</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/connected-apps.jpg" alt="PeakExe Connected Apps and Zernio" width="260"><br>
+      <sub><b>Connected Apps</b> — One-key Zernio publishing or direct OAuth per platform</sub>
     </td>
   </tr>
 </table>
