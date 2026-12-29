@@ -95,24 +95,24 @@
   /* ── Auto-Animated 4-Screenshot Hero Phone Showcase ───────────── */
   const HERO_SLIDES = [
     {
-      kicker: "01 / 04 · Live Preview",
-      title: "Home & Clips",
-      desc: "4-step live job cards, bottom-sheet previews & one-tap export",
+      kicker: "01 / 04",
+      title: "Home & Viral Clips",
+      desc: "Browse generated reels, check quick status, and launch new jobs cleanly.",
     },
     {
-      kicker: "02 / 04 · Composer 2.0",
-      title: "Make Clips",
-      desc: "Auto Style, 1.1x Clip Speed, Hinglish captions & 28 CC0 SFX",
+      kicker: "02 / 04",
+      title: "Composer 2.0",
+      desc: "Auto Style, 1.1x speed pass, Hinglish captions & 28 CC0 SFX.",
     },
     {
-      kicker: "03 / 04 · 6 Platforms",
+      kicker: "03 / 04",
       title: "Connected Apps",
-      desc: "Zernio 1-key or direct OAuth + Instagram Paste code URL",
+      desc: "Mobile-first cards for 7 social apps with Instagram Paste code URL.",
     },
     {
-      kicker: "04 / 04 · Local Control",
-      title: "Settings",
-      desc: "BYO AI keys, Groq Whisper, hardware speed & safe OTA updates",
+      kicker: "04 / 04",
+      title: "Settings & Memory",
+      desc: "BYO AI keys, Groq Whisper, scroll restore & safe OTA updates.",
     },
   ];
 
@@ -144,8 +144,16 @@
     const meta = HERO_SLIDES[activeSlide];
 
     slideEls.forEach((img, i) => {
+      if (i === activeSlide && img.loading === "lazy") {
+        img.loading = "eager";
+      }
       img.classList.toggle("is-active", i === activeSlide);
     });
+    // Warm up next slide so crossfade never flashes blank
+    const nextSlide = slideEls[(activeSlide + 1) % total];
+    if (nextSlide && nextSlide.loading === "lazy") {
+      nextSlide.loading = "eager";
+    }
 
     pillEls.forEach((pill, i) => {
       const active = i === activeSlide;
