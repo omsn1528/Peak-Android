@@ -72,9 +72,12 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # that was refused is skipped for a few minutes. Only when every way is refused is the link turned away, with a
 # clear message. Saved YouTube cookies (Settings, Connected apps) are sent on every way.
 YT_PAUSE = 30
+YT_ROUTE_REFUSED_PAUSE = 180
 _yt_refused_until = 0.0
 _ROUTE_REFUSED: dict = {}           # route name -> refused until
 _ROUTE_LAST_FILE = config.DATA_DIR / "yt_route_last.txt"
+_ROUTE_TLS = __import__("threading").local()
+_DEFAULT_UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 
 
 def _load_route_last() -> str:
@@ -96,19 +99,41 @@ def _save_route_last(name: str) -> None:
         pass
 
 
+def _clear_route_last(name: str) -> None:
+    global _ROUTE_LAST
+    if not name or _ROUTE_LAST != name:
+        return
+    _ROUTE_LAST = ""
+    try:
+        _ROUTE_LAST_FILE.unlink(missing_ok=True)
+    except Exception:
+        pass
+
+
 _ROUTE_LAST = _load_route_last()      # the last route that worked: tried first next time
 
 
 def _routes() -> list:
     if android_bridge.is_android():
-        # Try JS-free clients first on Android (no JS runtime bundled) before web/default clients.
-        out = [
-            ("android_vr", {"cookiefile": None, "extractor_args": {"youtube": {"player_client": ["android_vr"]}}}),
-            ("ios", {"cookiefile": None, "extractor_args": {"youtube": {"player_client": ["ios"]}}}),
-            ("tv_simply", {"extractor_args": {"youtube": {"player_client": ["tv_simply"]}}}),
-            ("direct", {}),
-            ("web_embedded", {"extractor_args": {"youtube": {"player_client": ["web_embedded", "default"]}}}),
-        ]
+        has_cookies = config.YT_COOKIES.is_file()
+        if has_cookies:
+            # Cookies are the strongest zero-sidecar workaround; try cookie-bearing routes before cookie-stripped ones.
+            out = [
+                ("direct", {}),
+                ("web_embedded", {"extractor_args": {"youtube": {"player_client": ["web_embedded", "default"]}}}),
+                ("android_vr", {"cookiefile": None, "extractor_args": {"youtube": {"player_client": ["android_vr"]}}}),
+                ("ios", {"cookiefile": None, "extractor_args": {"youtube": {"player_client": ["ios"]}}}),
+                ("tv_simply", {"extractor_args": {"youtube": {"player_client": ["tv_simply"]}}}),
+            ]
+        else:
+            # Try JS-free clients first on Android (no JS runtime bundled) before web/default clients.
+            out = [
+                ("android_vr", {"cookiefile": None, "extractor_args": {"youtube": {"player_client": ["android_vr"]}}}),
+                ("ios", {"cookiefile": None, "extractor_args": {"youtube": {"player_client": ["ios"]}}}),
+                ("tv_simply", {"extractor_args": {"youtube": {"player_client": ["tv_simply"]}}}),
+                ("direct", {}),
+                ("web_embedded", {"extractor_args": {"youtube": {"player_client": ["web_embedded", "default"]}}}),
+            ]
     else:
         out = [
             ("android_vr", {"extractor_args": {"youtube": {"player_client": ["android_vr"]}}}),
@@ -141,11 +166,13 @@ def _yt(url, work):
         if _ROUTE_REFUSED.get(name, 0) > now:
             continue
         tried += 1
+        _ROUTE_TLS.po_token_hit = False
         try:
             try:
                 got = work(extra)
             except Exception as e:  # noqa: BLE001 - one refused download is often a hiccup: once more, on fresh links
                 err_s = str(e)
+                po_hit = bool(getattr(_ROUTE_TLS, "po_token_hit", False)) or bool(_PO_TOKEN_ERR.search(err_s))
                 if _OFFLINE_OR_DNS.search(err_s):
                     time.sleep(2)
                     try:
@@ -155,7 +182,7 @@ def _yt(url, work):
                             pxlog.log("warn", "download", f"yt_route_{name}", "offline_dns", error_msg=str(e2)[:160])
                             raise RuntimeError(NET_OFFLINE) from e2
                         raise
-                elif not _DATA_REFUSED.search(err_s) or _BOT_CHECK.search(err_s) or "403" in err_s:
+                elif po_hit or not _DATA_REFUSED.search(err_s) or _BOT_CHECK.search(err_s) or "403" in err_s:
                     raise
                 else:
                     time.sleep(2)
@@ -164,21 +191,26 @@ def _yt(url, work):
         except Exception as e:  # noqa: BLE001
             last_err = e
             msg = str(e)
+            po_hit = bool(getattr(_ROUTE_TLS, "po_token_hit", False)) or bool(_PO_TOKEN_ERR.search(msg))
             if msg == NET_OFFLINE or _OFFLINE_OR_DNS.search(msg):
                 raise RuntimeError(NET_OFFLINE) from e
             if _NO_PICTURE.search(msg) or _DRM_PROTECTED.search(msg):
                 missing = missing or e
+                _clear_route_last(name)
                 if _DRM_PROTECTED.search(msg):
                     drm_hits += 1
                     pxlog.log("warn", "download", f"yt_route_{name}", "drm_protected", error_msg=_scrub_urls(msg)[:160])
                     if drm_hits >= 2:
                         raise missing
                     continue
+                _ROUTE_REFUSED[name] = time.time() + (YT_ROUTE_REFUSED_PAUSE if po_hit else max(YT_PAUSE, 120))
                 pxlog.log("warn", "download", f"yt_route_{name}", "retry_next", error_msg=_scrub_urls(msg)[:160])
                 continue
-            if _BOT_CHECK.search(msg) or _DATA_REFUSED.search(msg) or _RELOAD_OR_CHALLENGE.search(msg) or (extra.get("proxy") and _PROXY_DOWN.search(msg)):
-                _ROUTE_REFUSED[name] = time.time() + YT_PAUSE
-                pxlog.log("warn", "download", f"yt_route_{name}", "retry_next", error_msg=msg[:160])
+            if po_hit or _BOT_CHECK.search(msg) or _DATA_REFUSED.search(msg) or _RELOAD_OR_CHALLENGE.search(msg) or (extra.get("proxy") and _PROXY_DOWN.search(msg)):
+                _clear_route_last(name)
+                is_hard_block = po_hit or _BOT_CHECK.search(msg) or _RELOAD_OR_CHALLENGE.search(msg) or ("403" in msg)
+                _ROUTE_REFUSED[name] = time.time() + (YT_ROUTE_REFUSED_PAUSE if is_hard_block else YT_PAUSE)
+                pxlog.log("warn", "download", f"yt_route_{name}", "retry_next", error_msg=_scrub_urls(msg)[:160])
                 continue
             raise
         _save_route_last(name)
@@ -202,6 +234,7 @@ _OFFLINE_OR_DNS = re.compile(
     re.I,
 )
 _NO_PICTURE = re.compile(r"Requested format is not available|Only images are available|No video formats found", re.I)
+_PO_TOKEN_ERR = re.compile(r"gvs po token|po token|po_token", re.I)
 _DRM_PROTECTED = re.compile(r"DRM protected|drm_protected", re.I)
 _BOT_CHECK = re.compile(r"not a bot|confirm you.?re not|sign in to confirm(?! your age)", re.I)
 _RELOAD_OR_CHALLENGE = re.compile(
@@ -291,6 +324,8 @@ class _YdlLogger:
         s = _scrub_urls(str(m or "")).strip()
         if not s:
             return
+        if _PO_TOKEN_ERR.search(s):
+            _ROUTE_TLS.po_token_hit = True
         for key in (
             "No supported JavaScript runtime could be found",
             "writing DASH m4a",
@@ -665,9 +700,9 @@ def save_thumb(job_dir: Path, url: str = "", video: Path = None) -> bool:
 
 def _ffmpeg_headers_args(headers: dict | None, *, is_hls: bool = False) -> list[str]:
     """Build ffmpeg HTTP header + reconnect flags so googlevideo CDN accepts direct seeks."""
-    args = ["-rw_timeout", "15000000"]
+    args = ["-rw_timeout", "20000000"]
     if not is_hls:
-        args += ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"]
+        args += ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "2"]
     if not isinstance(headers, dict) or not headers:
         return args
     ua = ""
@@ -698,7 +733,7 @@ def _local_http_proxy(streams: dict[str, tuple[str, dict]]):
 
     @contextlib.contextmanager
     def _cm():
-        client = httpx.Client(follow_redirects=True, timeout=httpx.Timeout(30.0, connect=10.0))
+        client = httpx.Client(follow_redirects=True, timeout=httpx.Timeout(20.0, connect=8.0, read=15.0))
 
         class _ProxyHandler(http.server.BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
@@ -720,34 +755,46 @@ def _local_http_proxy(streams: dict[str, tuple[str, dict]]):
                     for k, v in (base_hdrs or {}).items()
                     if v is not None and str(k).lower() not in ("host", "connection", "accept-encoding")
                 }
+                req_hdrs.setdefault("User-Agent", _DEFAULT_UA)
                 req_hdrs["Accept-Encoding"] = "identity"
                 for hname in ("Range", "If-Range"):
                     val = self.headers.get(hname)
                     if val:
                         req_hdrs[hname] = val
-                try:
-                    method = "GET" if send_body else "HEAD"
-                    with client.stream(method, target_url, headers=req_hdrs) as resp:
-                        self.send_response(resp.status_code)
-                        for hk in ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"):
-                            hv = resp.headers.get(hk)
-                            if hv:
-                                self.send_header(hk, hv)
-                        self.send_header("Connection", "close")
-                        self.end_headers()
-                        if send_body:
-                            for chunk in resp.iter_bytes(65536):
-                                if chunk:
-                                    self.wfile.write(chunk)
-                except (BrokenPipeError, ConnectionResetError):
-                    pass
-                except Exception:
+                method = "GET" if send_body else "HEAD"
+                for attempt in (1, 2):
                     try:
-                        self.send_response(502)
-                        self.send_header("Content-Length", "0")
-                        self.end_headers()
+                        with client.stream(method, target_url, headers=req_hdrs) as resp:
+                            if resp.status_code >= 500 and attempt == 1:
+                                time.sleep(0.4)
+                                continue
+                            self.send_response(resp.status_code)
+                            for hk in ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"):
+                                hv = resp.headers.get(hk)
+                                if hv:
+                                    self.send_header(hk, hv)
+                            self.send_header("Connection", "close")
+                            self.end_headers()
+                            if send_body:
+                                for chunk in resp.iter_bytes(65536):
+                                    if chunk:
+                                        self.wfile.write(chunk)
+                            return
+                    except (BrokenPipeError, ConnectionResetError):
+                        return
+                    except httpx.TransportError:
+                        if attempt == 1:
+                            time.sleep(0.4)
+                            continue
+                        break
                     except Exception:
-                        pass
+                        break
+                try:
+                    self.send_response(502)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                except Exception:
+                    pass
 
             def do_GET(self):
                 self._handle(True)
@@ -789,7 +836,7 @@ def _extract_streams(url: str, height: int = 720) -> tuple[str, str, dict, dict]
         f"bv*[height<={h}][vcodec^=avc1]+ba[ext=m4a][abr<=128]"
         f"/bv*[height<={h}][vcodec^=avc1]+ba[ext=m4a]"
         f"/bv*[height<={h}]+ba"
-        f"/b[height<={h}][ext=mp4]/b[height<={h}]"
+        f"/b[height<={h}][ext=mp4]/b[height<={h}]/b"
     )
     def work(x):
         with _ydl({"format": fmt, "format_sort": [f"res:{h}", "vcodec:h264", "acodec:m4a"], **x}) as ydl:
@@ -1005,15 +1052,17 @@ def download_section(url: str, out_dir: Path, stem: str, start: float, end: floa
                         proxy_map = {"v": (v_url, v_hdrs)}
                         if a_url:
                             proxy_map["a"] = (a_url, a_hdrs or v_hdrs)
+                        v_ua = next((str(v) for k, v in (v_hdrs or {}).items() if str(k).lower() == "user-agent" and v), _DEFAULT_UA)
+                        a_ua = next((str(v) for k, v in (a_hdrs or v_hdrs or {}).items() if str(k).lower() == "user-agent" and v), v_ua)
                         with _local_http_proxy(proxy_map) as urls:
                             if a_url:
                                 cmd_head = ["ffmpeg", "-y", "-v", "error",
-                                            *_ffmpeg_headers_args(None, is_hls=False), "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", urls["v"],
-                                            *_ffmpeg_headers_args(None, is_hls=False), "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", urls["a"],
+                                            *_ffmpeg_headers_args({"User-Agent": v_ua}, is_hls=False), "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", urls["v"],
+                                            *_ffmpeg_headers_args({"User-Agent": a_ua}, is_hls=False), "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", urls["a"],
                                             "-map", "0:v:0", "-map", "1:a:0", "-vf", vf_str, "-af", "asetpts=PTS-STARTPTS"]
                             else:
                                 cmd_head = ["ffmpeg", "-y", "-v", "error",
-                                            *_ffmpeg_headers_args(None, is_hls=False), "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", urls["v"],
+                                            *_ffmpeg_headers_args({"User-Agent": v_ua}, is_hls=False), "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", urls["v"],
                                             "-vf", vf_str, "-af", "asetpts=PTS-STARTPTS"]
                             cmd_tail = ["-c:a", "aac", "-b:a", "128k", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(piece)]
                             try:

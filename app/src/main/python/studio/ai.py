@@ -32,7 +32,8 @@ from . import config, pxlog
 
 # name -> (label shown on the pages, address, how it is spoken to, where to get a key, an example model id)
 GEMINI_DEFAULT_MODEL = "gemini-2.5-flash-lite"
-GEMINI_FALLBACK_MODELS = ("gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash")
+GEMINI_FALLBACK_MODELS = ("gemini-2.5-flash-lite", "gemini-2.5-flash")
+_RETIRED_GEMINI_MODELS: set[str] = {"gemini-2.0-flash"}
 
 PROVIDERS = {
     "gemini": ("Gemini", "https://generativelanguage.googleapis.com/v1beta/models", "gemini", "https://aistudio.google.com/apikey", GEMINI_DEFAULT_MODEL),
@@ -527,11 +528,23 @@ def see(prompt: str, image: bytes, timeout: float | None = None) -> tuple[str, i
         tried: set[str] = set()
         cur = model
         while True:
+            cur_norm = _gem(cur).strip().lower()
             tried.add(_gem(cur))
+            if cur_norm in _RETIRED_GEMINI_MODELS:
+                fb = next_gemini_fallback(cur, tried)
+                if fb:
+                    pxlog.log("info", "ai", "gemini_see_skip_retired", "fallback",
+                              error_msg=f"retired: {_gem(cur)} -> {fb}",
+                              context={"from": _gem(cur), "to": fb})
+                    cur = fb
+                    continue
             r = _post_with_retry(f"{base_url()}/{_gem(cur)}:generateContent", json=body,
                                  headers={"x-goog-api-key": key()}, timeout=timeout or 120)
+            is_404_unavail = r.status_code == 404 and _is_model_unavailable(r.text)
+            if is_404_unavail:
+                _mark_model_retired(cur)
             should_fb = (
-                (r.status_code == 404 and _is_model_unavailable(r.text))
+                is_404_unavail
                 or r.status_code in (429, 503)
                 or (r.status_code in (400, 422) and not _is_api_key_error(r.text))
             )
@@ -594,15 +607,21 @@ def _is_model_unavailable(text: str) -> bool:
     return any(tok in low for tok in ("no longer available", "not found", "not_found", "deprecated", "retired"))
 
 
+def _mark_model_retired(model: str) -> None:
+    norm = _gem(str(model or "")).strip().lower()
+    if norm:
+        _RETIRED_GEMINI_MODELS.add(norm)
+
+
 def gemini_fallback_chain(current_model: str = "") -> list[str]:
-    """Return distinct fallback Gemini models (user-saved models() first, then GEMINI_FALLBACK_MODELS), excluding current_model."""
+    """Return distinct active fallback Gemini models (user-saved models() first, then GEMINI_FALLBACK_MODELS), excluding current_model and retired models."""
     cur_norm = _gem(current_model).strip().lower()
     seen = {cur_norm} if cur_norm else set()
     chain = []
     for raw in (*list(models() or ()), *GEMINI_FALLBACK_MODELS):
         m = _gem(str(raw or "").strip())
         norm = m.lower()
-        if not norm or norm in seen:
+        if not norm or norm in seen or norm in _RETIRED_GEMINI_MODELS:
             continue
         seen.add(norm)
         chain.append(m)
@@ -630,6 +649,16 @@ def _media_parts(images=None, audio=None) -> list:
 
 
 def _gemini(model, prompt, schema, timeout=None, temperature=0.4, images=None, audio=None, thinking="", _tried=None):
+    norm = _gem(model).strip().lower()
+    if norm in _RETIRED_GEMINI_MODELS:
+        tried = set(_tried or ())
+        tried.add(_gem(model))
+        fb = next_gemini_fallback(model, tried)
+        if fb:
+            pxlog.log("info", "ai", "gemini_skip_retired", "fallback",
+                      error_msg=f"retired: {_gem(model)} -> {fb}",
+                      context={"from": _gem(model), "to": fb})
+            return _gemini(fb, prompt, schema, timeout, temperature, images=images, audio=audio, thinking=thinking, _tried=tried)
     url = f"{base_url()}/{_gem(model)}:generateContent"
     headers = {"x-goog-api-key": key()}
     media = _media_parts(images, audio)
@@ -644,8 +673,11 @@ def _gemini(model, prompt, schema, timeout=None, temperature=0.4, images=None, a
         plain = {"contents": [{"role": "user", "parts": media + [{"text": _wrapped(prompt, schema)}]}]}
         r = _post_with_retry(url, json=plain, headers=headers, timeout=timeout or 120)
         used_plain = True
+    is_404_unavail = r.status_code == 404 and _is_model_unavailable(r.text)
+    if is_404_unavail:
+        _mark_model_retired(model)
     should_fb = (
-        (r.status_code == 404 and _is_model_unavailable(r.text))
+        is_404_unavail
         or r.status_code in (429, 503)
         or (r.status_code in (400, 422) and not _is_api_key_error(r.text))
     )
