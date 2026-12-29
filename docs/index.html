@@ -68,7 +68,7 @@
     })();
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=1.4.4c">
+  <link rel="stylesheet" href="styles.css?v=1.4.4d">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -77,8 +77,12 @@
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand" href="#top" aria-label="PeakExe Home">
-        <img class="brand-logo logo-dark-theme" src="assets/logo-light.svg" alt="PeakExe" width="112" height="25">
-        <img class="brand-logo logo-light-theme" src="assets/logo.svg" alt="PeakExe" width="112" height="25">
+        <span class="brand-logo-wrap">
+          <picture>
+            <source srcset="assets/peakexe-logo.webp" type="image/webp">
+            <img class="brand-logo" src="assets/peakexe-logo.png" alt="PeakExe" width="90" height="30" decoding="async">
+          </picture>
+        </span>
         <span class="brand-tag" data-release-version>v1.4.4</span>
       </a>
 
@@ -664,8 +668,12 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <a class="brand" href="#top" aria-label="Back to top">
-        <img class="brand-logo logo-dark-theme" src="assets/logo-light.svg" alt="PeakExe" width="108" height="24">
-        <img class="brand-logo logo-light-theme" src="assets/logo.svg" alt="PeakExe" width="108" height="24">
+        <span class="brand-logo-wrap">
+          <picture>
+            <source srcset="assets/peakexe-logo.webp" type="image/webp">
+            <img class="brand-logo" src="assets/peakexe-logo.png" alt="PeakExe" width="90" height="30" loading="lazy" decoding="async">
+          </picture>
+        </span>
       </a>
 
       <div class="footer-links">
@@ -685,6 +693,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=1.4.4c" defer></script>
+  <script src="app.js?v=1.4.4d" defer></script>
 </body>
 </html>

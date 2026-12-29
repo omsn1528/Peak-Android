@@ -234,15 +234,30 @@ code {
   min-width: 0;
 }
 
-.brand-logo {
-  height: 24px;
-  width: auto;
+.brand-logo-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 9px;
+  border-radius: 10px;
+  background: #f8f5f0;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  line-height: 0;
 }
 
-.logo-light-theme { display: none; }
-.logo-dark-theme { display: block; }
-html[data-theme="daylight"] .logo-dark-theme { display: none; }
-html[data-theme="daylight"] .logo-light-theme { display: block; }
+html[data-theme="daylight"] .brand-logo-wrap {
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.brand-logo {
+  height: 26px;
+  width: auto;
+  display: block;
+}
 
 .brand-tag {
   font-size: 0.68rem;
