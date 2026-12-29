@@ -31,15 +31,15 @@ import httpx
 from . import config, pxlog
 
 # name -> (label shown on the pages, address, how it is spoken to, where to get a key, an example model id)
-GEMINI_DEFAULT_MODEL = "gemini-3.5-flash-lite"
-GEMINI_FALLBACK_MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash")
+GEMINI_DEFAULT_MODEL = "gemini-2.5-flash-lite"
+GEMINI_FALLBACK_MODELS = ("gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash")
 
 PROVIDERS = {
     "gemini": ("Gemini", "https://generativelanguage.googleapis.com/v1beta/models", "gemini", "https://aistudio.google.com/apikey", GEMINI_DEFAULT_MODEL),
     "openai": ("OpenAI", "https://api.openai.com/v1", "openai", "https://platform.openai.com/api-keys", "gpt-4o-mini"),
     "xai": ("Grok", "https://api.x.ai/v1", "openai", "https://console.x.ai", "grok-4"),
     "groq": ("Groq", "https://api.groq.com/openai/v1", "openai", "https://console.groq.com/keys", "llama-3.3-70b-versatile"),
-    "openrouter": ("OpenRouter", "https://openrouter.ai/api/v1", "openai", "https://openrouter.ai/keys", "google/gemini-3.5-flash-lite"),
+    "openrouter": ("OpenRouter", "https://openrouter.ai/api/v1", "openai", "https://openrouter.ai/keys", "google/gemini-2.5-flash-lite"),
     "anthropic": ("Claude", "https://api.anthropic.com/v1", "anthropic", "https://console.anthropic.com", ""),
     "ollama": ("Ollama (on this machine)", "http://127.0.0.1:11434/v1", "openai", "https://ollama.com", "llama3.1"),
     "custom": ("Custom (OpenAI-compatible)", "", "openai", "", ""),
@@ -580,7 +580,7 @@ def see(prompt: str, image: bytes, timeout: float | None = None) -> tuple[str, i
 
 
 def _gem(model: str) -> str:
-    """Gemini names models "models/gemini-3.5-flash-lite"; the address already ends in /models, so only the bare id is used."""
+    """Gemini names models "models/gemini-2.5-flash-lite"; the address already ends in /models, so only the bare id is used."""
     return model.removeprefix("models/")
 
 
@@ -595,11 +595,11 @@ def _is_model_unavailable(text: str) -> bool:
 
 
 def gemini_fallback_chain(current_model: str = "") -> list[str]:
-    """Return distinct fallback Gemini models (user-configured fallbacks first, then GEMINI_FALLBACK_MODELS), excluding current_model."""
+    """Return distinct fallback Gemini models (user-saved models() first, then GEMINI_FALLBACK_MODELS), excluding current_model."""
     cur_norm = _gem(current_model).strip().lower()
     seen = {cur_norm} if cur_norm else set()
     chain = []
-    for raw in (*list(getattr(config, "AI_MODELS", ()) or ()), *GEMINI_FALLBACK_MODELS):
+    for raw in (*list(models() or ()), *GEMINI_FALLBACK_MODELS):
         m = _gem(str(raw or "").strip())
         norm = m.lower()
         if not norm or norm in seen:

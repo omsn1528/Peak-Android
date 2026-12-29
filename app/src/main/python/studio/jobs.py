@@ -228,7 +228,7 @@ def end(jid):
 DEFAULTS = {"max_clips": 6, "min_len": 15, "max_len": 60, "style": "bounce", "layout": "blur", "quality": 720,
             "range_start": None, "range_end": None, "captions": True, "hook_text": "", "description_text": "",
             "lang": "auto",                                # lang: the language spoken
-            "template": "", "cap_lang": "", "ask": "",     # ask: Tell AI. cap_lang: the captions' language
+            "template": "", "cap_lang": "rom", "ask": "",  # ask: Tell AI. cap_lang: Hinglish default
             "auto_count": False, "auto_len": False,        # left to the AI: how many clips, and how long each is
             "min_score": 0,                                # only clips scoring this or higher are made; 0 leaves it to the AI
             "clip_speed": 1.1,                             # playback speed multiplier (0.5x to 2.0x)
@@ -1465,13 +1465,20 @@ def _render_one(job, clip, words):
                         clip.update(hook=hk[:80], hook_lang=tl)
                 except Exception:  # noqa: BLE001 - the captions in the language spoken
                     pass
-            if (clip.get("trans_for") == tkey and clip.get("hook") and clip.get("hook_lang") != tl
+            if (clip.get("hook") and clip.get("hook_lang") != tl
+                    and (clip.get("trans_for") == tkey or (tl == "rom" and spoken in ("hi", "ur")))
                     and not (job.get("options") or {}).get("hook_text")):
                 try:
                     usage.set_context(job.get("creator"), job.get("title") or "")
                     clip.update(hook=brain.translate_heading(clip["hook"], tl, job.get("title") or "")[:80], hook_lang=tl)
                 except Exception:  # noqa: BLE001
                     pass
+        elif tl == "rom" and clip.get("hook") and clip.get("hook_lang") != "rom" and not (job.get("options") or {}).get("hook_text"):
+            try:
+                usage.set_context(job.get("creator"), job.get("title") or "")
+                clip.update(hook=brain.translate_heading(clip["hook"], "rom", job.get("title") or "")[:80], hook_lang="rom")
+            except Exception:  # noqa: BLE001
+                pass
         if tl in ("hi", "ur"):
             script = tl if raw and clip.get("trans_for") == span + [tl] else ""
         elif tl == "vi":

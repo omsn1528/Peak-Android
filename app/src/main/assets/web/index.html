@@ -4618,6 +4618,7 @@ function go(v, tab, fromHistory) {
     if (jid !== S.stu.jid || cid !== S.stu.cid) { S.stu.jid = jid; S.stu.cid = cid; S.stu.d = null; S.stu.sel = "video"; }
   }
   $("#app").classList.toggle("studio", v === "studio");
+  for (const id of ["#clipdlg", "#formdlg", "#schdlg", "#dlg"]) { const el = $(id); if (el?.open) el.close(); }
   if (v !== "studio") stuStop();
   S.view = v; if (tab) S.ctab = tab; else if (!v.startsWith("c:")) S.ctab = "clips";
   if (v === "settings" && tab === "templates") v = "styles";                  // old links
@@ -4675,12 +4676,12 @@ function saveUserPrefs(patch) {
 function defaultCapLang(pf) {
   const langs = Object.keys(S.status.cap_langs || {});
   if (pf.cap_lang && (!langs.length || langs.includes(pf.cap_lang))) return pf.cap_lang;
-  if (langs.includes("en")) return "en";
-  return langs[0] || "en";
+  if (langs.includes("rom")) return "rom";
+  return langs[0] || "rom";
 }
 function capLangOptions(sel) {
   const entries = Object.entries(S.status.cap_langs || {});
-  const list = entries.length ? entries : [["en", "English"]];
+  const list = entries.length ? entries : [["rom", "Hinglish (Roman Urdu / Hindi)"], ["en", "English"]];
   return list.map(([k, l]) => `<option value="${esc(k)}" ${String(k) === String(sel) ? "selected" : ""}>${esc(l)}</option>`).join("");
 }
 function tplStripHtml(defTpl) {
@@ -4720,11 +4721,10 @@ function saveAllComposerPrefs() {
   const ud = uploadDefaults();
   const speedEl = $("#o_speed");
   const spd = speedEl ? clampClipSpeed(speedEl.value) : ud.clip_speed;
-  const rem = $("#o_speed_remember") ? $("#o_speed_remember").checked : ud.remember_speed;
   const upMode = document.querySelector('input[name="o_upload_mode"]:checked')?.value || ud.mode;
   const rr = Number(document.querySelector('input[name="o_rand_range"]:checked')?.value || ud.random_range);
   const alwaysOn = $("#o_autoupload") ? $("#o_autoupload").checked : ud.always_on;
-  saveUploadDefaults(upMode, rr, alwaysOn, rem ? spd : 1.1, rem);
+  saveUploadDefaults(upMode, rr, alwaysOn, spd);
   const prev = loadUserPrefs();
   const autoCountOn = $("#o_auto_count") ? $("#o_auto_count").value !== "0" : (prev.auto_count !== false);
   const autoLenOn = $("#o_auto_len") ? $("#o_auto_len").value !== "0" : (prev.auto_len !== false);
@@ -4761,11 +4761,11 @@ function saveAllComposerPrefs() {
     tpl: $("#o_tpl")?.value || prev.tpl || "auto",
     translate_on: trOn,
     translate_captions: trOn,
-    cap_lang: $("#o_caplang")?.value || prev.cap_lang || "en",
+    cap_lang: $("#o_caplang")?.value || prev.cap_lang || "rom",
     lang: $("#o_lang")?.value || prev.lang || "auto",
     quality: $("#o_quality")?.value ? String($("#o_quality").value) : String(prev.quality || "720"),
     captions: $("#o_captions") ? $("#o_captions").checked : (prev.captions !== false),
-    clip_speed: rem ? spd : 1.1,
+    clip_speed: spd,
     always_on: alwaysOn,
     upload_mode: upMode,
     random_range: rr,
@@ -4793,8 +4793,7 @@ function drawAdd(variant) {
   const defHook = pf.hook_text ?? c?.hook_text ?? "";
   const defDesc = pf.description_text ?? c?.description_text ?? "";
   const ud = uploadDefaults();
-  const defSpeedRemember = ud.remember_speed;
-  const defSpeed = defSpeedRemember ? ud.clip_speed : 1.1;
+  const defSpeed = ud.clip_speed;
   $("#add").innerHTML = `<form class="composer ${variant === "hero" ? "big" : "compact"}" id="addform">
     <div class="composer-input">${ic("link")}<input id="url" placeholder="Paste a YouTube, Twitch or Kick video link" autocomplete="off" aria-label="Video link"></div>
     <div class="att" id="att"><div><div class="att-in" id="attIn"></div></div></div>
@@ -4864,8 +4863,7 @@ function drawAdd(variant) {
           </div></div>
           <div class="ob"><div class="ot cap-head"><span>Captions</span>
             <label><input type="checkbox" id="o_captions" data-caption-toggle ${defCaps ? "checked" : ""}>Generate captions</label></div></div>
-          <div class="ob"><div class="ot cap-head"><span>Clip speed</span>
-            <label style="font-weight:400;font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="o_speed_remember" ${defSpeedRemember ? "checked" : ""}>Remember</label></div>
+          <div class="ob"><div class="ot">Clip speed</div>
             ${stepper("o_speed", "Playback speed", defSpeed.toFixed(1), 0.5, 2.0, 0.1, "x")}</div>
           <div class="ob wide"><label class="f"><span class="ot" style="margin:0">Big text on every clip <span style="font-weight:400">(optional)</span></span>
             <input id="o_hook" maxlength="60" autocomplete="off" value="${esc(defHook)}" placeholder="Left empty, the AI writes a different one for each clip" aria-label="Big text on every clip"></label></div>
@@ -4891,26 +4889,22 @@ function clampClipSpeed(v) {
 function uploadDefaults() {
   try {
     const o = JSON.parse(localStorage.getItem(UPLOAD_DEFAULTS_KEY) || "{}");
-    const remember_speed = o.remember_speed !== false;
     return {
       mode: ["scheduling", "public", "random"].includes(o.mode) ? o.mode : "scheduling",
       random_range: Number(o.random_range) === 5 ? 5 : 3,
       always_on: o.always_on === true,
-      remember_speed,
-      clip_speed: remember_speed ? clampClipSpeed(o.clip_speed) : 1.1,
+      clip_speed: clampClipSpeed(o.clip_speed),
     };
-  } catch { return {mode: "scheduling", random_range: 3, always_on: false, remember_speed: true, clip_speed: 1.1}; }
+  } catch { return {mode: "scheduling", random_range: 3, always_on: false, clip_speed: 1.1}; }
 }
-function saveUploadDefaults(mode, random_range, always_on, clip_speed, remember_speed) {
+function saveUploadDefaults(mode, random_range, always_on, clip_speed) {
   try {
     const prev = uploadDefaults();
-    const rem = remember_speed !== undefined ? !!remember_speed : prev.remember_speed;
     localStorage.setItem(UPLOAD_DEFAULTS_KEY, JSON.stringify({
       mode: mode !== undefined ? mode : prev.mode,
       random_range: random_range !== undefined ? random_range : prev.random_range,
       always_on: always_on !== undefined ? always_on : prev.always_on,
-      remember_speed: rem,
-      clip_speed: rem ? clampClipSpeed(clip_speed !== undefined ? clip_speed : prev.clip_speed) : 1.1,
+      clip_speed: clampClipSpeed(clip_speed !== undefined ? clip_speed : prev.clip_speed),
     }));
   } catch {}
 }
@@ -4933,7 +4927,7 @@ document.addEventListener("change", e => {
     syncAutoUploadUI();
     saveAllComposerPrefs();
   }
-  if (e.target.id === "o_speed" || e.target.id === "o_speed_remember") {
+  if (e.target.id === "o_speed") {
     const inp = $("#o_speed");
     const spd = clampClipSpeed(inp ? inp.value : 1.1);
     if (inp) inp.value = spd.toFixed(1);
@@ -5198,7 +5192,7 @@ function jobOptions() {
   if ($("#o_lang")?.value) o.lang = $("#o_lang").value;
   const trOn = $("#o_translate") ? $("#o_translate").checked : true;
   o.translate_on = trOn;
-  o.cap_lang = trOn ? ($("#o_caplang")?.value || "en") : "";
+  o.cap_lang = trOn ? ($("#o_caplang")?.value || "rom") : "";
   if ($("#o_music_mode")) {
     o.music_mode = $("#o_music_mode").value || "off";
     o.music_track = $("#o_music_track")?.value || "";
@@ -5211,7 +5205,7 @@ function jobOptions() {
   if (rr) o.random_range = Number(rr);
   const udSpeed = uploadDefaults();
   const speedEl = $("#o_speed");
-  o.clip_speed = speedEl ? clampClipSpeed(speedEl.value) : (udSpeed.remember_speed ? udSpeed.clip_speed : 1.1);
+  o.clip_speed = speedEl ? clampClipSpeed(speedEl.value) : udSpeed.clip_speed;
   saveAllComposerPrefs();
   return o;
 }
@@ -6148,10 +6142,8 @@ function jobHtml(j) {
   const pic = tu ? `<img src="${esc(tu)}" alt="" loading="lazy">` : ic(j.source?.type === "file" ? "film" : "link");
   return `<div class="job-head"><div class="jt"><span class="jthumb">${pic}${j.duration ? `<span class="du">${fmt(j.duration)}</span>` : ""}</span><div style="min-width:0"><h3>${esc(j.title || j.source.name)}${paused ? ` <span class="pill warn">Paused</span>` : stopped ? ` <span class="pill">Stopped</span>` : ""}</h3><p class="sub">${campChip(campOf(j))}${j.video_deleted ? `<span class="pill">Video deleted · clips kept</span> ` : ""}${meta}</p></div></div>
       <div class="row" style="flex-wrap:wrap;gap:4px;justify-content:flex-end">
-        ${busy ? `<button class="btn sm" data-act="pausejob" data-j="${j.id}" title="Pause after the current step">${ic("pause")} Pause</button>
-          <button class="btn sm danger" data-act="endjob" data-j="${j.id}" title="End this task and keep clips">${ic("stop")} End</button>` : ""}
-        ${paused ? `<button class="btn sm primary" data-act="startjob" data-j="${j.id}" title="Resume from where it stopped">${ic("play")} Resume</button>
-          <button class="btn sm danger" data-act="endjob" data-j="${j.id}" title="End this task and keep clips">${ic("stop")} End</button>` : ""}
+        ${busy ? `<button class="btn sm" data-act="pausejob" data-j="${j.id}" title="Pause after the current step">${ic("pause")} Pause</button>` : ""}
+        ${paused ? `<button class="btn sm primary" data-act="startjob" data-j="${j.id}" title="Resume from where it stopped">${ic("play")} Resume</button>` : ""}
         ${stopped ? `<button class="btn sm primary" data-act="startjob" data-j="${j.id}" title="Start again from where it stopped">${ic("play")} Start</button>` : ""}
         ${busy ? "" : `
         ${vtlShows(j) ? `<button class="btn sm ghost vtl-tg${vtlS(j.id).open ? " on" : ""}" data-act="vtltoggle" data-j="${j.id}" aria-expanded="${vtlS(j.id).open}" title="Mark a part of this video and make a clip">${ic("scissors")}Clip it yourself<i class="chev"></i></button>` : ""}

@@ -1611,9 +1611,9 @@ def _fix_caption_words(words: list, title: str = "", lang: str = "") -> list:
     for w, new in zip(words, out):
         new = _CTRL.sub(" ", str(new or "")).strip()
         if roman.needs_roman(w["w"]) and new and not roman.needs_roman(new):
-            # Hindi or Urdu spelled in Roman letters. Checked against the rule-made spelling where there is one, so a
-            # translation ("lime" for चूना) is not taken for a spelling.
-            if roman.has_hindi(w["w"]) and len(new.split()) <= 2 and not _same_word(roman.to_roman(w["w"]), new):
+            # Hindi or Urdu spelled in Roman letters / English loanwords ("जियो"->"Jio", "यूज़"->"use").
+            # Allow clean AI transliterations instead of rejecting them against rule-based roman.to_roman().
+            if len(new.split()) > 2 or len(new) > max(24, len(w["w"]) * 4):
                 new = w["w"]
         elif len(new) > max(24, len(w["w"]) * 4) or not _same_word(w["w"], new):   # a rewrite, not a fix: keep what was said
             new = w["w"]

@@ -74,16 +74,40 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 YT_PAUSE = 30
 _yt_refused_until = 0.0
 _ROUTE_REFUSED: dict = {}           # route name -> refused until
-_ROUTE_LAST = ""                    # the last route that worked: tried first next time
+_ROUTE_LAST_FILE = config.DATA_DIR / "yt_route_last.txt"
+
+
+def _load_route_last() -> str:
+    try:
+        return _ROUTE_LAST_FILE.read_text(encoding="utf-8").strip()
+    except Exception:
+        return ""
+
+
+def _save_route_last(name: str) -> None:
+    global _ROUTE_LAST
+    if not name or _ROUTE_LAST == name:
+        return
+    _ROUTE_LAST = name
+    try:
+        config.DATA_DIR.mkdir(parents=True, exist_ok=True)
+        _ROUTE_LAST_FILE.write_text(name, encoding="utf-8")
+    except Exception:
+        pass
+
+
+_ROUTE_LAST = _load_route_last()      # the last route that worked: tried first next time
 
 
 def _routes() -> list:
     if android_bridge.is_android():
-        # Prioritize yt-dlp's default multi-client negotiation first, then lean fallbacks.
+        # Try JS-free clients first on Android (no JS runtime bundled) before web/default clients.
         out = [
+            ("android_vr", {"cookiefile": None, "extractor_args": {"youtube": {"player_client": ["android_vr"]}}}),
+            ("ios", {"cookiefile": None, "extractor_args": {"youtube": {"player_client": ["ios"]}}}),
+            ("tv_simply", {"extractor_args": {"youtube": {"player_client": ["tv_simply"]}}}),
             ("direct", {}),
             ("web_embedded", {"extractor_args": {"youtube": {"player_client": ["web_embedded", "default"]}}}),
-            ("ios", {"cookiefile": None, "extractor_args": {"youtube": {"player_client": ["ios"]}}}),
         ]
     else:
         out = [
@@ -135,7 +159,8 @@ def _yt(url, work):
                     raise
                 else:
                     time.sleep(2)
-                    got = work(extra)
+                    retry_extra = {**extra, "source_address": "0.0.0.0"} if _TLS_OR_EOF.search(err_s) else extra
+                    got = work(retry_extra)
         except Exception as e:  # noqa: BLE001
             last_err = e
             msg = str(e)
@@ -156,7 +181,7 @@ def _yt(url, work):
                 pxlog.log("warn", "download", f"yt_route_{name}", "retry_next", error_msg=msg[:160])
                 continue
             raise
-        _ROUTE_LAST = name
+        _save_route_last(name)
         return got
     if missing:
         raise missing
@@ -189,6 +214,10 @@ _DATA_REFUSED = re.compile(
     r"HTTP Error 403|HTTP Error 429|403: Forbidden|429: Too Many|ffmpeg exited with code 8|urlopen error|IncompleteRead"
     r"|timed out|TimeoutError|ConnectionResetError|Connection aborted|RemoteDisconnected"
     r"|NameResolutionError|Temporary failure in name resolution|Network is unreachable|SSLError|EOF occurred",
+    re.I,
+)
+_TLS_OR_EOF = re.compile(
+    r"SSLError|EOF occurred|UNEXPECTED_EOF|ConnectionResetError|Connection aborted|RemoteDisconnected",
     re.I,
 )
 
@@ -285,8 +314,22 @@ class _YdlLogger:
         pxlog.log("warn", "download", "yt_dlp", "warning", error_msg=s[:300])
     def error(self, m):
         s = _scrub_urls(str(m or "")).strip()
-        if s:
-            pxlog.log("warn", "download", "yt_dlp", "error", error_msg=s[:300])
+        if not s:
+            return
+        low = s.lower()
+        # Recoverable route-switch errors are retried by _yt(); demote to info unless all routes fail.
+        if any(tok in low for tok in (
+            "http error 403",
+            "403: forbidden",
+            "unable to download video data",
+            "requested format is not available",
+            "page needs to be reloaded",
+            "signature extraction",
+            "nsig extraction",
+        )):
+            pxlog.log("info", "download", "yt_dlp", "route_error", error_msg=s[:300])
+            return
+        pxlog.log("warn", "download", "yt_dlp", "error", error_msg=s[:300])
 
 
 def cookie_opts() -> dict:
@@ -312,9 +355,11 @@ def _ydl(opts):
         "retry_sleep": 2,
         "continuedl": True,
         "buffersize": 1024 * 64,
-        "concurrent_fragment_downloads": 2,
+        "concurrent_fragment_downloads": 1 if is_and else 2,
     }
-    if not is_and:
+    if is_and:
+        base["http_chunk_size"] = 10 * 1024 * 1024
+    else:
         base["remote_components"] = ["ejs:github"]
         base["js_runtimes"] = {"node": {}}
     return yt_dlp.YoutubeDL({**base, **cookie_opts(), **opts})
@@ -328,9 +373,11 @@ def _download_resilient(url: str, opts: dict, max_tries=None):
     for attempt in range(tries):
         cur_opts = dict(opts)
         if attempt > 0:
-            # Fall back to single-threaded sequential download to eliminate TLS socket race conditions
+            # Fall back to single-threaded sequential download (and IPv4 on TLS/EOF drops)
             cur_opts["concurrent_fragment_downloads"] = 1
             cur_opts["socket_timeout"] = 25 if is_and else 45
+            if last_exc and _TLS_OR_EOF.search(str(last_exc)):
+                cur_opts["source_address"] = "0.0.0.0"
             time.sleep(2 * attempt)
         try:
             with _youtube_guard(url), _ydl(cur_opts) as ydl:

@@ -485,6 +485,34 @@ def _find_split_sample(audio, target: int, min_pos: int, max_pos: int) -> int:
     return best_pos
 
 
+def _max_word_gap(words: list[dict], chunk_dur: float, offset_s: float = 0.0) -> float:
+    """Return the largest silent/missing gap (in seconds) within a transcribed chunk."""
+    if not words or chunk_dur < 6.0:
+        return 0.0
+    prev = offset_s
+    max_g = 0.0
+    for w in words:
+        s = float(w.get("s", prev))
+        e = float(w.get("e", s))
+        if s - prev > max_g:
+            max_g = s - prev
+        if e > prev:
+            prev = e
+    end_t = offset_s + chunk_dur
+    if end_t - prev > max_g:
+        max_g = end_t - prev
+    return max_g
+
+
+def _chunk_looks_incomplete(words: list[dict], dur: float, offset_s: float = 0.0) -> bool:
+    """True if a >=8s chunk has suspiciously few words or a large missing middle/tail gap."""
+    if dur < 8.0:
+        return False
+    if len(words) < max(3, int(dur * 0.9)):
+        return True
+    return _max_word_gap(words, dur, offset_s) > 4.5
+
+
 def transcribe(audio, on_progress=None, lang: str = DEFAULT_LANG) -> list:
     """Transcribe 16 kHz mono int16 audio array into word-level [{w, s, e}] timestamps."""
     total_samples = len(audio)
@@ -512,8 +540,24 @@ def transcribe(audio, on_progress=None, lang: str = DEFAULT_LANG) -> list:
         dur = (b - a) / 16000.0
         if gkey:
             try:
-                words.extend(_transcribe_groq(chunk, wav_data, off, dur, lang, gkey))
+                got_c = _transcribe_groq(chunk, wav_data, off, dur, lang, gkey)
                 used_groq += 1
+                # Guard against Groq silently dropping middle/tail stretches on Hindi/Hinglish speech.
+                if _chunk_looks_incomplete(got_c, dur, off) and ai.can_hear():
+                    try:
+                        g_gap = _max_word_gap(got_c, dur, off)
+                        retry_c = _transcribe_gemini(chunk, wav_data, off, dur, lang)
+                        r_gap = _max_word_gap(retry_c, dur, off)
+                        if len(retry_c) > len(got_c) or (len(retry_c) >= len(got_c) * 0.8 and r_gap + 1.5 < g_gap):
+                            pxlog.log("info", "stt", "groq_gap_retry_gemini", "fallback", api_provider="gemini",
+                                      context={"chunk": idx + 1, "groq_n": len(got_c), "gem_n": len(retry_c),
+                                               "groq_gap_s": round(g_gap, 2), "gem_gap_s": round(r_gap, 2)})
+                            got_c = retry_c
+                            used_gemini += 1
+                            used_groq = max(0, used_groq - 1)
+                    except Exception:
+                        pass
+                words.extend(got_c)
             except Exception as e:
                 pxlog.log("warn", "stt", "groq_fallback_gemini", "fallback", api_provider="gemini", error_msg=str(e)[:200])
                 got_c = _transcribe_gemini(chunk, wav_data, off, dur, lang)
@@ -522,13 +566,16 @@ def transcribe(audio, on_progress=None, lang: str = DEFAULT_LANG) -> list:
         else:
             got_c = _transcribe_gemini(chunk, wav_data, off, dur, lang)
             used_gemini += 1
-            # Chunk-density guard: if a >=8s Gemini chunk returns too few words (<0.9 words/sec), retry once.
-            if dur >= 8.0 and len(got_c) < max(3, int(dur * 0.9)):
+            # Chunk-density & gap guard: retry once if a >=8s Gemini chunk misses words or leaves a >4.5s hole.
+            if _chunk_looks_incomplete(got_c, dur, off):
                 try:
+                    g_gap = _max_word_gap(got_c, dur, off)
                     retry_c = _transcribe_gemini(chunk, wav_data, off, dur, lang)
-                    if len(retry_c) > len(got_c):
+                    r_gap = _max_word_gap(retry_c, dur, off)
+                    if len(retry_c) > len(got_c) or (len(retry_c) >= len(got_c) * 0.8 and r_gap + 1.5 < g_gap):
                         pxlog.log("info", "stt", "gemini_chunk_retry_ok", "ok",
-                                  context={"chunk": idx + 1, "before": len(got_c), "after": len(retry_c)})
+                                  context={"chunk": idx + 1, "before": len(got_c), "after": len(retry_c),
+                                           "gap_before_s": round(g_gap, 2), "gap_after_s": round(r_gap, 2)})
                         got_c = retry_c
                 except Exception:
                     pass
