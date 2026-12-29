@@ -7,7 +7,7 @@ import httpx
 
 from . import android_bridge, config, pxlog
 
-REPO = (config.env("PEAKCUT_UPDATE_REPO") or "omsn1528/Peak-Android").strip().strip("/")
+REPO = (config.env("PEAKCUT_UPDATE_REPO") or "omsn1528/PeakExe-Android").strip().strip("/")
 ON = config.env("PEAKCUT_UPDATE_CHECK", "1") != "0" and bool(re.fullmatch(r"[\w.\-]+/[\w.\-]+", REPO))
 EVERY = 900
 UA = {

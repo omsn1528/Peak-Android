@@ -11,8 +11,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/omsn1528/Peak-Android/releases/latest">
-    <img src="https://img.shields.io/github/v/release/omsn1528/Peak-Android?label=Latest%20Release&color=FF8B33&style=for-the-badge" alt="Latest Release">
+  <a href="https://github.com/omsn1528/PeakExe-Android/releases/latest">
+    <img src="https://img.shields.io/github/v/release/omsn1528/PeakExe-Android?label=Latest%20Release&color=FF8B33&style=for-the-badge" alt="Latest Release">
   </a>
   <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-0F8A57?style=for-the-badge&logo=android&logoColor=white" alt="Android 8.0+">
   <img src="https://img.shields.io/badge/Python-3.11%20%2B%20FastAPI-2A1A12?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.11 + FastAPI">
@@ -58,7 +58,7 @@
 ## Requirements
 
 - **OS:** Android 8.0+ (API 26 or higher)
-- **CPU Architecture:** **64-bit ARM (`arm64-v8a`)** *(recommended)* or **32-bit ARM (`armeabi-v7a`)** — download the matching APK from [Releases](https://github.com/omsn1528/Peak-Android/releases/latest)
+- **CPU Architecture:** **64-bit ARM (`arm64-v8a`)** *(recommended)* or **32-bit ARM (`armeabi-v7a`)** — download the matching APK from [Releases](https://github.com/omsn1528/PeakExe-Android/releases/latest)
 - **Memory & Storage:** 3 GB+ RAM recommended, ~250 MB free internal storage (87 MB APK + extracted Python/FFmpeg runtime)
 - **Permissions:** Allow **Install unknown apps** for your browser/file manager when sideloading, and set **Battery** to **Unrestricted** for background renders
 
@@ -67,7 +67,7 @@
 ## Quick Start & Usage Guide
 
 ### 1. Install & Allow Background Rendering
-1. Download and install the latest signed APK from [**Releases**](https://github.com/omsn1528/Peak-Android/releases/latest).
+1. Download and install the latest signed APK from [**Releases**](https://github.com/omsn1528/PeakExe-Android/releases/latest).
 2. Open **PeakExe** and grant **Storage / Media** and **Notification** permissions when prompted (used to save clips to `Movies/PeakExe` and show render progress).
 3. **Set Battery Optimization to Unrestricted:** Android aggressively kills background Python/FFmpeg jobs during long renders. When prompted (or in Android **App Info → Battery**), select **Unrestricted**.
    > **Tip:** PeakExe's notification includes **OPEN** and **EXIT** buttons—tap **EXIT** anytime you're done to cleanly shut down the background service and free memory.

@@ -60,7 +60,7 @@ _UPDATE = {
     "track": "signed",
     "apk_name": "PeakExe-v1.2.5-64bit-arm64-v8a.apk",
     "apk_size": 87055829,
-    "apk_url": "https://github.com/omsn1528/Peak-Android/releases/download/latest/PeakExe-v1.2.5-64bit-arm64-v8a.apk",
+    "apk_url": "https://github.com/omsn1528/PeakExe-Android/releases/download/latest/PeakExe-v1.2.5-64bit-arm64-v8a.apk",
     "notes": [
         "Smart Auto Style Director wired end-to-end",
         "Improved caption accuracy & sync",

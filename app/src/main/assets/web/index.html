@@ -3760,7 +3760,7 @@ function openUpdateModal(u = S.updCache || S.status?.update, isManual = false) {
     finishSnooze("later");
   };
   $("#dfu_gh").onclick = () => {
-    const ghUrl = u.url || "https://github.com/omsn1528/Peak-Android/releases/tag/latest";
+    const ghUrl = u.url || "https://github.com/omsn1528/PeakExe-Android/releases/tag/latest";
     if (window.PeakExeAndroid?.openExternalUrl) window.PeakExeAndroid.openExternalUrl(ghUrl);
     else window.open(ghUrl, "_blank", "noopener");
   };
