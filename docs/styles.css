@@ -583,22 +583,22 @@ html[data-theme="daylight"] .theme-dot {
 .hero-cta {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px;
   align-items: center;
   margin-bottom: 14px;
 }
 
 .hero-cta .btn-primary {
-  flex: 1 1 auto;
-  min-width: 170px;
+  flex: 1 1 100%;
+  width: 100%;
 }
 
 .hero-cta .btn-secondary,
 .hero-cta .btn-ghost {
-  flex: 1 1 0;
-  min-width: 92px;
-  padding-inline: 12px;
-  font-size: 0.84rem;
+  flex: 1 1 auto;
+  min-width: max-content;
+  padding-inline: 16px;
+  font-size: 0.85rem;
 }
 
 .release-meta {
@@ -758,26 +758,30 @@ html[data-theme="daylight"] .theme-dot {
   z-index: 2;
 }
 
-.float-chip {
+.stage-chips {
   display: none;
-  position: absolute;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.float-chip {
+  display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 8px 12px;
-  border-radius: var(--radius-md);
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
   background: var(--surface);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow-md);
-  font-size: 0.76rem;
+  box-shadow: var(--shadow-sm);
+  font-size: 0.75rem;
   font-weight: 700;
   color: var(--ink);
-  z-index: 5;
+  white-space: nowrap;
 }
-
-.float-chip-top { top: 44px; left: -26px; }
-.float-chip-bottom { bottom: 132px; right: -22px; }
 
 .chip-dot {
   width: 8px;
@@ -1567,6 +1571,9 @@ html[data-theme="daylight"] .stage-pill-track {
   .theme-label { display: inline; }
   .brand-logo { height: 26px; }
   .container { width: min(100% - 40px, var(--container)); }
+  .hero-cta .btn-primary { flex: 0 0 auto; width: auto; }
+  .hero-cta .btn-secondary,
+  .hero-cta .btn-ghost { flex: 0 0 auto; }
   .stats-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .milestones-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .footer-note { flex-direction: row; justify-content: space-between; }
@@ -1588,7 +1595,7 @@ html[data-theme="daylight"] .stage-pill-track {
 
   .phone-stage { max-width: 380px; }
   .phone-frame { width: 282px; }
-  .float-chip { display: inline-flex; }
+  .stage-chips { display: flex; }
 
   /* Turn horizontal snap carousels into clean multi-column grids on desktop */
   .snap-track {

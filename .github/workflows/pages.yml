@@ -207,7 +207,7 @@ jobs:
           payload = {
               "version": version,
               "tag": tag,
-              "publishedAt": str(release.get("published_at") or manifest.get("buildDate") or ""),
+              "publishedAt": str(manifest.get("buildDate") or release.get("published_at") or ""),
               "arm64Url": str(
                   (arm64_asset or {}).get("browser_download_url")
                   or manifest.get("signedApkUrl")

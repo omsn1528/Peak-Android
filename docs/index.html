@@ -68,7 +68,7 @@
     })();
   </script>
 
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=1.4.4b">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -170,9 +170,15 @@
             <div class="phone-glow" aria-hidden="true"></div>
 
             <div class="phone-stage" id="hero-stage" aria-roledescription="carousel" aria-label="PeakExe app screenshots">
-              <div class="float-chip float-chip-top" aria-hidden="true">
-                <span class="chip-dot emerald"></span>
-                <span>On-Device Render</span>
+              <div class="stage-chips" aria-hidden="true">
+                <div class="float-chip">
+                  <span class="chip-dot emerald"></span>
+                  <span>On-Device Render</span>
+                </div>
+                <div class="float-chip">
+                  <span class="chip-dot amber"></span>
+                  <span>Auto Style · 1.1x</span>
+                </div>
               </div>
 
               <div class="phone-frame" id="hero-phone" tabindex="0">
@@ -183,11 +189,6 @@
                   <img class="screen-slide" src="screenshots/connected-apps.jpg" alt="PeakExe Connected Apps screen with Zernio and direct OAuth cards" width="306" height="663" data-slide-index="2" loading="eager">
                   <img class="screen-slide" src="screenshots/settings.jpg" alt="PeakExe Settings dashboard with AI keys, render speed, and OTA updates" width="306" height="663" data-slide-index="3" loading="eager">
                 </div>
-              </div>
-
-              <div class="float-chip float-chip-bottom" aria-hidden="true">
-                <span class="chip-dot amber"></span>
-                <span>Auto Style · 1.1x</span>
               </div>
 
               <!-- Caption Bar + Interactive Progress Pills -->
@@ -684,6 +685,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js" defer></script>
+  <script src="app.js?v=1.4.4b" defer></script>
 </body>
 </html>
