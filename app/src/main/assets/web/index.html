@@ -867,7 +867,8 @@ img.av{object-fit:cover}
 .selck{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;cursor:pointer;flex:none;transition:background-color .15s ease}
 .selck:hover{background:var(--brand-soft)}
 .selck input{width:16px;height:16px;accent-color:var(--brand);cursor:pointer;margin:0}
-.clip.picked{border-color:var(--brand)}
+.clip[data-sel-key]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.clip.picked{border-color:var(--brand);box-shadow:0 0 0 2px rgba(255,140,66,.22)}
 #selbar{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;display:none;flex-direction:column;gap:10px;
   width:calc(100vw - 20px);max-width:560px;padding:12px;border-radius:18px;background:rgba(24,18,14,.96);color:#FFF4EA;font-size:13.5px;
   border:1px solid rgba(255,178,122,.24);box-shadow:0 12px 32px rgba(0,0,0,.42);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
@@ -4620,6 +4621,7 @@ addEventListener("popstate", e => {
 function go(v, tab, fromHistory) {
   if (v.startsWith("c:") && !S.creators.some(c => "c:" + c.id === v)) v = "overview";
   if (!v.startsWith("c:") && !(v in ROUTES)) v = "overview";
+  if (S.view !== v && S.sel?.size) S.sel.clear();
   if (S.view === "studio" && v !== "studio" && !S.stuLeaving && $("#stu .stu")) {
     S.stuLeaving = true; stuStop(); $("#stu .stu").classList.add("out");
     setTimeout(() => { go(v, tab, fromHistory); S.stuLeaving = false; }, 220);
@@ -4671,6 +4673,7 @@ function go(v, tab, fromHistory) {
   if (v === "overview") loadOverview();
 }
 function setTab(t) {
+  if (t !== "clips" && S.sel?.size) S.sel.clear();
   S.ctab = t;
   if (S.view.startsWith("c:")) remember(S.view, t, "replace");
   drawShell();
@@ -5714,7 +5717,7 @@ function clipHtml(j, c) {
     : c.status === "error" ? `<span class="making" style="animation:none;color:var(--bad);background:var(--bad-soft)">${stoppedErr ? "Paused/Stopped" : "Clip failed"}</span>`
     : `<span class="making">${j.status === "paused" ? "Video paused" : c.status === "rendering" ? "Making this clip…" : "Queued…"}</span>`;
   const key = `c:${j.id}:${c.id}`, busyClip = c.status === "queued" || c.status === "rendering";
-  return `<article class="clip ${sel().has(key) ? "picked" : ""}">
+  return `<article class="clip ${sel().has(key) ? "picked" : ""}"${busyClip ? "" : ` data-sel-key="${esc(key)}"`}>
     <button class="shot" data-act="openclip" ${a} aria-label="Open clip: ${esc(c.title || c.hook)}">${body}
       <span class="badge l ${scoreCls(c.score)}" title="${c.score ? "AI score" : "Made by hand"}">${c.score ? `Score ${c.score}` : "By hand"}</span><span class="badge r">${fmt(c.end - c.start)}</span>${clipDots(c)}</button>
     <div class="clip-body">
@@ -6193,20 +6196,58 @@ function selVisibleJobs() {
   const cid = creatorId();
   return (cid ? S.jobs.filter(j => j.creator === cid) : S.jobs).filter(j => !["queued", "running", "live"].includes(j.status));
 }
+function selVisibleClips() {
+  const out = [];
+  for (const j of selVisibleJobs()) {
+    for (const c of (j.clips || [])) {
+      if (c.status !== "queued" && c.status !== "rendering") out.push(`c:${j.id}:${c.id}`);
+    }
+  }
+  return out;
+}
+function syncSelDom() {
+  $$(".clip[data-sel-key]").forEach(card => {
+    const on = sel().has(card.dataset.selKey);
+    card.classList.toggle("picked", on);
+    const cb = card.querySelector('input[type="checkbox"][data-sel]');
+    if (cb && cb.checked !== on) cb.checked = on;
+  });
+  $$('input[type="checkbox"][data-sel^="j:"]').forEach(cb => {
+    cb.checked = sel().has(cb.dataset.sel);
+  });
+  drawSelBar();
+}
+function toggleSelKey(key) {
+  if (!key) return;
+  if (sel().has(key)) sel().delete(key);
+  else sel().add(key);
+  if (key.startsWith("j:")) {
+    (jobOf(key.slice(2))?.clips || []).forEach(c => sel().delete(`c:${key.slice(2)}:${c.id}`));
+  }
+  syncSelDom();
+}
 function drawSelBar() {
   let bar = $("#selbar");
   if (!bar) { bar = document.createElement("div"); bar.id = "selbar"; bar.setAttribute("role", "toolbar"); bar.setAttribute("aria-label", "Selected items"); document.body.append(bar); }
-  for (const k of [...sel()]) {   // forget what is no longer there
-    const p = k.split(":"), j = jobOf(p[1]);
-    if (!j || (p[0] === "c" && !j.clips.some(c => c.id === p[2]))) sel().delete(k);
+  const vis = selVisibleJobs(), visJobIds = new Set(vis.map(j => j.id));
+  const visClips = selVisibleClips(), visClipSet = new Set(visClips);
+  for (const k of [...sel()]) {   // forget what is no longer visible or selectable
+    if (k.startsWith("c:")) {
+      if (!visClipSet.has(k)) sel().delete(k);
+    } else if (k.startsWith("j:")) {
+      if (!visJobIds.has(k.slice(2))) sel().delete(k);
+    } else {
+      sel().delete(k);
+    }
   }
   const n = sel().size, dl = selClips().length, shown = $("#jobs");
   const open = n > 0 && !!shown;
   bar.classList.toggle("on", open);
   document.body.classList.toggle("has-selbar", open);
   if (!open) return;
-  const vis = selVisibleJobs();
-  const allPicked = vis.length > 0 && vis.every(j => sel().has("j:" + j.id));
+  const allPicked = visClips.length > 0
+    ? visClips.every(k => sel().has(k))
+    : (vis.length > 0 && vis.every(j => sel().has("j:" + j.id)));
   put(bar, `<div class="selbar-top">
       <b class="selbar-count">${n} selected</b>
       <button type="button" class="selbar-all" data-act="selall">${allPicked ? "Deselect all" : "Select all"}</button>
@@ -6926,13 +6967,13 @@ function drawSchedule() {
       </div>` : ""}
     </section>
     <section class="card" style="padding:16px">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-        <div><h2 style="margin:0;font-size:16px">Daily YouTube Slots</h2><p class="sub" style="margin:2px 0 0">Clips with Auto-schedule enabled automatically fill these daily times.</p></div>
+      ${(() => { const slotCount = (ov.slots || st.slots || []).length, slotsFull = slotCount >= 12; return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <div><h2 style="margin:0;font-size:16px">Daily Upload Slots <span class="sub" style="font-weight:500;font-size:13px">(${slotCount}/12)</span></h2><p class="sub" style="margin:2px 0 0">Clips with Auto-schedule enabled automatically fill these daily times.${slotsFull ? " <b>Up to 12 daily slots.</b>" : ""}</p></div>
         <div class="row slot-add-row" style="gap:8px;align-items:center">
-          <input type="time" id="slot_new_time" value="19:00" aria-label="New slot time" style="padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)">
-          <button type="button" class="btn sm primary" data-act="slotadd">${ic("plus")}Add slot</button>
+          <input type="time" id="slot_new_time" value="19:00" aria-label="New slot time" ${slotsFull ? "disabled" : ""} style="padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)">
+          <button type="button" class="btn sm primary" data-act="slotadd" ${slotsFull ? "disabled title='Up to 12 daily slots'" : ""}>${ic("plus")}Add slot</button>
         </div>
-      </div>
+      </div>`; })()}
       ${slotRows || `<div class="empty"><b>No daily slots</b>Add at least one daily time slot above.</div>`}
     </section>
   </div>`);
@@ -10882,7 +10923,7 @@ function _uiBusy() {
   if (Date.now() < _scrollingUntil) return true;
   if ($("#formdlg")?.open || $("#tpldlg")?.open || $("#schdlg")?.open) return true;
   const ae = document.activeElement;
-  if (ae && (ae.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) return true;
+  if (ae && (ae.isContentEditable || /^(TEXTAREA|SELECT)$/.test(ae.tagName) || (ae.tagName === "INPUT" && !/^(checkbox|radio|button|submit|reset)$/i.test(ae.type)))) return true;
   return false;
 }
 const _vidObs = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver(entries => {
@@ -11029,7 +11070,8 @@ document.addEventListener("change", async e => {
     const k = t.dataset.sel;
     if (t.checked) sel().add(k); else sel().delete(k);
     if (k.startsWith("j:")) (jobOf(k.slice(2))?.clips || []).forEach(c => sel().delete(`c:${k.slice(2)}:${c.id}`));   // the video covers its clips
-    return render();
+    syncSelDom();
+    return;
   }
   if (t.dataset.every !== undefined) {
     const cid = t.dataset.every; if (!cid) return toast("This recording isn't filed under a streamer.", "bad");
@@ -11045,7 +11087,52 @@ document.addEventListener("change", async e => {
   saveCreator(true);
 });
 
+let _clipLp = null, _clipLpAt = 0, _clipLpCard = null;
+function cancelClipLp() { if (_clipLp) { clearTimeout(_clipLp.timer); _clipLp = null; } }
+document.addEventListener("pointerdown", e => {
+  if (e.button && e.button !== 0) return;
+  if (e.target.closest(".selck")) return;
+  const card = e.target.closest(".clip[data-sel-key]");
+  if (!card) return;
+  cancelClipLp();
+  const id = e.pointerId, x = e.clientX, y = e.clientY, key = card.dataset.selKey;
+  _clipLp = {
+    id, x, y,
+    timer: setTimeout(() => {
+      _clipLp = null;
+      _clipLpAt = Date.now();
+      _clipLpCard = card;
+      toggleSelKey(key);
+      try { navigator.vibrate?.(15); } catch {}
+    }, 420)
+  };
+}, {passive: true});
+document.addEventListener("pointermove", e => {
+  if (!_clipLp || e.pointerId !== _clipLp.id) return;
+  if (Math.hypot(e.clientX - _clipLp.x, e.clientY - _clipLp.y) > 10) cancelClipLp();
+}, {passive: true});
+document.addEventListener("pointerup", e => { if (_clipLp && e.pointerId === _clipLp.id) cancelClipLp(); }, {passive: true});
+document.addEventListener("pointercancel", e => { if (_clipLp && e.pointerId === _clipLp.id) cancelClipLp(); }, {passive: true});
+document.addEventListener("scroll", cancelClipLp, {capture: true, passive: true});
+document.addEventListener("contextmenu", e => {
+  if (e.target.closest(".clip[data-sel-key]") && (_clipLp || Date.now() - _clipLpAt < 800)) e.preventDefault();
+});
+
 document.addEventListener("click", async e => {
+  if (Date.now() - _clipLpAt < 650 && e.target.closest(".clip") === _clipLpCard) {
+    e.preventDefault(); e.stopPropagation();
+    _clipLpAt = 0; _clipLpCard = null;
+    return;
+  }
+  if (sel().size > 0) {
+    const selCard = e.target.closest(".clip[data-sel-key]");
+    if (selCard) {
+      if (e.target.closest(".selck")) return;
+      e.preventDefault(); e.stopPropagation();
+      toggleSelKey(selCard.dataset.selKey);
+      return;
+    }
+  }
   const b = e.target.closest("[data-act]"); if (!b) return;
   const a = b.dataset.act, d = b.dataset;
   if (b.tagName === "A") e.preventDefault();
@@ -11245,13 +11332,21 @@ document.addEventListener("click", async e => {
       }
       return;
     }
-    if (a === "selclear") { sel().clear(); return render(); }
+    if (a === "selclear") { sel().clear(); syncSelDom(); return; }
     if (a === "selall") {
-      const vis = selVisibleJobs();
-      const allPicked = vis.length > 0 && vis.every(j => sel().has("j:" + j.id));
-      if (allPicked) sel().clear();
-      else vis.forEach(j => { sel().add("j:" + j.id); j.clips.forEach(c => sel().delete(`c:${j.id}:${c.id}`)); });
-      return render();
+      const visClips = selVisibleClips();
+      if (visClips.length > 0) {
+        const allPicked = visClips.every(k => sel().has(k));
+        sel().clear();
+        if (!allPicked) visClips.forEach(k => sel().add(k));
+      } else {
+        const vis = selVisibleJobs();
+        const allPicked = vis.length > 0 && vis.every(j => sel().has("j:" + j.id));
+        if (allPicked) sel().clear();
+        else vis.forEach(j => { sel().add("j:" + j.id); j.clips.forEach(c => sel().delete(`c:${j.id}:${c.id}`)); });
+      }
+      syncSelDom();
+      return;
     }
     if (a === "seldel") {
       const {jobsSel, clipsSel} = selParts();
@@ -11694,6 +11789,8 @@ document.addEventListener("click", async e => {
       return;
     }
     if (a === "slotadd") {
+      const slotCount = (ytSchState().overview?.slots || ytSchState().slots || []).length;
+      if (slotCount >= 12) return toast("Up to 12 daily slots.", "bad");
       const t = $("#slot_new_time")?.value;
       if (!t) return toast("Pick a time first.", "bad");
       try { await send("/api/slots", {time: t}); toast(`Added daily slot ${t}`, "ok"); return loadSchedule(); }

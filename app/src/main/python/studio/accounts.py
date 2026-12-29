@@ -45,10 +45,9 @@ PLATFORM_NAMES = {
 }
 ZERNIO_NAMES = {**PLATFORM_NAMES}
 
+MAX_DAILY_SLOTS = 12
 DEFAULT_SLOTS = [
     {"id": "slot_0900", "time": "09:00", "enabled": True},
-    {"id": "slot_1300", "time": "13:00", "enabled": True},
-    {"id": "slot_1800", "time": "18:00", "enabled": True},
 ]
 
 APPS = {
@@ -1400,7 +1399,11 @@ def save_settings(patch: dict) -> dict:
             except (TypeError, ValueError):
                 pass
         if "custom_slots" in patch and isinstance(patch["custom_slots"], list):
-            s["custom_slots"] = patch["custom_slots"]
+            new_slots = patch["custom_slots"]
+            existing_len = len(s.get("custom_slots") or [])
+            if len(new_slots) > MAX_DAILY_SLOTS and len(new_slots) > existing_len:
+                raise ValueError(f"You can add up to {MAX_DAILY_SLOTS} daily slots.")
+            s["custom_slots"] = new_slots
         _write("account_settings.json", s)
         return s
 

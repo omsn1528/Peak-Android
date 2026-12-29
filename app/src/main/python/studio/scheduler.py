@@ -119,8 +119,8 @@ def add_slot(time_str: str) -> List[Dict]:
     slots = get_slots()
     if any(s["time"] == norm for s in slots):
         raise ValueError(f"Slot {norm} already exists.")
-    if len(slots) >= 24:
-        raise ValueError("You can add up to 24 daily slots.")
+    if len(slots) >= accounts.MAX_DAILY_SLOTS:
+        raise ValueError(f"You can add up to {accounts.MAX_DAILY_SLOTS} daily slots.")
     slots.append({
         "id": f"slot_{secrets.token_hex(4)}",
         "time": norm,
