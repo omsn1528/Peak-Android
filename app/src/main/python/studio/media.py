@@ -75,11 +75,52 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # clear message. Saved YouTube cookies (Settings, Connected apps) are sent on every way.
 YT_PAUSE = 30
 YT_ROUTE_REFUSED_PAUSE = 180
+YT_ROUTE_PO_REFUSED_PAUSE = 900
 _yt_refused_until = 0.0
-_ROUTE_REFUSED: dict = {}           # route name -> refused until
+_ROUTE_REFUSED_FILE = config.DATA_DIR / "yt_route_refused.json"
 _ROUTE_LAST_FILE = config.DATA_DIR / "yt_route_last.txt"
 _ROUTE_TLS = __import__("threading").local()
 _DEFAULT_UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+
+
+def _load_route_refused() -> dict:
+    try:
+        raw = json.loads(_ROUTE_REFUSED_FILE.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict):
+            return {}
+        now = time.time()
+        return {str(k): float(v) for k, v in raw.items() if isinstance(v, (int, float)) and float(v) > now}
+    except Exception:
+        return {}
+
+
+def _save_route_refused() -> None:
+    try:
+        now = time.time()
+        live = {k: round(float(v), 1) for k, v in _ROUTE_REFUSED.items() if float(v) > now}
+        config.DATA_DIR.mkdir(parents=True, exist_ok=True)
+        if live:
+            _ROUTE_REFUSED_FILE.write_text(json.dumps(live), encoding="utf-8")
+        else:
+            _ROUTE_REFUSED_FILE.unlink(missing_ok=True)
+    except Exception:
+        pass
+
+
+def _mark_route_refused(name: str, pause_s: float) -> None:
+    if not name:
+        return
+    _ROUTE_REFUSED[name] = time.time() + max(0.0, float(pause_s))
+    _save_route_refused()
+
+
+def _clear_route_refused(name: str) -> None:
+    if name in _ROUTE_REFUSED:
+        _ROUTE_REFUSED.pop(name, None)
+        _save_route_refused()
+
+
+_ROUTE_REFUSED: dict = _load_route_refused()           # route name -> refused until (persisted across restarts)
 
 
 def _load_route_last() -> str:
@@ -91,6 +132,7 @@ def _load_route_last() -> str:
 
 def _save_route_last(name: str) -> None:
     global _ROUTE_LAST
+    _clear_route_refused(name)
     if not name or _ROUTE_LAST == name:
         return
     _ROUTE_LAST = name
@@ -205,13 +247,15 @@ def _yt(url, work):
                     if drm_hits >= 2:
                         raise missing
                     continue
-                _ROUTE_REFUSED[name] = time.time() + (YT_ROUTE_REFUSED_PAUSE if po_hit else max(YT_PAUSE, 120))
+                _mark_route_refused(name, YT_ROUTE_PO_REFUSED_PAUSE if po_hit else max(YT_PAUSE, 120))
                 pxlog.log("warn", "download", f"yt_route_{name}", "retry_next", error_msg=_scrub_urls(msg)[:160])
                 continue
             if po_hit or _BOT_CHECK.search(msg) or _DATA_REFUSED.search(msg) or _RELOAD_OR_CHALLENGE.search(msg) or (extra.get("proxy") and _PROXY_DOWN.search(msg)):
                 _clear_route_last(name)
-                is_hard_block = po_hit or _BOT_CHECK.search(msg) or _RELOAD_OR_CHALLENGE.search(msg) or ("403" in msg)
-                _ROUTE_REFUSED[name] = time.time() + (YT_ROUTE_REFUSED_PAUSE if is_hard_block else YT_PAUSE)
+                is_po_or_403 = po_hit or ("403" in msg)
+                is_hard_block = is_po_or_403 or _BOT_CHECK.search(msg) or _RELOAD_OR_CHALLENGE.search(msg)
+                pause = YT_ROUTE_PO_REFUSED_PAUSE if is_po_or_403 else (YT_ROUTE_REFUSED_PAUSE if is_hard_block else YT_PAUSE)
+                _mark_route_refused(name, pause)
                 pxlog.log("warn", "download", f"yt_route_{name}", "retry_next", error_msg=_scrub_urls(msg)[:160])
                 continue
             raise
@@ -1027,6 +1071,77 @@ def download(url: str, job_dir: Path, height=720) -> Path:
     return _biggest(job_dir, "source")
 
 
+def _trim_local_section(existing: Path, piece: Path, ss: float, dur: float, exact: bool = False) -> Path:
+    """Slice a local source video into `piece`. Uses fast `-c copy` when safe (`not exact`),
+    falling back cleanly to mediacodec -> libx264 -> post-input accurate seek on failure."""
+    if not exact:
+        copy_cmd = [
+            "ffmpeg", "-y", "-v", "error",
+            "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}",
+            "-i", str(existing),
+            "-map", "0:v:0", "-map", "0:a:0?",
+            "-c", "copy",
+            "-avoid_negative_ts", "make_zero",
+            "-movflags", "+faststart",
+            str(piece),
+        ]
+        try:
+            run(copy_cmd)
+            if piece.is_file() and piece.stat().st_size >= 1000:
+                pxlog.log("info", "download", "trim_stream_copy", "ok", context={"dur": round(dur, 1)})
+                return piece
+            piece.unlink(missing_ok=True)
+        except Exception as e_copy:
+            piece.unlink(missing_ok=True)
+            pxlog.log("warn", "download", "trim_copy_fallback", "fallback", error_msg=_scrub_urls(str(e_copy))[:300])
+    use_mc_trim = android_bridge.mediacodec_ok()
+    trim_mc_vcodec = ["-c:v", "h264_mediacodec", "-b:v", "4500k", "-pix_fmt", "yuv420p"]
+    trim_sw_vcodec = ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p"]
+    trim_head = ["ffmpeg", "-y", "-v", "error", "-ss", f"{ss:.2f}",
+                 "-t", f"{dur:.2f}", "-i", str(existing),
+                 "-map", "0:v:0", "-map", "0:a:0?",
+                 "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2,setpts=PTS-STARTPTS", "-af", "asetpts=PTS-STARTPTS"]
+    trim_tail = ["-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
+                 "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(piece)]
+    # Retry up to 2 times with progressive fallbacks: mediacodec -> software libx264 -> accurate-seek re-download.
+    last_err = None
+    for attempt in range(3):
+        try:
+            if attempt == 0 and use_mc_trim:
+                run([*trim_head, *trim_mc_vcodec, *trim_tail])
+            elif attempt <= 1:
+                run([*trim_head, *trim_sw_vcodec, *trim_tail])
+            else:
+                # Final retry: accurate post-input seek with safe fps/audio normalization
+                safe_cmd = [
+                    "ffmpeg", "-y", "-v", "error", "-i", str(existing),
+                    "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}",
+                    "-map", "0:v:0", "-map", "0:a:0?",
+                    "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2,setpts=PTS-STARTPTS",
+                    "-af", "asetpts=PTS-STARTPTS",
+                    *trim_sw_vcodec, *trim_tail,
+                ]
+                run(safe_cmd)
+            if piece.is_file() and piece.stat().st_size >= 1000:
+                last_err = None
+                break
+        except Exception as e_trim:
+            last_err = e_trim
+            piece.unlink(missing_ok=True)
+            if attempt == 0 and use_mc_trim:
+                pxlog.log("warn", "download", "trim_mc_fallback", "fallback", error_msg=_scrub_urls(str(e_trim))[:300])
+                android_bridge.disable_mediacodec()
+            else:
+                pxlog.log("warn", "download", "trim_retry", "retry",
+                          context={"attempt": attempt + 1}, error_msg=_scrub_urls(str(e_trim))[:300])
+                time.sleep(0.8 * (attempt + 1))
+    if last_err is not None:
+        raise last_err
+    if not piece.is_file() or piece.stat().st_size < 1000:
+        raise RuntimeError("Could not trim clip segment from video.")
+    return piece
+
+
 def download_section(url: str, out_dir: Path, stem: str, start: float, end: float, height=720, exact=False) -> Path:
     """Just one stretch of the video. On Android, tries direct HTTP seek via FFmpegBridge first (saves GBs of data),
     falling back to downloading source once at chosen quality if direct stream seek is refused."""
@@ -1097,52 +1212,7 @@ def download_section(url: str, out_dir: Path, stem: str, start: float, end: floa
                                  if p.suffix not in (".part", ".ytdl") and p.is_file() and p.stat().st_size > 10000), None)
                 if not existing:
                     existing = download(url, job_dir, height=h)
-        use_mc_trim = android_bridge.mediacodec_ok()
-        trim_mc_vcodec = ["-c:v", "h264_mediacodec", "-b:v", "4500k", "-pix_fmt", "yuv420p"]
-        trim_sw_vcodec = ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p"]
-        trim_head = ["ffmpeg", "-y", "-v", "error", "-ss", f"{ss:.2f}",
-                     "-t", f"{dur:.2f}", "-i", str(existing),
-                     "-map", "0:v:0", "-map", "0:a:0?",
-                     "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2,setpts=PTS-STARTPTS", "-af", "asetpts=PTS-STARTPTS"]
-        trim_tail = ["-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
-                     "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", str(piece)]
-        # Retry up to 2 times with progressive fallbacks: mediacodec -> software libx264 -> accurate-seek re-download.
-        last_err = None
-        for attempt in range(3):
-            try:
-                if attempt == 0 and use_mc_trim:
-                    run([*trim_head, *trim_mc_vcodec, *trim_tail])
-                elif attempt <= 1:
-                    run([*trim_head, *trim_sw_vcodec, *trim_tail])
-                else:
-                    # Final retry: accurate post-input seek with safe fps/audio normalization
-                    safe_cmd = [
-                        "ffmpeg", "-y", "-v", "error", "-i", str(existing),
-                        "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}",
-                        "-map", "0:v:0", "-map", "0:a:0?",
-                        "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2,setpts=PTS-STARTPTS",
-                        "-af", "asetpts=PTS-STARTPTS",
-                        *trim_sw_vcodec, *trim_tail,
-                    ]
-                    run(safe_cmd)
-                if piece.is_file() and piece.stat().st_size >= 1000:
-                    last_err = None
-                    break
-            except Exception as e_trim:
-                last_err = e_trim
-                piece.unlink(missing_ok=True)
-                if attempt == 0 and use_mc_trim:
-                    pxlog.log("warn", "download", "trim_mc_fallback", "fallback", error_msg=_scrub_urls(str(e_trim))[:300])
-                    android_bridge.disable_mediacodec()
-                else:
-                    pxlog.log("warn", "download", "trim_retry", "retry",
-                              context={"attempt": attempt + 1}, error_msg=_scrub_urls(str(e_trim))[:300])
-                    time.sleep(0.8 * (attempt + 1))
-        if last_err is not None:
-            raise last_err
-        if not piece.is_file() or piece.stat().st_size < 1000:
-            raise RuntimeError("Could not trim clip segment from video.")
-        return piece
+        return _trim_local_section(existing, piece, ss, dur, exact=exact)
     from yt_dlp.utils import download_range_func
     opts = {"format": _video_format(height), "merge_output_format": "mp4", "outtmpl": str(out_dir / (stem + ".%(ext)s")),
             "download_ranges": download_range_func(None, [(max(0.0, start), end)])}

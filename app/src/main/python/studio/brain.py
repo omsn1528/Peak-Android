@@ -543,7 +543,7 @@ def loud_zscore(db):
     return [(x - med) / std for x in db]
 
 
-TRIES = 3
+TRIES = 2                 # max 1 retry on the same model/endpoint
 RATE_WAIT = (20, 40)      # seconds to wait after "too many requests", when the service doesn't say how long
 BUSY_WAIT = (5, 10)       # and after the service says it is overloaded (HTTP 5xx)
 MAX_WAIT = 60             # never wait longer than this for one retry

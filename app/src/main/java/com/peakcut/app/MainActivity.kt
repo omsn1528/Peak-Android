@@ -2,6 +2,7 @@ package com.peakcut.app
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.ForegroundServiceStartNotAllowedException
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.ClipData
@@ -21,7 +22,14 @@ import android.os.Environment
 import android.os.PowerManager
 import android.provider.MediaStore
 import android.provider.Settings
+import android.system.ErrnoException
+import android.system.OsConstants
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.ViewGroup
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
 import org.json.JSONObject
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
@@ -127,30 +135,33 @@ class MainActivity : AppCompatActivity() {
             val safeName = displayName.ifBlank { "video.mp4" }.replace(Regex("[^a-zA-Z0-9._-]"), "_").takeLast(90)
             emitLocalVideoPicked(org.json.JSONObject().put("ok", false).put("loading", true).put("name", safeName))
             thread(name = "PeakExeStageVideo", isDaemon = true) {
+                var dst: File? = null
                 try {
                     val stageDir = File(cacheDir, "picked_videos").apply { mkdirs() }
-                    val dst = File(stageDir, "${System.currentTimeMillis()}_$safeName")
+                    val target = File(stageDir, "${System.currentTimeMillis()}_$safeName")
+                    dst = target
                     contentResolver.openInputStream(uri)?.use { inp ->
-                        dst.outputStream().buffered(256 * 1024).use { out -> inp.copyTo(out, 256 * 1024) }
+                        target.outputStream().buffered(256 * 1024).use { out -> inp.copyTo(out, 256 * 1024) }
                     } ?: throw RuntimeException("Could not open selected video.")
-                    if (!dst.isFile || dst.length() < 1024L) {
-                        dst.delete()
+                    if (!target.isFile || target.length() < 1024L) {
+                        target.delete()
                         throw RuntimeException("Selected video appears empty or unreadable.")
                     }
                     emitLocalVideoPicked(
                         org.json.JSONObject()
                             .put("ok", true)
-                            .put("path", dst.absolutePath)
+                            .put("path", target.absolutePath)
                             .put("name", displayName.ifBlank { safeName })
-                            .put("size", dst.length())
+                            .put("size", target.length())
                             .put("staged", true)
                     )
                 } catch (e: Exception) {
+                    try { dst?.delete() } catch (_: Exception) {}
                     android.util.Log.e("PeakExeUpload", "Stage video failed: ${e.message}", e)
                     emitLocalVideoPicked(
                         org.json.JSONObject()
                             .put("ok", false)
-                            .put("error", e.message ?: "Could not read selected video.")
+                            .put("error", formatIoError(e, "Could not read selected video."))
                     )
                 }
             }
@@ -650,7 +661,7 @@ class MainActivity : AppCompatActivity() {
                     emitUpdateProgress("cancelled", 0, 0, 0, "Download cancelled.")
                 } catch (e: Exception) {
                     tmpFile?.delete()
-                    emitUpdateProgress("error", 0, 0, 0, e.message ?: e.javaClass.simpleName)
+                    emitUpdateProgress("error", 0, 0, 0, formatIoError(e, e.javaClass.simpleName))
                 } finally {
                     updatingApk = false
                 }
@@ -675,18 +686,19 @@ class MainActivity : AppCompatActivity() {
             thread(name = "PeakExeOtaDownload", isDaemon = true) {
                 val tmpZip = File(cacheDir, "ota_patch.zip.part")
                 val otaTmp = File(filesDir, "ota_tmp")
+                var curConn: HttpURLConnection? = null
                 try {
-                    val conn = (URL(otaUrl).openConnection() as HttpURLConnection).apply {
+                    curConn = (URL(otaUrl).openConnection() as HttpURLConnection).apply {
                         connectTimeout = 15000
                         readTimeout = 30000
                         instanceFollowRedirects = false
                         setRequestProperty("User-Agent", "PeakExe-Android")
                     }
-                    var curConn = conn
                     var redirects = 0
-                    while (curConn.responseCode in 300..399 && redirects < 5) {
-                        val loc = curConn.getHeaderField("Location") ?: break
-                        curConn.disconnect()
+                    while (curConn!!.responseCode in 300..399 && redirects < 5) {
+                        val loc = curConn!!.getHeaderField("Location") ?: break
+                        curConn!!.disconnect()
+                        curConn = null
                         if (!loc.startsWith("https://")) throw RuntimeException("Blocked non-HTTPS redirect")
                         curConn = (URL(loc).openConnection() as HttpURLConnection).apply {
                             connectTimeout = 15000
@@ -696,13 +708,14 @@ class MainActivity : AppCompatActivity() {
                         }
                         redirects++
                     }
-                    if (curConn.responseCode !in 200..299) {
-                        throw RuntimeException("Patch download failed (HTTP ${curConn.responseCode})")
+                    val activeConn = curConn ?: throw RuntimeException("Redirect failed")
+                    if (activeConn.responseCode !in 200..299) {
+                        throw RuntimeException("Patch download failed (HTTP ${activeConn.responseCode})")
                     }
-                    val total = curConn.contentLengthLong
+                    val total = activeConn.contentLengthLong
                     val digest = java.security.MessageDigest.getInstance("SHA-256")
                     var downloaded = 0L
-                    curConn.inputStream.use { inp ->
+                    activeConn.inputStream.use { inp ->
                         tmpZip.outputStream().use { out ->
                             val buf = ByteArray(16 * 1024)
                             while (true) {
@@ -786,8 +799,9 @@ class MainActivity : AppCompatActivity() {
                                 com.chaquo.python.Kwarg("error_msg", e.message ?: e.javaClass.simpleName))
                     } catch (_: Exception) {}
                     if (otaTmp.exists()) otaTmp.deleteRecursively()
-                    emitUpdateProgress("error", 0, 0, 0, e.message ?: e.javaClass.simpleName)
+                    emitUpdateProgress("error", 0, 0, 0, formatIoError(e, e.javaClass.simpleName))
                 } finally {
+                    try { curConn?.disconnect() } catch (_: Exception) {}
                     tmpZip.delete()
                     updatingApk = false
                 }
@@ -804,21 +818,19 @@ class MainActivity : AppCompatActivity() {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 }
                 if (launch != null) {
-                    val pi = android.app.PendingIntent.getActivity(
-                        this@MainActivity,
-                        9101,
-                        launch,
-                        android.app.PendingIntent.FLAG_ONE_SHOT or android.app.PendingIntent.FLAG_IMMUTABLE,
-                    )
-                    val am = getSystemService(Context.ALARM_SERVICE) as? android.app.AlarmManager
-                    if (am != null) {
-                        am.set(android.app.AlarmManager.RTC, System.currentTimeMillis() + 500L, pi)
-                    } else {
+                    try {
                         startActivity(launch)
+                        finishAffinity()
+                        return@runOnUiThread
+                    } catch (e: Exception) {
+                        android.util.Log.w("PeakExeRestart", "Direct restart failed: ${e.message}")
                     }
                 }
-                finishAffinity()
-                android.os.Process.killProcess(android.os.Process.myPid())
+                try {
+                    recreate()
+                } catch (_: Exception) {
+                    finish()
+                }
             }
         }
 
@@ -832,27 +844,31 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this@MainActivity, "Preparing Reel & copied caption…", Toast.LENGTH_SHORT).show()
             }
             thread(isDaemon = true) {
+                var outFile: File? = null
+                var conn: HttpURLConnection? = null
                 try {
                     val fullUrl = if (mediaUrl.startsWith("http")) mediaUrl else "http://127.0.0.1:8765$mediaUrl"
                     val shareDir = File(cacheDir, "share").apply { mkdirs() }
-                    val outFile = File(shareDir, "peakexe_reel_${System.currentTimeMillis()}.mp4")
+                    val target = File(shareDir, "peakexe_reel_${System.currentTimeMillis()}.mp4")
+                    outFile = target
                     // Clean older temporary share files
                     shareDir.listFiles()?.forEach { f ->
                         if (System.currentTimeMillis() - f.lastModified() > 3600_000L) f.delete()
                     }
-                    val conn = URL(fullUrl).openConnection() as HttpURLConnection
-                    conn.connectTimeout = 10000
-                    conn.readTimeout = 60000
+                    conn = (URL(fullUrl).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 10000
+                        readTimeout = 60000
+                    }
                     if (conn.responseCode !in 200..299) {
                         throw RuntimeException("HTTP ${conn.responseCode}")
                     }
                     conn.inputStream.use { inp ->
-                        outFile.outputStream().use { out -> inp.copyTo(out) }
+                        target.outputStream().use { out -> inp.copyTo(out) }
                     }
                     val uri = FileProvider.getUriForFile(
                         this@MainActivity,
                         "${packageName}.fileprovider",
-                        outFile
+                        target
                     )
                     runOnUiThread {
                         val sendIntent = Intent(Intent.ACTION_SEND).apply {
@@ -870,13 +886,16 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                 } catch (e: Exception) {
+                    try { outFile?.delete() } catch (_: Exception) {}
                     runOnUiThread {
                         Toast.makeText(
                             this@MainActivity,
-                            "Share failed: ${e.message ?: e.javaClass.simpleName}",
+                            "Share failed: ${formatIoError(e, e.javaClass.simpleName)}",
                             Toast.LENGTH_LONG
                         ).show()
                     }
+                } finally {
+                    try { conn?.disconnect() } catch (_: Exception) {}
                 }
             }
         }
@@ -891,7 +910,8 @@ class MainActivity : AppCompatActivity() {
         notifyIfAppUpdated()
         extractShareIntent(intent)
 
-        webView = WebView(this).apply {
+        try {
+            webView = WebView(this).apply {
             setBackgroundColor(Color.parseColor("#FAF8F5"))
             val cacheCleared = try {
                 val pInfo = packageManager.getPackageInfo(packageName, 0)
@@ -1021,12 +1041,86 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+        } catch (t: Throwable) {
+            android.util.Log.e("PeakExeWebView", "WebView initialization failed", t)
+            showWebViewFallback(t)
+            return
+        }
         setContentView(webView)
         showBootScreen()
         waitAndLoad()
     }
 
+    private fun showWebViewFallback(cause: Throwable) {
+        val pad = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 24f, resources.displayMetrics).toInt()
+        val gap = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 12f, resources.displayMetrics).toInt()
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.parseColor("#FAF8F5"))
+            setPadding(pad, pad, pad, pad)
+        }
+        val title = TextView(this).apply {
+            text = "Android System WebView unavailable"
+            textSize = 20f
+            setTextColor(Color.parseColor("#111111"))
+            gravity = Gravity.CENTER
+        }
+        val detail = TextView(this).apply {
+            text = "PeakExe needs Android System WebView to display the studio UI. It may be updating, disabled, or missing. (${cause.javaClass.simpleName})"
+            textSize = 14f
+            setTextColor(Color.parseColor("#555555"))
+            gravity = Gravity.CENTER
+            setPadding(0, gap, 0, gap * 2)
+        }
+        val openStoreBtn = Button(this).apply {
+            text = "Open System WebView in Play Store"
+            setOnClickListener {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.google.android.webview")))
+                } catch (_: Exception) {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.webview")))
+                    } catch (_: Exception) {
+                        Toast.makeText(this@MainActivity, "Please update Android System WebView in Settings.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+        val retryBtn = Button(this).apply {
+            text = "Retry"
+            setOnClickListener { recreate() }
+        }
+        layout.addView(title)
+        layout.addView(detail)
+        layout.addView(openStoreBtn)
+        layout.addView(retryBtn)
+        setContentView(layout)
+    }
+
+    private fun isNoSpaceError(t: Throwable): Boolean {
+        var cur: Throwable? = t
+        while (cur != null) {
+            if (cur is ErrnoException && cur.errno == OsConstants.ENOSPC) return true
+            val msg = cur.message?.lowercase().orEmpty()
+            if (msg.contains("enospc") || msg.contains("no space left") || msg.contains("not enough space")) {
+                return true
+            }
+            cur = cur.cause
+        }
+        return false
+    }
+
+    private fun formatIoError(t: Throwable, fallback: String): String {
+        return if (isNoSpaceError(t)) {
+            "Not enough storage space. Free up some space and try again."
+        } else {
+            t.message ?: fallback
+        }
+    }
+
     private fun showBootScreen() {
+        if (!this::webView.isInitialized) return
         val verLabel = try {
             val vName = packageManager.getPackageInfo(packageName, 0).versionName?.trim()?.removePrefix("v")?.removePrefix("V") ?: ""
             val otaVer = getSharedPreferences("peakexe_prefs", Context.MODE_PRIVATE).getString("ota_version", "")?.trim()?.removePrefix("v")?.removePrefix("V") ?: ""
@@ -1111,13 +1205,15 @@ class MainActivity : AppCompatActivity() {
     private fun handleWebDownload(url: String, contentDisposition: String?, mimeType: String?) {
         Toast.makeText(this, "Saving download\u2026", Toast.LENGTH_SHORT).show()
         thread(isDaemon = true) {
+            var conn: HttpURLConnection? = null
             try {
-                val conn = URL(url).openConnection() as HttpURLConnection
-                CookieManager.getInstance().getCookie(url)?.let { cookie ->
-                    conn.setRequestProperty("Cookie", cookie)
+                conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                    CookieManager.getInstance().getCookie(url)?.let { cookie ->
+                        setRequestProperty("Cookie", cookie)
+                    }
+                    connectTimeout = 8000
+                    readTimeout = 30000
                 }
-                conn.connectTimeout = 8000
-                conn.readTimeout = 30000
                 val code = conn.responseCode
                 if (code !in 200..299) {
                     throw RuntimeException("Server returned HTTP $code")
@@ -1135,10 +1231,12 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread {
                     Toast.makeText(
                         this,
-                        "Download failed: ${e.message ?: e.javaClass.simpleName}",
+                        "Download failed: ${formatIoError(e, e.javaClass.simpleName)}",
                         Toast.LENGTH_LONG
                     ).show()
                 }
+            } finally {
+                try { conn?.disconnect() } catch (_: Exception) {}
             }
         }
     }
@@ -1200,6 +1298,7 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, "Adding shared video\u2026", Toast.LENGTH_SHORT).show()
         thread(isDaemon = true) {
             var file: File? = null
+            var conn: HttpURLConnection? = null
             try {
                 val mime = contentResolver.getType(uri) ?: "video/mp4"
                 val ext = when (mime) {
@@ -1218,13 +1317,14 @@ class MainActivity : AppCompatActivity() {
                     out.outputStream().use { o -> inp.copyTo(o) }
                 } ?: throw RuntimeException("Could not read the shared video")
                 val boundary = "----PeakExe${System.currentTimeMillis()}"
-                val conn = URL("http://127.0.0.1:8765/api/upload").openConnection() as HttpURLConnection
-                conn.requestMethod = "POST"
-                conn.doOutput = true
-                conn.connectTimeout = 10000
-                conn.readTimeout = 300000
-                conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
-                conn.setChunkedStreamingMode(256 * 1024)
+                conn = (URL("http://127.0.0.1:8765/api/upload").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    doOutput = true
+                    connectTimeout = 10000
+                    readTimeout = 300000
+                    setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+                    setChunkedStreamingMode(256 * 1024)
+                }
                 conn.outputStream.use { o ->
                     fun field(name: String, value: String) {
                         o.write("--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n".toByteArray())
@@ -1246,14 +1346,16 @@ class MainActivity : AppCompatActivity() {
                     if (this::webView.isInitialized) webView.loadUrl("http://127.0.0.1:8765/app")
                 }
             } catch (e: Exception) {
-                file?.delete()
+                try { file?.delete() } catch (_: Exception) {}
                 runOnUiThread {
                     Toast.makeText(
                         this,
-                        "Could not add shared video: ${e.message ?: e.javaClass.simpleName}",
+                        "Could not add shared video: ${formatIoError(e, e.javaClass.simpleName)}",
                         Toast.LENGTH_LONG
                     ).show()
                 }
+            } finally {
+                try { conn?.disconnect() } catch (_: Exception) {}
             }
         }
     }
@@ -1279,10 +1381,12 @@ class MainActivity : AppCompatActivity() {
                         }
                         return@thread
                     }
+                    var conn: HttpURLConnection? = null
                     try {
-                        val conn = URL("http://127.0.0.1:8765/healthz").openConnection() as HttpURLConnection
-                        conn.connectTimeout = 500
-                        conn.readTimeout = 500
+                        conn = (URL("http://127.0.0.1:8765/healthz").openConnection() as HttpURLConnection).apply {
+                            connectTimeout = 500
+                            readTimeout = 500
+                        }
                         if (conn.responseCode == 200) {
                             runOnUiThread {
                                 if (!isFinishing && !isDestroyed) {
@@ -1291,7 +1395,10 @@ class MainActivity : AppCompatActivity() {
                             }
                             return@thread
                         }
-                    } catch (_: Exception) {}
+                    } catch (_: Exception) {
+                    } finally {
+                        try { conn?.disconnect() } catch (_: Exception) {}
+                    }
                     Thread.sleep(250)
                 }
                 runOnUiThread {
@@ -1533,8 +1640,18 @@ class MainActivity : AppCompatActivity() {
 
     private fun startPeakCutService() {
         val svc = Intent(this, PeakCutService::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(svc)
-        else startService(svc)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(svc)
+            else startService(svc)
+        } catch (e: Exception) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && e is ForegroundServiceStartNotAllowedException) {
+                android.util.Log.w("PeakCutService", "startForegroundService blocked by OS: ${e.message}")
+            } else if (e is SecurityException || e is IllegalStateException) {
+                android.util.Log.w("PeakCutService", "startService rejected: ${e.javaClass.simpleName}: ${e.message}")
+            } else {
+                android.util.Log.e("PeakCutService", "Failed to start PeakCutService: ${e.javaClass.simpleName}", e)
+            }
+        }
     }
 
     private fun requestAppPermissions() {

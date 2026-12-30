@@ -1,19 +1,24 @@
 package com.peakcut.app
 
+import android.Manifest
+import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.BitmapFactory
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
 import java.io.File
@@ -43,6 +48,8 @@ class PeakCutService : Service() {
     private var shuttingDown = false
     @Volatile
     private var activeWork = false
+    @Volatile
+    private var isForeground = false
     private var alertSeq = 200
 
     override fun onCreate() {
@@ -50,10 +57,12 @@ class PeakCutService : Service() {
         instance = this
         shuttingDown = false
         createChannels()
-        val fgType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-        } else 0
-        ServiceCompat.startForeground(this, NOTIF_ID, buildBgNotification("Starting PeakExe engine\u2026"), fgType)
+        if (!startForegroundSafe("Starting PeakExe engine\u2026")) {
+            // Avoid ForegroundServiceDidNotStartInTimeException when OS denies FGS start from background.
+            Log.w("PeakCutService", "Foreground promotion denied in onCreate; stopping cleanly")
+            stopSelf()
+            return
+        }
         val pm = getSystemService(POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PeakExe::ClipLock").apply {
             setReferenceCounted(false)
@@ -76,13 +85,18 @@ class PeakCutService : Service() {
             return START_NOT_STICKY
         }
         if (shuttingDown) return START_NOT_STICKY
+        if (!isForeground && !startForegroundSafe("Starting PeakExe engine\u2026")) {
+            Log.w("PeakCutService", "Foreground promotion denied in onStartCommand; stopping without sticky restart")
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         if (!started) {
             acquirePowerLocks()
             bootPythonServer()
         } else if (activeWork) {
             acquirePowerLocks()
         }
-        return START_STICKY
+        return if (isForeground) START_STICKY else START_NOT_STICKY
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -95,21 +109,72 @@ class PeakCutService : Service() {
         super.onTaskRemoved(rootIntent)
     }
 
-    override fun onTimeout(startId: Int) {
-        // Android 14+ foreground-service timeout guard: release locks and stop cleanly instead of crashing.
-        activeWork = false
-        releasePowerLocks()
+    private fun startForegroundSafe(text: String): Boolean {
+        val fgType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+        } else 0
+        return try {
+            ServiceCompat.startForeground(this, NOTIF_ID, buildBgNotification(text), fgType)
+            isForeground = true
+            true
+        } catch (e: Exception) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && e is ForegroundServiceStartNotAllowedException) {
+                Log.w("PeakCutService", "startForeground blocked by OS (FGS not allowed): ${e.message}")
+            } else if (e is SecurityException || e is IllegalStateException) {
+                Log.w("PeakCutService", "startForeground rejected: ${e.javaClass.simpleName}: ${e.message}")
+            } else {
+                Log.e("PeakCutService", "Unexpected startForeground failure: ${e.javaClass.simpleName}: ${e.message}", e)
+            }
+            isForeground = false
+            false
+        }
+    }
+
+    private fun canPostNotifications(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+        }
+        return true
+    }
+
+    private fun safeNotify(id: Int, notification: Notification) {
+        if (!canPostNotifications()) return
         try {
-            val nm = getSystemService(NotificationManager::class.java)
-            nm.notify(NOTIF_ID, buildBgNotification("Paused at system time limit \u2014 reopen PeakExe to resume"))
+            val nm = getSystemService(NotificationManager::class.java) ?: return
+            nm.notify(id, notification)
+        } catch (_: SecurityException) {
+            Log.w("PeakCutService", "Notification blocked (SecurityException) for id=$id")
         } catch (_: Exception) {}
+    }
+
+    private fun handleFgsTimeout(startId: Int) {
+        activeWork = false
+        isForeground = false
+        releasePowerLocks()
+        safeNotify(NOTIF_ID, buildBgNotification("Paused at system time limit \u2014 reopen PeakExe to resume"))
         try {
             stopSelf(startId)
         } catch (_: Exception) {}
+    }
+
+    override fun onTimeout(startId: Int) {
+        // Android 14+ foreground-service timeout guard: release locks and stop cleanly instead of crashing.
+        handleFgsTimeout(startId)
         super.onTimeout(startId)
     }
 
+    // Android 15 (API 35) 6h dataSync foreground-service timeout callback.
+    // Intentionally omits `override` while compileSdk = 34; ART dispatches it on API 35+.
+    // Add `override` and `super.onTimeout(startId, fgsType)` when bumping compileSdk to 35.
+    @Suppress("unused")
+    fun onTimeout(startId: Int, fgsType: Int) {
+        Log.w("PeakCutService", "onTimeout(startId=$startId, fgsType=$fgsType) — stopping cleanly")
+        handleFgsTimeout(startId)
+    }
+
     override fun onDestroy() {
+        isForeground = false
         releasePowerLocks()
         instance = null
         super.onDestroy()
@@ -158,8 +223,7 @@ class PeakCutService : Service() {
         } else {
             acquirePowerLocks()
         }
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.notify(NOTIF_ID, buildBgNotification(text))
+        safeNotify(NOTIF_ID, buildBgNotification(text))
     }
 
     private fun performFullExit() {
@@ -226,7 +290,7 @@ class PeakCutService : Service() {
             .setAutoCancel(true)
             .setContentIntent(pi)
         if (largeIcon != null) builder.setLargeIcon(largeIcon)
-        nm.notify(200 + (jobId.hashCode() and 0xFF), builder.build())
+        safeNotify(200 + (jobId.hashCode() and 0xFF), builder.build())
     }
 
     fun deviceInfo(): String {

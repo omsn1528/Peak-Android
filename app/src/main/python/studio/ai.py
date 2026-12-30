@@ -49,8 +49,59 @@ ALIASES = {"google": "gemini", "grok": "xai", "claude": "anthropic", "local": "o
 NO_KEY = {"ollama", "custom"}       # a model running on your own machine needs no key
 
 # ---------------------------------------------------------------- the settings in use
+DEFAULT_CONNECT_TIMEOUT = 10.0
+DEFAULT_READ_TIMEOUT = 30.0
+DEFAULT_WRITE_TIMEOUT = 30.0
+DEFAULT_POOL_TIMEOUT = 10.0
+MODEL_COOLDOWN_SECONDS = 90.0
+
 _lock = threading.Lock()
 _saved = {"at": None, "data": {}}
+_failover_lock = threading.Lock()
+_MODEL_COOLDOWN_UNTIL: dict[str, float] = {}
+
+
+def _http_timeout(timeout=None) -> httpx.Timeout:
+    """Build an httpx.Timeout with a fast 30s default read timeout."""
+    if isinstance(timeout, httpx.Timeout):
+        return timeout
+    read = float(timeout) if timeout is not None else DEFAULT_READ_TIMEOUT
+    return httpx.Timeout(
+        connect=min(DEFAULT_CONNECT_TIMEOUT, read),
+        read=read,
+        write=max(DEFAULT_WRITE_TIMEOUT, read),
+        pool=DEFAULT_POOL_TIMEOUT,
+    )
+
+
+def reset_failover_state() -> None:
+    """Reset sticky per-job model cooldowns so each job starts with a clean failover state."""
+    with _failover_lock:
+        _MODEL_COOLDOWN_UNTIL.clear()
+
+
+def mark_model_cooldown(model: str, seconds: float = MODEL_COOLDOWN_SECONDS) -> None:
+    """Temporarily cool down a model after a 503/429/timeout without permanently disabling it."""
+    norm = _gem(str(model or "")).strip().lower()
+    if not norm:
+        return
+    until = time.monotonic() + max(0.0, float(seconds))
+    with _failover_lock:
+        _MODEL_COOLDOWN_UNTIL[norm] = max(_MODEL_COOLDOWN_UNTIL.get(norm, 0.0), until)
+
+
+def is_model_cooling(model: str) -> bool:
+    """True while a model is inside its temporary cooldown window; expired entries auto-clear."""
+    norm = _gem(str(model or "")).strip().lower()
+    if not norm:
+        return False
+    now = time.monotonic()
+    with _failover_lock:
+        until = _MODEL_COOLDOWN_UNTIL.get(norm, 0.0)
+        if until <= now:
+            _MODEL_COOLDOWN_UNTIL.pop(norm, None)
+            return False
+        return True
 
 
 def _file():
@@ -468,13 +519,14 @@ def hear(model: str, prompt: str, audio: tuple, schema: dict, timeout: float | N
     return _gemini(model, prompt, schema, timeout, temperature, audio=audio)
 
 
-def _post_with_retry(url: str, *, headers=None, json=None, timeout=120):
-    """POST using a fresh HTTP/1.1 client with one retry on stale-socket disconnects."""
+def _post_with_retry(url: str, *, headers=None, json=None, timeout=None):
+    """POST using a fresh HTTP/1.1 client with 30s default read timeout and max 1 retry on same endpoint."""
     hdrs = dict(headers or {})
     hdrs.setdefault("Connection", "close")
+    to = _http_timeout(timeout)
     for attempt in (1, 2):
         try:
-            with httpx.Client(http2=False, timeout=timeout) as client:
+            with httpx.Client(http2=False, timeout=to) as client:
                 return client.post(url, json=json, headers=hdrs)
         except httpx.TransportError as e:
             if attempt == 2:
@@ -530,19 +582,33 @@ def see(prompt: str, image: bytes, timeout: float | None = None) -> tuple[str, i
         while True:
             cur_norm = _gem(cur).strip().lower()
             tried.add(_gem(cur))
-            if cur_norm in _RETIRED_GEMINI_MODELS:
+            if cur_norm in _RETIRED_GEMINI_MODELS or is_model_cooling(cur):
                 fb = next_gemini_fallback(cur, tried)
-                if fb:
-                    pxlog.log("info", "ai", "gemini_see_skip_retired", "fallback",
-                              error_msg=f"retired: {_gem(cur)} -> {fb}",
+                if fb and (cur_norm in _RETIRED_GEMINI_MODELS or not is_model_cooling(fb)):
+                    pxlog.log("info", "ai", "gemini_see_skip_cooling" if cur_norm not in _RETIRED_GEMINI_MODELS else "gemini_see_skip_retired", "fallback",
+                              error_msg=f"skip: {_gem(cur)} -> {fb}",
                               context={"from": _gem(cur), "to": fb})
                     cur = fb
                     continue
-            r = _post_with_retry(f"{base_url()}/{_gem(cur)}:generateContent", json=body,
-                                 headers={"x-goog-api-key": key()}, timeout=timeout or 120)
+            try:
+                r = _post_with_retry(f"{base_url()}/{_gem(cur)}:generateContent", json=body,
+                                     headers={"x-goog-api-key": key()}, timeout=timeout or DEFAULT_READ_TIMEOUT)
+            except httpx.TransportError as e_net:
+                mark_model_cooldown(cur)
+                fb = next_gemini_fallback(cur, tried)
+                if fb:
+                    pxlog.log("warn", "ai", "gemini_see_timeout_fallback", "fallback",
+                              error_msg=f"{type(e_net).__name__}: {_gem(cur)} -> {fb}",
+                              context={"from": _gem(cur), "to": fb})
+                    cur = fb
+                    continue
+                raise
             is_404_unavail = r.status_code == 404 and _is_model_unavailable(r.text)
             if is_404_unavail:
                 _mark_model_retired(cur)
+            if r.status_code in (429, 503):
+                wait = asked_wait(r)
+                mark_model_cooldown(cur, max(MODEL_COOLDOWN_SECONDS, float(wait)) if wait is not None else MODEL_COOLDOWN_SECONDS)
             should_fb = (
                 is_404_unavail
                 or r.status_code in (429, 503)
@@ -571,7 +637,7 @@ def see(prompt: str, image: bytes, timeout: float | None = None) -> tuple[str, i
         body = {"model": model, "max_tokens": 300, "messages": [{"role": "user", "content": [
             {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": b64}},
             {"type": "text", "text": prompt}]}]}
-        r = _post_with_retry(f"{base_url()}/messages", json=body, timeout=timeout or 120,
+        r = _post_with_retry(f"{base_url()}/messages", json=body, timeout=timeout or DEFAULT_READ_TIMEOUT,
                              headers={"x-api-key": key(), "anthropic-version": "2023-06-01"})
         if r.status_code != 200:
             _fail(r, model)
@@ -583,7 +649,7 @@ def see(prompt: str, image: bytes, timeout: float | None = None) -> tuple[str, i
     body = {"model": model, "stream": False, "messages": [{"role": "user", "content": [
         {"type": "text", "text": prompt},
         {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + b64}}]}]}
-    r = _post_with_retry(f"{base_url()}/chat/completions", json=body, headers=headers, timeout=timeout or 120)
+    r = _post_with_retry(f"{base_url()}/chat/completions", json=body, headers=headers, timeout=timeout or DEFAULT_READ_TIMEOUT)
     if r.status_code != 200:
         _fail(r, model)
     data = _openai_body(r)
@@ -629,15 +695,20 @@ def gemini_fallback_chain(current_model: str = "") -> list[str]:
 
 
 def next_gemini_fallback(current_model: str, tried: set[str] | None = None) -> str | None:
-    """Return the next untried distinct Gemini model from user fallbacks + GEMINI_FALLBACK_MODELS."""
+    """Return the next untried distinct Gemini model, preferring non-cooling models without permanently disabling any."""
     seen = {_gem(str(x)).strip().lower() for x in (tried or ()) if str(x).strip()}
     cur_norm = _gem(current_model).strip().lower()
     if cur_norm:
         seen.add(cur_norm)
+    cooling_cand = None
     for cand in gemini_fallback_chain(current_model):
-        if cand.lower() not in seen:
+        if cand.lower() in seen:
+            continue
+        if not is_model_cooling(cand):
             return cand
-    return None
+        if cooling_cand is None:
+            cooling_cand = cand
+    return cooling_cand
 
 
 def _media_parts(images=None, audio=None) -> list:
@@ -650,13 +721,13 @@ def _media_parts(images=None, audio=None) -> list:
 
 def _gemini(model, prompt, schema, timeout=None, temperature=0.4, images=None, audio=None, thinking="", _tried=None):
     norm = _gem(model).strip().lower()
-    if norm in _RETIRED_GEMINI_MODELS:
+    if norm in _RETIRED_GEMINI_MODELS or is_model_cooling(model):
         tried = set(_tried or ())
         tried.add(_gem(model))
         fb = next_gemini_fallback(model, tried)
-        if fb:
-            pxlog.log("info", "ai", "gemini_skip_retired", "fallback",
-                      error_msg=f"retired: {_gem(model)} -> {fb}",
+        if fb and (norm in _RETIRED_GEMINI_MODELS or not is_model_cooling(fb)):
+            pxlog.log("info", "ai", "gemini_skip_cooling" if norm not in _RETIRED_GEMINI_MODELS else "gemini_skip_retired", "fallback",
+                      error_msg=f"skip: {_gem(model)} -> {fb}",
                       context={"from": _gem(model), "to": fb})
             return _gemini(fb, prompt, schema, timeout, temperature, images=images, audio=audio, thinking=thinking, _tried=tried)
     url = f"{base_url()}/{_gem(model)}:generateContent"
@@ -666,16 +737,32 @@ def _gemini(model, prompt, schema, timeout=None, temperature=0.4, images=None, a
     if thinking:                   # a number is a thinking budget (older models), a word a thinking level (newer ones)
         gen["thinkingConfig"] = {"thinkingBudget": int(thinking)} if str(thinking).isdigit() else {"thinkingLevel": str(thinking)}
     body = {"contents": [{"role": "user", "parts": media + [{"text": prompt}]}], "generationConfig": gen}
-    r = _post_with_retry(url, json=body, headers=headers, timeout=timeout or 120)
-    used_plain = False
-    if r.status_code in (400, 422) and not _is_api_key_error(r.text):
-        # Models like Gemma in the Gemini list support generateContent without responseSchema.
-        plain = {"contents": [{"role": "user", "parts": media + [{"text": _wrapped(prompt, schema)}]}]}
-        r = _post_with_retry(url, json=plain, headers=headers, timeout=timeout or 120)
-        used_plain = True
+    req_timeout = timeout or DEFAULT_READ_TIMEOUT
+    try:
+        r = _post_with_retry(url, json=body, headers=headers, timeout=req_timeout)
+        used_plain = False
+        if r.status_code in (400, 422) and not _is_api_key_error(r.text):
+            # Models like Gemma in the Gemini list support generateContent without responseSchema.
+            plain = {"contents": [{"role": "user", "parts": media + [{"text": _wrapped(prompt, schema)}]}]}
+            r = _post_with_retry(url, json=plain, headers=headers, timeout=req_timeout)
+            used_plain = True
+    except httpx.TransportError as e_net:
+        mark_model_cooldown(model)
+        tried = set(_tried or ())
+        tried.add(_gem(model))
+        fb = next_gemini_fallback(model, tried)
+        if fb:
+            pxlog.log("warn", "ai", "gemini_timeout_fallback", "fallback",
+                      error_msg=f"{type(e_net).__name__}: {_gem(model)} -> {fb}",
+                      context={"from": _gem(model), "to": fb})
+            return _gemini(fb, prompt, schema, timeout, temperature, images=images, audio=audio, thinking=thinking, _tried=tried)
+        raise
     is_404_unavail = r.status_code == 404 and _is_model_unavailable(r.text)
     if is_404_unavail:
         _mark_model_retired(model)
+    if r.status_code in (429, 503):
+        wait = asked_wait(r)
+        mark_model_cooldown(model, max(MODEL_COOLDOWN_SECONDS, float(wait)) if wait is not None else MODEL_COOLDOWN_SECONDS)
     should_fb = (
         is_404_unavail
         or r.status_code in (429, 503)
@@ -769,7 +856,7 @@ def _openai(model, prompt, schema, timeout=None, temperature=0.4, images=None):
     extras = [{"temperature": temperature, "response_format": {"type": "json_object"}}, {"response_format": {"type": "json_object"}}, {}]
     r = None
     for extra in extras:
-        r = _post_with_retry(f"{base_url()}/chat/completions", json={**body, **extra}, headers=headers, timeout=timeout or 180)
+        r = _post_with_retry(f"{base_url()}/chat/completions", json={**body, **extra}, headers=headers, timeout=timeout or DEFAULT_READ_TIMEOUT)
         if r.status_code not in (400, 422):
             break
     if r.status_code != 200:
@@ -783,7 +870,7 @@ def _anthropic(model, prompt, schema, timeout=None, temperature=0.4, images=None
     content = [{"type": "image", "source": {"type": "base64", "media_type": typ, "data": base64.b64encode(raw).decode()}}
                for raw, typ in (images or [])] + [{"type": "text", "text": _wrapped(prompt, schema)}]
     body = {"model": model, "max_tokens": 8192, "temperature": temperature, "messages": [{"role": "user", "content": content}]}
-    r = _post_with_retry(f"{base_url()}/messages", json=body, timeout=timeout or 180,
+    r = _post_with_retry(f"{base_url()}/messages", json=body, timeout=timeout or DEFAULT_READ_TIMEOUT,
                          headers={"x-api-key": key(), "anthropic-version": "2023-06-01"})
     if r.status_code != 200:
         _fail(r, model)

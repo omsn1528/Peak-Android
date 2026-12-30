@@ -6415,7 +6415,7 @@ const JOB_STEPS = [
   ["clips", "Clips"],
 ];
 const JOB_STEP_HINTS = {
-  video: "Fetching your video. You can leave this page, it keeps going.",
+  video: "",
   words: "The captions are made from what is said. You can leave this page, it keeps going.",
   moments: "AI is picking the sharpest moments for short clips.",
   clips: "Rendering your clips with captions and framing.",
@@ -6448,8 +6448,12 @@ function jobProgHtml(j) {
     const base = i * 25;
     return Math.max(12, Math.min(96, ((pct - base) / 25) * 100));
   };
-  const hint = j.status === "paused" ? "Paused after the current step. Press Resume to continue." : (JOB_STEP_HINTS[step] || JOB_STEP_HINTS.video);
+  const hint = j.status === "paused" ? "Paused after the current step. Press Resume to continue." : (JOB_STEP_HINTS[step] ?? JOB_STEP_HINTS.video);
   const canCancel = !/^(starting|pending)-/.test(String(j.id));
+  const foot = (hint || canCancel) ? `<div class="jprog-foot"${hint ? "" : ' style="justify-content:flex-end"'}>
+      ${hint ? `<p class="jprog-hint">${esc(hint)}</p>` : ""}
+      ${canCancel ? `<button class="btn sm ghost" data-act="canceljob" data-j="${esc(j.id)}">${ic("x")}Cancel</button>` : ""}
+    </div>` : "";
   return `<div class="jprog">
     <div class="jprog-top">
       <div class="jprog-stage">${esc(j.stage || "Working…")}</div>
@@ -6464,10 +6468,7 @@ function jobProgHtml(j) {
         </div>`;
       }).join("")}
     </div>
-    <div class="jprog-foot">
-      <p class="jprog-hint">${esc(hint)}</p>
-      ${canCancel ? `<button class="btn sm ghost" data-act="canceljob" data-j="${esc(j.id)}">${ic("x")}Cancel</button>` : ""}
-    </div>
+    ${foot}
   </div>`;
 }
 function jobSkelHtml(j) {

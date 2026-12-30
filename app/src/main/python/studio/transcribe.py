@@ -35,8 +35,8 @@ def _wav_bytes(samples) -> bytes:
     return buf.getvalue()
 
 
-def _compress_for_gemini(wav_data: bytes) -> tuple[bytes, str]:
-    if not android_bridge.is_android():
+def _compress_for_gemini(wav_data: bytes, allow_ffmpeg: bool = True) -> tuple[bytes, str]:
+    if not allow_ffmpeg or not android_bridge.is_android():
         return wav_data, "audio/wav"
     try:
         with tempfile.TemporaryDirectory(prefix="pxstt_") as tmp:
@@ -342,7 +342,7 @@ def _transcribe_groq(samples, wav_data: bytes, offset_s: float, chunk_dur: float
     r = None
     for attempt in (1, 2):
         try:
-            with httpx.Client(http2=False, timeout=90.0) as client:
+            with httpx.Client(http2=False, timeout=ai._http_timeout(30.0)) as client:
                 r = client.post(
                     "https://api.groq.com/openai/v1/audio/transcriptions",
                     headers={"Authorization": f"Bearer {key}", "Connection": "close"},
@@ -374,12 +374,12 @@ def _transcribe_groq(samples, wav_data: bytes, offset_s: float, chunk_dur: float
     return snap_words_to_audio(raw_words, samples, offset_s=offset_s, chunk_dur=chunk_dur)
 
 
-def _transcribe_gemini(samples, wav_data: bytes, offset_s: float, chunk_dur: float, lang: str) -> list[dict]:
+def _transcribe_gemini(samples, wav_data: bytes, offset_s: float, chunk_dur: float, lang: str, allow_ffmpeg: bool = True) -> list[dict]:
     key = ai.key()
     if not key:
         raise RuntimeError("Add your Gemini API key in Settings to transcribe speech.")
     model = (ai.models() or [ai.GEMINI_DEFAULT_MODEL])[0].strip() or ai.GEMINI_DEFAULT_MODEL
-    audio_bytes, mime = _compress_for_gemini(wav_data)
+    audio_bytes, mime = _compress_for_gemini(wav_data, allow_ffmpeg=allow_ffmpeg)
     b64 = base64.b64encode(audio_bytes).decode("ascii")
     lang_note = (
         "Detect whether the audio is English or Hindi/Hinglish. "
@@ -415,24 +415,44 @@ def _transcribe_gemini(samples, wav_data: bytes, offset_s: float, chunk_dur: flo
     cur = model
     used_plain = False
     max_attempts = len(ai.gemini_fallback_chain(cur)) + 2
+    req_timeout = ai._http_timeout(30.0)
     for attempt in range(max_attempts):
+        if ai.is_model_cooling(cur):
+            fb = ai.next_gemini_fallback(cur, tried)
+            if fb and not ai.is_model_cooling(fb):
+                cur = fb
+                continue
         tried.add(ai._gem(cur))
         use_plain = False
-        r = httpx.post(
-            f"https://generativelanguage.googleapis.com/v1beta/models/{ai._gem(cur)}:generateContent",
-            params={"key": key},
-            json=payload,
-            timeout=120,
-        )
-        if r.status_code in (400, 422) and not ai._is_api_key_error(r.text):
-            # Models like gemini-3.5-transcribe reject responseMimeType: "application/json".
+        try:
             r = httpx.post(
                 f"https://generativelanguage.googleapis.com/v1beta/models/{ai._gem(cur)}:generateContent",
                 params={"key": key},
-                json=plain_payload,
-                timeout=120,
+                json=payload,
+                timeout=req_timeout,
             )
-            use_plain = True
+            if r.status_code in (400, 422) and not ai._is_api_key_error(r.text):
+                # Models like gemini-3.5-transcribe reject responseMimeType: "application/json".
+                r = httpx.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{ai._gem(cur)}:generateContent",
+                    params={"key": key},
+                    json=plain_payload,
+                    timeout=req_timeout,
+                )
+                use_plain = True
+        except httpx.TransportError as e_net:
+            ai.mark_model_cooldown(cur)
+            fb = ai.next_gemini_fallback(cur, tried)
+            if fb:
+                pxlog.log("warn", "stt", "gemini_timeout_fallback", "fallback", api_provider="gemini",
+                          error_msg=f"{type(e_net).__name__}: {ai._gem(cur)} -> {fb}",
+                          context={"from": ai._gem(cur), "to": fb})
+                cur = fb
+                continue
+            raise
+        if r.status_code in (429, 503):
+            wait = ai.asked_wait(r)
+            ai.mark_model_cooldown(cur, max(ai.MODEL_COOLDOWN_SECONDS, float(wait)) if wait is not None else ai.MODEL_COOLDOWN_SECONDS)
         should_fb = (
             (r.status_code == 404 and ai._is_model_unavailable(r.text))
             or r.status_code in (429, 503)
@@ -513,8 +533,24 @@ def _chunk_looks_incomplete(words: list[dict], dur: float, offset_s: float = 0.0
     return _max_word_gap(words, dur, offset_s) > 4.5
 
 
-def transcribe(audio, on_progress=None, lang: str = DEFAULT_LANG) -> list:
-    """Transcribe 16 kHz mono int16 audio array into word-level [{w, s, e}] timestamps."""
+def _groq_transcript_is_clean(words: list[dict], dur: float, offset_s: float = 0.0) -> bool:
+    """True when Groq already returned a clean, well-paced transcript so a redundant Gemini retry can be skipped."""
+    if dur < 8.0:
+        return True
+    if not words:
+        return False
+    wps = len(words) / max(1.0, dur)
+    gap = _max_word_gap(words, dur, offset_s)
+    if wps >= 0.85 and gap <= 5.5:
+        return True
+    if wps >= 0.65 and gap <= 3.5:
+        return True
+    return False
+
+
+def transcribe(audio, on_progress=None, lang: str = DEFAULT_LANG, network_only: bool = False) -> list:
+    """Transcribe 16 kHz mono int16 audio array into word-level [{w, s, e}] timestamps.
+    When `network_only=True`, skips local FFmpeg audio compression so it can overlap safely with an active render."""
     total_samples = len(audio)
     if total_samples < 1600:
         return []
@@ -532,6 +568,7 @@ def transcribe(audio, on_progress=None, lang: str = DEFAULT_LANG) -> list:
     words = []
     used_groq = 0
     used_gemini = 0
+    allow_ffmpeg = not network_only
     for idx in range(parts):
         a, b = cuts[idx], cuts[idx + 1]
         chunk = audio[a:b]
@@ -542,11 +579,11 @@ def transcribe(audio, on_progress=None, lang: str = DEFAULT_LANG) -> list:
             try:
                 got_c = _transcribe_groq(chunk, wav_data, off, dur, lang, gkey)
                 used_groq += 1
-                # Guard against Groq silently dropping middle/tail stretches on Hindi/Hinglish speech.
-                if _chunk_looks_incomplete(got_c, dur, off) and ai.can_hear():
+                # Guard against Groq silently dropping middle/tail stretches, while skipping redundant retries on clean chunks.
+                if not _groq_transcript_is_clean(got_c, dur, off) and _chunk_looks_incomplete(got_c, dur, off) and ai.can_hear():
                     try:
                         g_gap = _max_word_gap(got_c, dur, off)
-                        retry_c = _transcribe_gemini(chunk, wav_data, off, dur, lang)
+                        retry_c = _transcribe_gemini(chunk, wav_data, off, dur, lang, allow_ffmpeg=allow_ffmpeg)
                         r_gap = _max_word_gap(retry_c, dur, off)
                         if len(retry_c) > len(got_c) or (len(retry_c) >= len(got_c) * 0.8 and r_gap + 1.5 < g_gap):
                             pxlog.log("info", "stt", "groq_gap_retry_gemini", "fallback", api_provider="gemini",
@@ -560,17 +597,17 @@ def transcribe(audio, on_progress=None, lang: str = DEFAULT_LANG) -> list:
                 words.extend(got_c)
             except Exception as e:
                 pxlog.log("warn", "stt", "groq_fallback_gemini", "fallback", api_provider="gemini", error_msg=str(e)[:200])
-                got_c = _transcribe_gemini(chunk, wav_data, off, dur, lang)
+                got_c = _transcribe_gemini(chunk, wav_data, off, dur, lang, allow_ffmpeg=allow_ffmpeg)
                 used_gemini += 1
                 words.extend(got_c)
         else:
-            got_c = _transcribe_gemini(chunk, wav_data, off, dur, lang)
+            got_c = _transcribe_gemini(chunk, wav_data, off, dur, lang, allow_ffmpeg=allow_ffmpeg)
             used_gemini += 1
             # Chunk-density & gap guard: retry once if a >=8s Gemini chunk misses words or leaves a >4.5s hole.
             if _chunk_looks_incomplete(got_c, dur, off):
                 try:
                     g_gap = _max_word_gap(got_c, dur, off)
-                    retry_c = _transcribe_gemini(chunk, wav_data, off, dur, lang)
+                    retry_c = _transcribe_gemini(chunk, wav_data, off, dur, lang, allow_ffmpeg=allow_ffmpeg)
                     r_gap = _max_word_gap(retry_c, dur, off)
                     if len(retry_c) > len(got_c) or (len(retry_c) >= len(got_c) * 0.8 and r_gap + 1.5 < g_gap):
                         pxlog.log("info", "stt", "gemini_chunk_retry_ok", "ok",

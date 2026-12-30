@@ -2180,6 +2180,8 @@ def _facecam_at(job, src) -> list | None:
 
 def _run_job(job):
     from concurrent.futures import ThreadPoolExecutor
+    from . import ai as ai_mod
+    ai_mod.reset_failover_state()
     _checkpoint(job)                 # paused or ended while it was waiting in line
     d = Path(job["dir"])
     o = job["options"]
@@ -2348,8 +2350,9 @@ def _run_job(job):
 
         is_android = android_bridge.is_android()
         cpus = os.cpu_count() or 4
-        # On Android, strictly serialize heavy work: transcribe chunk -> AI -> render clip (one at a time).
-        renders = None if is_android else ThreadPoolExecutor(max(2, min(6, cpus // 3)))
+        # Option C: Network-only overlap — keep renders=1 on Android so FFmpegKit encode/slice work
+        # is strictly serialized (reinforced by FFmpegBridge.ffmpegLock on Kotlin side).
+        renders = ThreadPoolExecutor(1, thread_name_prefix="render") if is_android else ThreadPoolExecutor(max(2, min(6, cpus // 3)))
         futures = []
         step = BLOCK * 16000 if span > PROGRESSIVE_FROM else hi - lo
         blocks = [(x, min(hi, x + step)) for x in range(lo, hi, step)] or [(lo, hi)]
@@ -2393,15 +2396,11 @@ def _run_job(job):
                 if c.get("status") not in ("done", "error", "dropped"):
                     c["status"] = "queued"
                     cw = _words_for_clip(words, c)
-                    if is_android:
-                        _set(job, stage="Finishing the clips", step="clips", progress=max(job["progress"], 0.92))
-                        make(c, cw)
-                    else:
-                        futures.append((renders.submit(ctx.bind(make), c, cw), c))
+                    futures.append((renders.submit(ctx.bind(make), c, cw), c))
             save(job)
-        # On desktop/server, transcribe the next block in the background while the AI reads the current one.
-        # On Android, keep it strictly single-threaded to avoid RAM spikes and native contention.
-        ahead = None if is_android else ThreadPoolExecutor(2, thread_name_prefix="ahead")
+        # Option C: Allow ahead=1 strictly for pure-network AI/Groq HTTP calls overlapping the active render.
+        # On Android, network_only=True prevents the ahead thread from ever invoking FFmpegKit.
+        ahead = ThreadPoolExecutor(1, thread_name_prefix="ahead") if is_android else ThreadPoolExecutor(2, thread_name_prefix="ahead")
         heard, now_on = {}, [done_blocks]
 
         def hear(i):
@@ -2413,7 +2412,7 @@ def _run_job(job):
                     if now_on[0] == i and p - last[0] > 0.05:      # only the part being shown moves the bar
                         last[0] = p
                         _set(job, progress=max(job["progress"], 0.14 + 0.78 * ((a_ - lo) + p * (b_ - a_)) / max(1, hi - lo)))
-                heard[i] = ahead.submit(ctx.bind(transcribe.transcribe), audio[a_:b_], tp, speech)
+                heard[i] = ahead.submit(ctx.bind(transcribe.transcribe), audio[a_:b_], tp, speech, network_only=is_android)
 
         # The ad breaks and static screens of the whole video, found once. It reads the video end to end,
         # so it is done here rather than for each clip, and only when asked for.
@@ -2449,18 +2448,9 @@ def _run_job(job):
             else:
                 _set(job, stage="Writing the transcript" + where, step="words")
                 now_on[0] = bi
-                if is_android:
-                    last = [0.0]
-
-                    def tp(p, a_=a, b_=b):
-                        if p - last[0] > 0.05:
-                            last[0] = p
-                            _set(job, progress=max(job["progress"], 0.14 + 0.78 * ((a_ - lo) + p * (b_ - a_)) / max(1, hi - lo)))
-                    bw = transcribe.transcribe(audio[a:b], tp, speech)
-                else:
-                    hear(bi)
-                    hear(bi + 1)
-                    bw = heard.pop(bi).result()
+                hear(bi)
+                hear(bi + 1)
+                bw = heard.pop(bi).result()
             _checkpoint(job)
             _set(job, progress=max(job["progress"], 0.14 + 0.78 * (b - lo) / max(1, hi - lo)))
             if not forcing:
@@ -2527,11 +2517,7 @@ def _run_job(job):
                     c["facecam"] = face
                 job["clips"].append(c)
                 cw = _words_for_clip(words, c)
-                if is_android:
-                    _set(job, stage=f"Making clip {len(job['clips'])}", step="clips", progress=max(job["progress"], 0.14 + 0.78 * (b - lo) / max(1, hi - lo)))
-                    make(c, cw)
-                else:
-                    futures.append((renders.submit(ctx.bind(make), c, cw), c))
+                futures.append((renders.submit(ctx.bind(make), c, cw), c))
             job["ai"] = {"model": model, "tokens": tokens, "note": "", "log": notes[-5:]}
             job["done_blocks"] = bi + 1
             save(job)
@@ -2557,11 +2543,7 @@ def _run_job(job):
                     hashtags.apply(c, words, job["title"], job["uploader"], game)
                 job["clips"].append(c)
                 cw = _words_for_clip(words, c)
-                if is_android:
-                    _set(job, stage=f"Making clip {len(job['clips'])}", step="clips", progress=max(job["progress"], 0.92))
-                    make(c, cw)
-                else:
-                    futures.append((renders.submit(ctx.bind(make), c, cw), c))
+                futures.append((renders.submit(ctx.bind(make), c, cw), c))
             save(job)
         elif o.get("ask") and job["clips"]:
             job["ask_result"] = "matched"

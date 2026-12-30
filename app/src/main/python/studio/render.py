@@ -810,14 +810,15 @@ def _filter(layout, fg_h, facecam=None, fill=None):
                 f"[b]scale={W}:{fg_h}:force_original_aspect_ratio=increase,crop={W}:{fg_h}[fg];"
                 f"[bg][fg]overlay=0:(H-h)/2,setsar=1[v0];")
     speed = _effective_render_speed()
+    # Option D: downscale -> boxblur -> eq (at tiny resolution) -> upscale for much faster Android blur rendering.
     if speed == "fast":
-        bg_vf = f"[a]scale=90:160:force_original_aspect_ratio=increase,crop=90:160,boxblur=4:1,scale={W}:{H}[bg];"
+        bg_vf = f"[a]scale=72:128:force_original_aspect_ratio=increase,crop=72:128,boxblur=3:1,scale={W}:{H}:flags=fast_bilinear[bg];"
     elif speed == "balanced":
-        bg_vf = (f"[a]scale=135:240:force_original_aspect_ratio=increase,crop=135:240,boxblur=5:2,"
-                 f"scale={W}:{H},eq=brightness=-0.14:saturation=1.15[bg];")
+        bg_vf = (f"[a]scale=108:192:force_original_aspect_ratio=increase,crop=108:192,boxblur=4:1,"
+                 f"eq=brightness=-0.14:saturation=1.15,scale={W}:{H}:flags=bilinear[bg];")
     else:
-        bg_vf = (f"[a]scale=180:320:force_original_aspect_ratio=increase,crop=180:320,boxblur=6:2,"
-                 f"scale={W}:{H},eq=brightness=-0.14:saturation=1.15[bg];")
+        bg_vf = (f"[a]scale=135:240:force_original_aspect_ratio=increase,crop=135:240,boxblur=5:2,"
+                 f"eq=brightness=-0.14:saturation=1.15,scale={W}:{H}:flags=bilinear[bg];")
     return (f"{head},split=2[a][b];"
             f"{bg_vf}"
             f"[b]scale={W}:{fg_h}:force_original_aspect_ratio=increase,crop={W}:{fg_h}[fg];"
