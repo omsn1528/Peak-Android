@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentCallbacks2
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -20,6 +21,7 @@ import android.os.Environment
 import android.os.PowerManager
 import android.provider.MediaStore
 import android.provider.Settings
+import android.view.ViewGroup
 import org.json.JSONObject
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
@@ -47,6 +49,10 @@ class MainActivity : AppCompatActivity() {
     companion object {
         @Volatile
         private var currentRef: java.lang.ref.WeakReference<MainActivity>? = null
+        @Volatile
+        private var lastRenderCrashAt = 0L
+        @Volatile
+        private var renderCrashCount = 0
 
         fun finishAndExit() {
             val act = currentRef?.get() ?: return
@@ -957,8 +963,39 @@ class MainActivity : AppCompatActivity() {
                     view: WebView?,
                     detail: RenderProcessGoneDetail?
                 ): Boolean {
+                    val now = System.currentTimeMillis()
+                    if (now - lastRenderCrashAt < 10_000L) {
+                        renderCrashCount++
+                    } else {
+                        renderCrashCount = 1
+                    }
+                    lastRenderCrashAt = now
+                    try {
+                        val dead = view ?: if (this@MainActivity::webView.isInitialized) this@MainActivity.webView else null
+                        if (dead != null) {
+                            (dead.parent as? ViewGroup)?.removeView(dead)
+                            dead.stopLoading()
+                            dead.destroy()
+                        }
+                    } catch (_: Exception) {}
                     if (!isFinishing && !isDestroyed) {
-                        recreate()
+                        if (renderCrashCount <= 2) {
+                            runOnUiThread {
+                                if (!isFinishing && !isDestroyed) {
+                                    try {
+                                        recreate()
+                                    } catch (_: Exception) {}
+                                }
+                            }
+                        } else {
+                            runOnUiThread {
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    "PeakExe UI paused due to low memory. Tap the app icon after closing background apps.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
                     }
                     return true
                 }
@@ -1015,6 +1052,47 @@ class MainActivity : AppCompatActivity() {
         }
         if (this::webView.isInitialized) {
             webView.evaluateJavascript("window.__peakexeResumed && window.__peakexeResumed();", null)
+        }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
+            level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+            level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
+        ) {
+            val includeDisk = level >= ComponentCallbacks2.TRIM_MEMORY_COMPLETE ||
+                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
+            releaseNonCriticalMemory(includeDisk)
+        }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        releaseNonCriticalMemory(includeDisk = true)
+    }
+
+    private fun releaseNonCriticalMemory(includeDisk: Boolean) {
+        runOnUiThread {
+            try {
+                if (this::webView.isInitialized) {
+                    webView.clearCache(includeDisk)
+                    if (includeDisk) webView.clearHistory()
+                    @Suppress("DEPRECATION")
+                    webView.freeMemory()
+                }
+            } catch (_: Exception) {}
+        }
+        if (includeDisk) {
+            try {
+                listOf("share", "shared").forEach { sub ->
+                    File(cacheDir, sub).listFiles()?.forEach { f ->
+                        if (f.isFile && System.currentTimeMillis() - f.lastModified() > 60_000L) {
+                            f.delete()
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
         }
     }
 

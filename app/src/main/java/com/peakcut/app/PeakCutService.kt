@@ -95,6 +95,20 @@ class PeakCutService : Service() {
         super.onTaskRemoved(rootIntent)
     }
 
+    override fun onTimeout(startId: Int) {
+        // Android 14+ foreground-service timeout guard: release locks and stop cleanly instead of crashing.
+        activeWork = false
+        releasePowerLocks()
+        try {
+            val nm = getSystemService(NotificationManager::class.java)
+            nm.notify(NOTIF_ID, buildBgNotification("Paused at system time limit \u2014 reopen PeakExe to resume"))
+        } catch (_: Exception) {}
+        try {
+            stopSelf(startId)
+        } catch (_: Exception) {}
+        super.onTimeout(startId)
+    }
+
     override fun onDestroy() {
         releasePowerLocks()
         instance = null

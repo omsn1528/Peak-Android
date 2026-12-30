@@ -3,7 +3,9 @@ import array
 import json
 import math
 import re
+import struct
 import subprocess
+import threading
 import time
 import wave
 from pathlib import Path
@@ -1217,6 +1219,99 @@ def extract_audio(src: Path, wav: Path):
          "-af", "aresample=async=1:first_pts=0", "-c:a", "pcm_s16le", str(wav)])
 
 
+def _find_wav_data_offset(path: Path) -> tuple[int, int]:
+    """Return (data_offset, nframes) for a 16 kHz mono 16-bit PCM WAV file."""
+    with wave.open(str(path), "rb") as w:
+        sr = w.getframerate()
+        ch = w.getnchannels()
+        sw = w.getsampwidth()
+        nframes = w.getnframes()
+        if sr != 16000 or ch != 1 or sw != 2:
+            raise ValueError(f"Expected 16kHz mono 16-bit PCM WAV, got {sr}Hz ch={ch} sw={sw}")
+    with open(path, "rb") as f:
+        header = f.read(12)
+        if len(header) < 12 or header[:4] != b"RIFF" or header[8:12] != b"WAVE":
+            raise ValueError("Invalid WAV header")
+        while True:
+            ch_hdr = f.read(8)
+            if len(ch_hdr) < 8:
+                raise ValueError("WAV data chunk not found")
+            cid, csize = struct.unpack("<4sI", ch_hdr)
+            if cid == b"data":
+                return f.tell(), nframes
+            # RIFF chunks are padded to even byte boundaries
+            f.seek(csize + (csize & 1), 1)
+
+
+class DiskAudio:
+    """Thread-safe disk-backed 16 kHz mono int16 WAV reader.
+
+    Supports len(), indexing, and slicing returning array('h') without loading
+    multi-hour PCM buffers into RAM.
+    """
+
+    def __init__(self, path: Path):
+        self.path = Path(path)
+        self._data_offset, self._nframes = _find_wav_data_offset(self.path)
+        self._lock = threading.Lock()
+        self._fh = open(self.path, "rb")
+
+    def __len__(self) -> int:
+        return self._nframes
+
+    def __getitem__(self, key):
+        if isinstance(key, slice):
+            start, stop, step = key.indices(self._nframes)
+            if start >= stop:
+                return array.array("h")
+            if step == 1:
+                return self.read_frames(start, stop)
+            raw = self.read_frames(start, stop)
+            return raw[::step]
+        idx = int(key)
+        if idx < 0:
+            idx += self._nframes
+        if idx < 0 or idx >= self._nframes:
+            raise IndexError(idx)
+        return self.read_frames(idx, idx + 1)[0]
+
+    def read_frames(self, start: int, stop: int):
+        a = max(0, int(start))
+        b = min(self._nframes, int(stop))
+        if b <= a:
+            return array.array("h")
+        n = b - a
+        with self._lock:
+            if self._fh is None or self._fh.closed:
+                return array.array("h")
+            self._fh.seek(self._data_offset + a * 2)
+            raw = self._fh.read(n * 2)
+        arr = array.array("h")
+        arr.frombytes(raw[: (len(raw) // 2) * 2])
+        return arr
+
+    def close(self):
+        with self._lock:
+            fh = self._fh
+            self._fh = None
+        if fh is not None:
+            try:
+                fh.close()
+            except OSError:
+                pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.close()
+
+
+def open_audio(wav: Path) -> DiskAudio:
+    """Open a 16 kHz mono int16 WAV for low-RAM disk-backed chunked access."""
+    return DiskAudio(wav)
+
+
 def load_audio(wav: Path):
     with wave.open(str(wav), "rb") as w:
         assert w.getframerate() == 16000
@@ -1226,16 +1321,30 @@ def load_audio(wav: Path):
     return arr
 
 
+def loudness_per_second_range(audio, start_sample: int = 0, end_sample: int | None = None, chunk_secs: int = 60) -> list[float]:
+    """RMS level in dB for each second in [start_sample:end_sample], reading in small chunks."""
+    total = len(audio)
+    lo = max(0, int(start_sample))
+    hi = total if end_sample is None else min(total, int(end_sample))
+    n = (hi - lo) // 16000
+    if n <= 0:
+        return [0.0]
+    out: list[float] = []
+    inv = 1.0 / (32768.0 * 32768.0 * 16000.0)
+    step_sec = max(1, int(chunk_secs))
+    for s0 in range(0, n, step_sec):
+        secs = min(step_sec, n - s0)
+        a = lo + s0 * 16000
+        b = a + secs * 16000
+        chunk = audio[a:b]
+        for sec in range(secs):
+            base = sec * 16000
+            # Stride by 4 (4 kHz RMS) for 4x speed on mobile CPU with <0.1 dB difference
+            sq = sum(chunk[i] * chunk[i] for i in range(base, base + 16000, 4)) * 4.0
+            out.append(10.0 * math.log10(sq * inv + 1e-10))
+    return out
+
+
 def loudness_per_second(audio) -> list[float]:
     """RMS level in dB for each second of audio (pure Python, zero numpy)."""
-    n = len(audio) // 16000
-    if n == 0:
-        return [0.0]
-    out = []
-    inv = 1.0 / (32768.0 * 32768.0 * 16000.0)
-    for sec in range(n):
-        base = sec * 16000
-        # Stride by 4 (4 kHz RMS) for 4x speed on mobile CPU with <0.1 dB difference
-        sq = sum(audio[i] * audio[i] for i in range(base, base + 16000, 4)) * 4.0
-        out.append(10.0 * math.log10(sq * inv + 1e-10))
-    return out
+    return loudness_per_second_range(audio, 0, len(audio))

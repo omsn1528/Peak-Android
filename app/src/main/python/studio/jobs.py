@@ -449,6 +449,81 @@ def save(job):
         _put_in_place(tmp, d / "job.json")
 
 
+def _words_chunk_dir(d: Path) -> Path:
+    return d / "words_chunks"
+
+
+def _has_words(d: Path) -> bool:
+    """True if a job has either a flushed words.json or incremental chunk checkpoints."""
+    if (d / "words.json").is_file():
+        return True
+    cd = _words_chunk_dir(d)
+    return cd.is_dir() and any(cd.glob("*.json"))
+
+
+def _write_words_chunk(d: Path, bi: int, chunk_words: list):
+    """Write one block's words atomically so long jobs never rewrite full words.json on every block."""
+    cd = _words_chunk_dir(d)
+    cd.mkdir(parents=True, exist_ok=True)
+    target = cd / f"{bi:04d}.json"
+    tmp = cd / f"{bi:04d}.json.tmp"
+    tmp.write_text(json.dumps(chunk_words), encoding="utf-8")
+    _put_in_place(tmp, target)
+
+
+def _load_words_checkpoint(d: Path, max_blocks: int | None = None) -> list:
+    """Load words from incremental chunk files (preferred) or legacy words.json."""
+    cd = _words_chunk_dir(d)
+    if cd.is_dir():
+        files = sorted(cd.glob("*.json"))
+        if files:
+            out: list = []
+            for f in files:
+                try:
+                    idx = int(f.stem)
+                except ValueError:
+                    continue
+                if max_blocks is not None and idx >= max_blocks:
+                    continue
+                try:
+                    part = json.loads(f.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue
+                if isinstance(part, list):
+                    out.extend(part)
+            if out or max_blocks == 0:
+                return out
+    wf = d / "words.json"
+    if wf.is_file():
+        try:
+            data = json.loads(wf.read_text(encoding="utf-8"))
+            return data if isinstance(data, list) else []
+        except (OSError, ValueError):
+            return []
+    return []
+
+
+def _flush_words(d: Path, words: list):
+    """Write merged words.json atomically once and remove temporary chunk checkpoints."""
+    _write_words_atomic(d, words)
+    shutil.rmtree(_words_chunk_dir(d), ignore_errors=True)
+
+
+def _write_words_atomic(d: Path, words: list):
+    """Write words.json atomically (temp file + os.replace) so mid-crash kills never corrupt checkpoints."""
+    target = d / "words.json"
+    tmp = d / "words.json.tmp"
+    tmp.write_text(json.dumps(words), encoding="utf-8")
+    _put_in_place(tmp, target)
+
+
+def _words_for_clip(words: list, clip: dict, before: float = 150.0, after: float = 22.0) -> list:
+    """Return only the time-window slice of words a clip render needs instead of copying the whole transcript."""
+    lo = float(clip.get("start") or 0.0) - before
+    hi = float(clip.get("end") or 0.0) + after
+    return [w for w in words if isinstance(w, dict) and lo <= _f(w.get("s")) <= hi]
+
+
 def _put_in_place(tmp: Path, target: Path):
     """Move the freshly written job.json over the old one.
 
@@ -571,7 +646,7 @@ def _load_file(f: Path, uid: str):
                 job["recover"] = True
             elif job.get("resume"):
                 c["status"] = "queued"  # the video is being picked up again: this clip is made then
-            elif job.get("kind") != "live" and (f.parent / "words.json").is_file():
+            elif job.get("kind") != "live" and _has_words(f.parent):
                 c["status"] = "queued"  # a single clip being re-made: jobs.start() makes it again
                 job.setdefault("remake", []).append(c["id"])
             else:
@@ -1718,14 +1793,19 @@ def slim(job, audio=None, force=False) -> int:
     d = Path(job["dir"])
     src = Path(job["source_path"]) if job.get("source_path") and Path(job["source_path"]).is_file() else files[0]
     todo = [c for c in job.get("clips", []) if c.get("status") == "done" and not c.get("src")]
+    opened_audio = None
     if todo:
         if audio is None:
             wav = d / "slim.wav"
             try:
                 media.extract_audio(src, wav)
-                audio = media.load_audio(wav)
-            finally:
+                opened_audio = media.open_audio(wav)
+                audio = opened_audio
+            except Exception:
+                if opened_audio is not None:
+                    opened_audio.close()
                 wav.unlink(missing_ok=True)
+                raise
         made = []
         try:
             for clip in todo:
@@ -1734,12 +1814,12 @@ def slim(job, audio=None, force=False) -> int:
                 piece = d / "clips" / f"{clip['id']}.src{src.suffix.lower() or '.mp4'}"
                 media.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{want:.2f}", "-t", f"{until - want:.2f}", "-i", str(src),
                            "-c", "copy", "-avoid_negative_ts", "make_zero", str(piece)], timeout=900)
-                wav = d / "clips" / f"{clip['id']}.slim.wav"
+                wav_p = d / "clips" / f"{clip['id']}.slim.wav"
                 try:
-                    media.extract_audio(piece, wav)
-                    part = media.load_audio(wav)
+                    media.extract_audio(piece, wav_p)
+                    part = media.load_audio(wav_p)
                 finally:
-                    wav.unlink(missing_ok=True)
+                    wav_p.unlink(missing_ok=True)
                 meta = media.probe(piece)
                 if meta["duration"] < (clip["end"] - clip["start"]) * 0.9:
                     raise RuntimeError("the kept stretch came out too short")
@@ -1749,6 +1829,10 @@ def slim(job, audio=None, force=False) -> int:
             for _c, piece, _a, _b in made:
                 piece.unlink(missing_ok=True)
             raise
+        finally:
+            if opened_audio is not None:
+                opened_audio.close()
+                (d / "slim.wav").unlink(missing_ok=True)
         for clip, piece, a, b in made:
             clip.update(src=str(piece), src_offset=a, src_end=b)
         save(job)
@@ -2089,10 +2173,10 @@ def _run_job(job):
     notes = []
     face = False       # where the webcam is in the source, found once; False means not looked for yet
     usage.set_context(job["creator"], job["title"] or src.get("name"))
-    resuming = bool(job.pop("resume", False)) and (d / "words.json").is_file()
+    resuming = bool(job.pop("resume", False)) and _has_words(d)
     # "Clip anyway": the transcript is already written; only the moments are picked again, and the AI must return
     # the best there are instead of none
-    forcing = bool(o.get("force")) and not resuming and (d / "words.json").is_file()
+    forcing = bool(o.get("force")) and not resuming and _has_words(d)
     if resuming:   # after a restart: keep the transcript parts, clips and AI answers already made, and carry on
         _set(job, status="running", stage="Picking up where it stopped", step=_job_step(job), error=None)
     elif forcing:
@@ -2162,342 +2246,373 @@ def _run_job(job):
         _auto_style(job, o, d, video=audio_file)
     wav = d / "audio.wav"
     media.extract_audio(audio_file, wav)
-    audio = media.load_audio(wav)
-    wav.unlink(missing_ok=True)
-    if src["type"] == "url" and not audio_from_video:
-        audio_file.unlink(missing_ok=True)
-    if not job["duration"]:
-        job["duration"] = len(audio) / 16000
-    if audio_offset > 0:
-        import array as _arr
-        # Pad silence prefix for [0..audio_offset] or map lo/hi cleanly to the downloaded slice
-        lo = 0
-        hi = len(audio)
-    else:
-        lo = int((o["range_start"] or 0) * 16000)
-        hi = min(len(audio), int(o["range_end"] * 16000)) if o["range_end"] else len(audio)
-    span = (hi - lo) / 16000
-    db = media.loudness_per_second(audio[lo:hi])
-    _checkpoint(job)
-
-    vlock, vstate = threading.Lock(), {}
-
-    def whole_video():
-        """Wait for the background download once; retry it, or give up and use pieces."""
-        with vlock:
-            if "path" not in vstate:
-                path = None
-                try:
-                    path = video.result()
-                except Exception as e:  # noqa: BLE001 - sites sometimes refuse a download
-                    notes.append(f"Video download refused once ({str(e)[-80:]}), retrying")
-                    try:
-                        path = media.download(src["url"], d, int(o["quality"]))
-                    except Exception as e2:  # noqa: BLE001
-                        notes.append(f"Whole-video download failed ({str(e2)[-80:]}), fetching clip parts instead")
-                if path:
-                    info = media.probe(path)
-                    job.update(source_path=str(path), width=info["width"], height=info["height"])
-                vstate["path"] = path
-            return vstate["path"]
-
-    exact = {}      # clip id -> (from, to, words): our own model's words for just that clip
-
-    began = {}       # clip id -> when work on it started
-    clip_stage = {}  # clip id -> (substage: download|stt|render, substage_started_at)
-
-    def make(clip, words_now):
-        _checkpoint(job)                 # paused or ended: do not start another clip
-        cid = clip["id"]
-        began[cid] = time.time()
-        if src["type"] == "url" and (pieces or not whole_video()):
-            clip_stage[cid] = ("download", time.time())
-            _fetch_piece(job, clip, audio, audio_offset=audio_offset)
-            _checkpoint(job)
-        # Skip the narrow clip-only STT pass when _listen() is about to transcribe the full
-        # padded clip window [start - HEAR_BEFORE, end + HEAR_AFTER] for this clip.
-        will_listen = not clip.get("heard") and not clip.get("version") and not clip.get("listen_error") and can_listen()
-        if clip["status"] != "error" and clip.get("captions", True) and yt_model and not will_listen:
-            clip_stage[cid] = ("stt", time.time())
-            a0 = max(lo, int((clip["start"] - audio_offset - 1.5) * 16000))
-            b0 = min(hi, int((clip["end"] - audio_offset + 1.5) * 16000))
-            try:
-                base_sec = audio_offset + a0 / 16000
-                tw = [dict(w, s=round(w["s"] + base_sec, 2), e=round(w["e"] + base_sec, 2))
-                      for w in transcribe.transcribe(audio[a0:b0], lang=yt_model)]
-            except Exception:  # noqa: BLE001 - the clip is still made, with YouTube's words
-                tw = []
-            if len(tw) >= 3:
-                exact[clip["id"]] = (audio_offset + a0 / 16000, audio_offset + b0 / 16000, tw)
-                words_now = tw
-        if clip["status"] != "error":
-            _checkpoint(job)             # do not start a render after Pause or End
-            clip_stage[cid] = ("render", time.time())
-            render_one(job, clip, words_now)
-
-    cpus = os.cpu_count() or 4
-    # On Android (limited mobile RAM / background LMKD), encode one clip at a time while lookahead fetches/transcribes.
-    renders = ThreadPoolExecutor(1 if android_bridge.is_android() else max(2, min(6, cpus // 3)))
-    futures = []
-    step = BLOCK * 16000 if span > PROGRESSIVE_FROM else hi - lo
-    blocks = [(x, min(hi, x + step)) for x in range(lo, hi, step)] or [(lo, hi)]
-    words, tokens, model = [], 0, None
-    done_blocks = 0
-    yt = None
-    if src["type"] == "url" and config.YT_TRANSCRIPT and media.is_youtube(src["url"]) and not forcing:
-        try:
-            yt = media.youtube_words(src["url"])
-        except Exception:  # noqa: BLE001 - no transcript to borrow: ours is written as usual
-            yt = None
-        if yt and not _covers(yt[0], lo / 16000, hi / 16000):
-            yt = None
-        job["transcript_from"] = "youtube" if yt else "own"
-    # The language spoken decides the captions: YouTube's word for it when its transcript is used, else the choice
-    # made. ("Clip anyway" keeps what the first run found.)
-    if not forcing:
-        job["lang"] = yt[1] if yt else speech
-    # A clip found with YouTube's transcript gets its on-screen words from our own speech model (cloud STT on Android
-    # works for any language so YouTube's lagged captions never stay out of sync).
-    yt_code = (yt[1].lower().split("-")[0] if yt else "")
-    yt_model = (yt_code or "auto") if (yt and android_bridge.is_android()) else (yt_code if fetch_model.known(yt_code) and (yt_code == fetch_model.DEFAULT or fetch_model.ready(yt_code)) else "")
-    if not yt and not forcing and speech != fetch_model.DEFAULT and not transcribe.REMOTE and not fetch_model.ready(speech):
-        if fetch_model.state[speech]["doing"]:
-            _set(job, stage=f"Waiting for the {fetch_model.label(speech)} speech model to finish downloading", step="video")
-        fetch_model.ensure(speech, start=False)      # waits for a download already running, else says what to do
-    if forcing:
-        try:
-            words = json.loads((d / "words.json").read_text(encoding="utf-8"))
-        except ValueError:
-            words = []
-    if resuming:
-        try:
-            words = json.loads((d / "words.json").read_text(encoding="utf-8"))
-        except ValueError:
-            words = []
-        done_blocks = min(int(job.get("done_blocks", 0)), len(blocks)) if words else 0
-        tokens, model = int((job.get("ai") or {}).get("tokens", 0)), (job.get("ai") or {}).get("model")
-        if done_blocks < len(blocks):     # words past the last finished part are transcribed again
-            cut = blocks[done_blocks][0] / 16000
-            words = [w for w in words if w["s"] < cut]
-        for c in job["clips"]:            # clips found before the restart that were not finished yet
-            if c.get("status") not in ("done", "error", "dropped"):
-                c["status"] = "queued"
-                futures.append((renders.submit(ctx.bind(make), c, list(words)), c))
-        save(job)
-    # The transcript of the next part is written while the AI is still reading this one (the AI is a wait on the
-    # network, the transcript is work on this machine), so neither waits for the other.
-    ahead = ThreadPoolExecutor(2, thread_name_prefix="ahead")
-    heard, now_on = {}, [done_blocks]
-
-    def hear(i):
-        if i < len(blocks) and i >= done_blocks and i not in heard:
-            a_, b_ = blocks[i]
-            last = [0.0]
-
-            def tp(p, i=i, a_=a_, b_=b_):
-                if now_on[0] == i and p - last[0] > 0.05:      # only the part being shown moves the bar
-                    last[0] = p
-                    _set(job, progress=max(job["progress"], 0.14 + 0.78 * ((a_ - lo) + p * (b_ - a_)) / max(1, hi - lo)))
-            heard[i] = ahead.submit(ctx.bind(transcribe.transcribe), audio[a_:b_], tp, speech)
-
-    # The ad breaks and static screens of the whole video, found once. It reads the video end to end,
-    # so it is done here rather than for each clip, and only when asked for.
-    statics = quality.static_ranges(job.get("source_path") or "") if config.SKIP_STATIC else []
-    spare = []
-    if o.get("auto_count"):
-        if not job.get("auto_n"):
-            job["auto_n"] = max(3, min(20, round(sum(b - a for a, b in blocks) / 16000 / 240)))
-            save(job)
-        o["max_clips"] = job["auto_n"]
-    if o.get("ask") and "ask_count" not in job:
-        try:
-            usage.set_context(job.get("creator"), job.get("title") or "")
-            job["ask_count"] = brain.ask_count(o["ask"])
-        except Exception:  # noqa: BLE001
-            job["ask_count"] = None
-        if job["ask_count"]:
-            o["max_clips"] = min(int(o["max_clips"]), job["ask_count"])
-        save(job)
-    for bi, (a, b) in enumerate(blocks):
-        if bi < done_blocks:
-            continue                      # transcribed and checked by the AI before the restart
-        _checkpoint(job)                  # paused or ended: stop between parts, never mid-file
-        shift = (a / 16000) + audio_offset
-        b_sec = shift + (b - a) / 16000
-        where = f" (minute {round((a - lo) / 16000 / 60)} of {round(span / 60)})" if len(blocks) > 1 else ""
-        if forcing:
-            _set(job, stage="Looking closely for the best moments" + where, step="moments")
-            bw = [dict(w, s=round(w["s"] - shift, 2), e=round(w["e"] - shift, 2)) for w in words if shift <= w["s"] < b_sec]
-        elif yt:
-            _set(job, stage="Reading the transcript" + where, step="words")
-            bw = [dict(w, s=round(w["s"] - shift, 2), e=round(w["e"] - shift, 2)) for w in yt[0] if shift <= w["s"] < b_sec]
+    audio = media.open_audio(wav)
+    try:
+        if src["type"] == "url" and not audio_from_video:
+            audio_file.unlink(missing_ok=True)
+        if not job["duration"]:
+            job["duration"] = len(audio) / 16000
+        if audio_offset > 0:
+            # Pad silence prefix for [0..audio_offset] or map lo/hi cleanly to the downloaded slice
+            lo = 0
+            hi = len(audio)
         else:
-            _set(job, stage="Writing the transcript" + where, step="words")
-            now_on[0] = bi
-            hear(bi)
-            hear(bi + 1)
-            bw = heard.pop(bi).result()
+            lo = int((o["range_start"] or 0) * 16000)
+            hi = min(len(audio), int(o["range_end"] * 16000)) if o["range_end"] else len(audio)
+        span = (hi - lo) / 16000
+        db = media.loudness_per_second_range(audio, lo, hi)
         _checkpoint(job)
-        _set(job, progress=max(job["progress"], 0.14 + 0.78 * (b - lo) / max(1, hi - lo)))
+
+        vlock, vstate = threading.Lock(), {}
+
+        def whole_video():
+            """Wait for the background download once; retry it, or give up and use pieces."""
+            with vlock:
+                if "path" not in vstate:
+                    path = None
+                    try:
+                        path = video.result()
+                    except Exception as e:  # noqa: BLE001 - sites sometimes refuse a download
+                        notes.append(f"Video download refused once ({str(e)[-80:]}), retrying")
+                        try:
+                            path = media.download(src["url"], d, int(o["quality"]))
+                        except Exception as e2:  # noqa: BLE001
+                            notes.append(f"Whole-video download failed ({str(e2)[-80:]}), fetching clip parts instead")
+                    if path:
+                        info = media.probe(path)
+                        job.update(source_path=str(path), width=info["width"], height=info["height"])
+                    vstate["path"] = path
+                return vstate["path"]
+
+        exact = {}      # clip id -> (from, to, words): our own model's words for just that clip
+
+        began = {}       # clip id -> when work on it started
+        clip_stage = {}  # clip id -> (substage: download|stt|render, substage_started_at)
+
+        def make(clip, words_now):
+            _checkpoint(job)                 # paused or ended: do not start another clip
+            cid = clip["id"]
+            began[cid] = time.time()
+            if src["type"] == "url" and (pieces or not whole_video()):
+                clip_stage[cid] = ("download", time.time())
+                _fetch_piece(job, clip, audio, audio_offset=audio_offset)
+                _checkpoint(job)
+            # Skip the narrow clip-only STT pass when _listen() is about to transcribe the full
+            # padded clip window [start - HEAR_BEFORE, end + HEAR_AFTER] for this clip.
+            will_listen = not clip.get("heard") and not clip.get("version") and not clip.get("listen_error") and can_listen()
+            if clip["status"] != "error" and clip.get("captions", True) and yt_model and not will_listen:
+                clip_stage[cid] = ("stt", time.time())
+                a0 = max(lo, int((clip["start"] - audio_offset - 1.5) * 16000))
+                b0 = min(hi, int((clip["end"] - audio_offset + 1.5) * 16000))
+                try:
+                    base_sec = audio_offset + a0 / 16000
+                    tw = [dict(w, s=round(w["s"] + base_sec, 2), e=round(w["e"] + base_sec, 2))
+                          for w in transcribe.transcribe(audio[a0:b0], lang=yt_model)]
+                except Exception:  # noqa: BLE001 - the clip is still made, with YouTube's words
+                    tw = []
+                if len(tw) >= 3:
+                    exact[clip["id"]] = (audio_offset + a0 / 16000, audio_offset + b0 / 16000, tw)
+                    words_now = tw
+            if clip["status"] != "error":
+                _checkpoint(job)             # do not start a render after Pause or End
+                clip_stage[cid] = ("render", time.time())
+                render_one(job, clip, words_now)
+
+        is_android = android_bridge.is_android()
+        cpus = os.cpu_count() or 4
+        # On Android, strictly serialize heavy work: transcribe chunk -> AI -> render clip (one at a time).
+        renders = None if is_android else ThreadPoolExecutor(max(2, min(6, cpus // 3)))
+        futures = []
+        step = BLOCK * 16000 if span > PROGRESSIVE_FROM else hi - lo
+        blocks = [(x, min(hi, x + step)) for x in range(lo, hi, step)] or [(lo, hi)]
+        words, tokens, model = [], 0, None
+        done_blocks = 0
+        yt = None
+        if src["type"] == "url" and config.YT_TRANSCRIPT and media.is_youtube(src["url"]) and not forcing:
+            try:
+                yt = media.youtube_words(src["url"])
+            except Exception:  # noqa: BLE001 - no transcript to borrow: ours is written as usual
+                yt = None
+            if yt and not _covers(yt[0], lo / 16000, hi / 16000):
+                yt = None
+            job["transcript_from"] = "youtube" if yt else "own"
+        # The language spoken decides the captions: YouTube's word for it when its transcript is used, else the choice
+        # made. ("Clip anyway" keeps what the first run found.)
         if not forcing:
-            words += [dict(w, s=round(w["s"] + shift, 2), e=round(w["e"] + shift, 2)) for w in bw]
-            (d / "words.json").write_text(json.dumps(words), encoding="utf-8")
-        _set(job, stage=("Looking closely for the best moments" if forcing else "Finding the best moments") + where, step="moments", word_count=len(words))
-        left = int(o["max_clips"]) - len(job["clips"])
-        if left <= 0 or len(bw) < 8:
+            job["lang"] = yt[1] if yt else speech
+        # A clip found with YouTube's transcript gets its on-screen words from our own speech model (cloud STT on Android
+        # works for any language so YouTube's lagged captions never stay out of sync).
+        yt_code = (yt[1].lower().split("-")[0] if yt else "")
+        yt_model = (yt_code or "auto") if (yt and is_android) else (yt_code if fetch_model.known(yt_code) and (yt_code == fetch_model.DEFAULT or fetch_model.ready(yt_code)) else "")
+        if not yt and not forcing and speech != fetch_model.DEFAULT and not transcribe.REMOTE and not fetch_model.ready(speech):
+            if fetch_model.state[speech]["doing"]:
+                _set(job, stage=f"Waiting for the {fetch_model.label(speech)} speech model to finish downloading", step="video")
+            fetch_model.ensure(speech, start=False)      # waits for a download already running, else says what to do
+        if forcing:
+            words = _load_words_checkpoint(d)
+        elif not resuming:
+            shutil.rmtree(_words_chunk_dir(d), ignore_errors=True)
+        if resuming:
+            done_blocks = min(int(job.get("done_blocks", 0)), len(blocks))
+            words = _load_words_checkpoint(d, max_blocks=done_blocks)
+            if not _has_words(d):
+                done_blocks = 0
+            tokens, model = int((job.get("ai") or {}).get("tokens", 0)), (job.get("ai") or {}).get("model")
+            if done_blocks < len(blocks):     # words past the last finished part are transcribed again
+                cut = (blocks[done_blocks][0] / 16000) + audio_offset
+                words = [w for w in words if w["s"] < cut]
+            for c in job["clips"]:            # clips found before the restart that were not finished yet
+                if c.get("status") not in ("done", "error", "dropped"):
+                    c["status"] = "queued"
+                    cw = _words_for_clip(words, c)
+                    if is_android:
+                        _set(job, stage="Finishing the clips", step="clips", progress=max(job["progress"], 0.92))
+                        make(c, cw)
+                    else:
+                        futures.append((renders.submit(ctx.bind(make), c, cw), c))
+            save(job)
+        # On desktop/server, transcribe the next block in the background while the AI reads the current one.
+        # On Android, keep it strictly single-threaded to avoid RAM spikes and native contention.
+        ahead = None if is_android else ThreadPoolExecutor(2, thread_name_prefix="ahead")
+        heard, now_on = {}, [done_blocks]
+
+        def hear(i):
+            if i < len(blocks) and i >= done_blocks and i not in heard:
+                a_, b_ = blocks[i]
+                last = [0.0]
+
+                def tp(p, i=i, a_=a_, b_=b_):
+                    if now_on[0] == i and p - last[0] > 0.05:      # only the part being shown moves the bar
+                        last[0] = p
+                        _set(job, progress=max(job["progress"], 0.14 + 0.78 * ((a_ - lo) + p * (b_ - a_)) / max(1, hi - lo)))
+                heard[i] = ahead.submit(ctx.bind(transcribe.transcribe), audio[a_:b_], tp, speech)
+
+        # The ad breaks and static screens of the whole video, found once. It reads the video end to end,
+        # so it is done here rather than for each clip, and only when asked for.
+        statics = quality.static_ranges(job.get("source_path") or "") if config.SKIP_STATIC else []
+        spare = []
+        if o.get("auto_count"):
+            if not job.get("auto_n"):
+                job["auto_n"] = max(3, min(20, round(sum(b - a for a, b in blocks) / 16000 / 240)))
+                save(job)
+            o["max_clips"] = job["auto_n"]
+        if o.get("ask") and "ask_count" not in job:
+            try:
+                usage.set_context(job.get("creator"), job.get("title") or "")
+                job["ask_count"] = brain.ask_count(o["ask"])
+            except Exception:  # noqa: BLE001
+                job["ask_count"] = None
+            if job["ask_count"]:
+                o["max_clips"] = min(int(o["max_clips"]), job["ask_count"])
+            save(job)
+        for bi, (a, b) in enumerate(blocks):
+            if bi < done_blocks:
+                continue                      # transcribed and checked by the AI before the restart
+            _checkpoint(job)                  # paused or ended: stop between parts, never mid-file
+            shift = (a / 16000) + audio_offset
+            b_sec = shift + (b - a) / 16000
+            where = f" (minute {round((a - lo) / 16000 / 60)} of {round(span / 60)})" if len(blocks) > 1 else ""
+            if forcing:
+                _set(job, stage="Looking closely for the best moments" + where, step="moments")
+                bw = [dict(w, s=round(w["s"] - shift, 2), e=round(w["e"] - shift, 2)) for w in words if shift <= w["s"] < b_sec]
+            elif yt:
+                _set(job, stage="Reading the transcript" + where, step="words")
+                bw = [dict(w, s=round(w["s"] - shift, 2), e=round(w["e"] - shift, 2)) for w in yt[0] if shift <= w["s"] < b_sec]
+            else:
+                _set(job, stage="Writing the transcript" + where, step="words")
+                now_on[0] = bi
+                if is_android:
+                    last = [0.0]
+
+                    def tp(p, a_=a, b_=b):
+                        if p - last[0] > 0.05:
+                            last[0] = p
+                            _set(job, progress=max(job["progress"], 0.14 + 0.78 * ((a_ - lo) + p * (b_ - a_)) / max(1, hi - lo)))
+                    bw = transcribe.transcribe(audio[a:b], tp, speech)
+                else:
+                    hear(bi)
+                    hear(bi + 1)
+                    bw = heard.pop(bi).result()
+            _checkpoint(job)
+            _set(job, progress=max(job["progress"], 0.14 + 0.78 * (b - lo) / max(1, hi - lo)))
+            if not forcing:
+                shifted = [dict(w, s=round(w["s"] + shift, 2), e=round(w["e"] + shift, 2)) for w in bw]
+                words.extend(shifted)
+                _write_words_chunk(d, bi, shifted)
+            _set(job, stage=("Looking closely for the best moments" if forcing else "Finding the best moments") + where, step="moments", word_count=len(words))
+            left = int(o["max_clips"]) - len(job["clips"])
+            if left <= 0 or len(bw) < 8:
+                job["done_blocks"] = bi + 1
+                save(job)
+                continue
+            quota = max(1, math.ceil(left / (len(blocks) - bi)))
+            s0 = int((a - lo) / 16000)
+            _checkpoint(job)
+            try:
+                found, ai = brain.find_clips(bw, db[s0: s0 + int((b - a) / 16000) + 1], (b - a) / 16000, job["title"],
+                                             job["uploader"], quota, int(o["min_len"]), int(o["max_len"]), notes.append,
+                                             game=game, force=bool(o.get("force")), focus=o.get("focus", ""), ask=o.get("ask", ""))
+            except brain.NoAI as e:
+                if not job["clips"]:
+                    raise RuntimeError(f"No clips were made. {e}") from e
+                notes.append("Part of the video was skipped because the AI stopped answering.")
+                found, ai = [], {}
+            _checkpoint(job)
+            tokens += ai.get("tokens", 0)
+            model = ai.get("model") or model
+            found = _scored(o, found, ai.get("model"))
+            spare += [dict(c, start=round(c["start"] + shift, 2), end=round(c["end"] + shift, 2))
+                      for c in _scored(o, ai.get("spare") or [], ai.get("model"))]
+            if ai.get("note"):
+                notes.append(ai["note"])
+            if config.ai_ready() and not ai.get("model") and bi < len(blocks) - 1:
+                notes.append(f"AI check on block {bi+1} had a temporary error; skipping to subsequent blocks for AI highlights.")
+                found = []
+            if found and statics:
+                keep = []
+                for c in found:
+                    a_s, b_s = c["start"] + shift, c["end"] + shift
+                    inside = quality.static_overlap(a_s, b_s, statics)
+                    if inside > 0.5 * max(1.0, b_s - a_s):
+                        notes.append(f"A clip from {round(a_s)}s was left out: it sat in an ad break or a static screen.")
+                    else:
+                        keep.append(c)
+                found = keep
+            for c in found:
+                _checkpoint(job)
+                c.update(id=f"clip{len(job['clips']) + 1:02d}", start=round(c["start"] + shift, 2),
+                         end=round(c["end"] + shift, 2), style=o["style"], layout=o["layout"],
+                         captions=o.get("captions", True), status="queued", version=0,
+                         music_mode=o.get("music_mode", "off"), music_track=o.get("music_track", ""),
+                         music_volume=o.get("music_volume", 0.16))
+                if o.get("look"):
+                    c.update(look=o["look"], template=o.get("template", "") if o.get("template") != templates.AUTO_ID else "")
+                if o.get("hook_text"):
+                    c["hook"] = o["hook_text"]
+                if o.get("description_text"):
+                    c["description"], c["fixed_description"] = o["description_text"], True
+                else:
+                    hashtags.apply(c, words, job["title"], job["uploader"], game)
+                if o["layout"] == "gameplay" and face is False:
+                    face = _facecam(job)
+                if face:
+                    c["facecam"] = face
+                job["clips"].append(c)
+                cw = _words_for_clip(words, c)
+                if is_android:
+                    _set(job, stage=f"Making clip {len(job['clips'])}", step="clips", progress=max(job["progress"], 0.14 + 0.78 * (b - lo) / max(1, hi - lo)))
+                    make(c, cw)
+                else:
+                    futures.append((renders.submit(ctx.bind(make), c, cw), c))
+            job["ai"] = {"model": model, "tokens": tokens, "note": "", "log": notes[-5:]}
             job["done_blocks"] = bi + 1
             save(job)
-            continue
-        quota = max(1, math.ceil(left / (len(blocks) - bi)))
-        s0 = int((a - lo) / 16000)
-        _checkpoint(job)
-        try:
-            found, ai = brain.find_clips(bw, db[s0: s0 + int((b - a) / 16000) + 1], (b - a) / 16000, job["title"],
-                                         job["uploader"], quota, int(o["min_len"]), int(o["max_len"]), notes.append,
-                                         game=game, force=bool(o.get("force")), focus=o.get("focus", ""), ask=o.get("ask", ""))
-        except brain.NoAI as e:
-            if not job["clips"]:
-                raise RuntimeError(f"No clips were made. {e}") from e
-            notes.append("Part of the video was skipped because the AI stopped answering.")
-            found, ai = [], {}
-        _checkpoint(job)
-        tokens += ai.get("tokens", 0)
-        model = ai.get("model") or model
-        found = _scored(o, found, ai.get("model"))
-        spare += [dict(c, start=round(c["start"] + shift, 2), end=round(c["end"] + shift, 2))
-                  for c in _scored(o, ai.get("spare") or [], ai.get("model"))]
-        if ai.get("note"):
-            notes.append(ai["note"])
-        if config.ai_ready() and not ai.get("model") and bi < len(blocks) - 1:
-            notes.append(f"AI check on block {bi+1} had a temporary error; skipping to subsequent blocks for AI highlights.")
-            found = []
-        if found and statics:
-            keep = []
-            for c in found:
-                a_s, b_s = c["start"] + shift, c["end"] + shift
-                inside = quality.static_overlap(a_s, b_s, statics)
-                if inside > 0.5 * max(1.0, b_s - a_s):
-                    notes.append(f"A clip from {round(a_s)}s was left out: it sat in an ad break or a static screen.")
+        if o.get("ask") and not job["clips"] and spare:
+            job["ask_result"] = "none"
+            taken = []
+            for c in sorted(spare, key=lambda c: -c.get("score", 0)):
+                if len(taken) >= int(o["max_clips"]) or any(c["start"] < t["end"] and t["start"] < c["end"] for t in taken):
+                    continue
+                taken.append(c)
+            for c in sorted(taken, key=lambda c: c["start"]):
+                c.update(id=f"clip{len(job['clips']) + 1:02d}", style=o["style"], layout=o["layout"],
+                         captions=o.get("captions", True), status="queued", version=0,
+                         music_mode=o.get("music_mode", "off"), music_track=o.get("music_track", ""),
+                         music_volume=o.get("music_volume", 0.16))
+                if o.get("look"):
+                    c.update(look=o["look"], template=o.get("template", "") if o.get("template") != templates.AUTO_ID else "")
+                if o.get("hook_text"):
+                    c["hook"] = o["hook_text"]
+                if o.get("description_text"):
+                    c["description"], c["fixed_description"] = o["description_text"], True
                 else:
-                    keep.append(c)
-            found = keep
-        for c in found:
-            _checkpoint(job)
-            c.update(id=f"clip{len(job['clips']) + 1:02d}", start=round(c["start"] + shift, 2),
-                     end=round(c["end"] + shift, 2), style=o["style"], layout=o["layout"],
-                     captions=o.get("captions", True), status="queued", version=0,
-                     music_mode=o.get("music_mode", "off"), music_track=o.get("music_track", ""),
-                     music_volume=o.get("music_volume", 0.16))
-            if o.get("look"):
-                c.update(look=o["look"], template=o.get("template", "") if o.get("template") != templates.AUTO_ID else "")
-            if o.get("hook_text"):
-                c["hook"] = o["hook_text"]
-            if o.get("description_text"):
-                c["description"], c["fixed_description"] = o["description_text"], True
-            else:
-                hashtags.apply(c, words, job["title"], job["uploader"], game)
-            if o["layout"] == "gameplay" and face is False:
-                face = _facecam(job)
-            if face:
-                c["facecam"] = face
-            job["clips"].append(c)
-            futures.append((renders.submit(ctx.bind(make), c, list(words)), c))
-        job["ai"] = {"model": model, "tokens": tokens, "note": "", "log": notes[-5:]}
-        job["done_blocks"] = bi + 1
-        save(job)
-    if o.get("ask") and not job["clips"] and spare:
-        job["ask_result"] = "none"
-        taken = []
-        for c in sorted(spare, key=lambda c: -c.get("score", 0)):
-            if len(taken) >= int(o["max_clips"]) or any(c["start"] < t["end"] and t["start"] < c["end"] for t in taken):
-                continue
-            taken.append(c)
-        for c in sorted(taken, key=lambda c: c["start"]):
-            c.update(id=f"clip{len(job['clips']) + 1:02d}", style=o["style"], layout=o["layout"],
-                     captions=o.get("captions", True), status="queued", version=0,
-                     music_mode=o.get("music_mode", "off"), music_track=o.get("music_track", ""),
-                     music_volume=o.get("music_volume", 0.16))
-            if o.get("look"):
-                c.update(look=o["look"], template=o.get("template", "") if o.get("template") != templates.AUTO_ID else "")
-            if o.get("hook_text"):
-                c["hook"] = o["hook_text"]
-            if o.get("description_text"):
-                c["description"], c["fixed_description"] = o["description_text"], True
-            else:
-                hashtags.apply(c, words, job["title"], job["uploader"], game)
-            job["clips"].append(c)
-            futures.append((renders.submit(ctx.bind(make), c, list(words)), c))
-        save(job)
-    elif o.get("ask") and job["clips"]:
-        job["ask_result"] = "matched"
-    if futures:
-        _set(job, stage="Finishing the clips", step="clips", progress=max(job["progress"], 0.92))
-    _wait_for_clips(job, futures, began, renders._max_workers, clip_stage=clip_stage)
-    if exact:
-        for a_s, b_s, tw in exact.values():
-            words = [w for w in words if not a_s <= w["s"] < b_s] + tw
-        words.sort(key=lambda w: w["s"])
-        (d / "words.json").write_text(json.dumps(words), encoding="utf-8")
-    renders.shutdown(wait=False)
-    ahead.shutdown(wait=False)
-    fetch.shutdown(wait=False)
-    o.pop("force", None)
-    clips = [c for c in job["clips"] if c.get("status") != "dropped"]
-    done_clips = [c for c in clips if c.get("status") == "done"]
-    err_clips = [c for c in clips if c.get("status") == "error"]
-    if not clips:
-        job["empty_since"] = time.time()
-    job["ai"] = {"model": model, "tokens": tokens, "log": notes[-5:], "note": ""}
-    if done_clips:
-        stage = "Done"
-    elif err_clips:
-        stage = f"Finished with {len(err_clips)} failed clip{'s' if len(err_clips) != 1 else ''}"
-    elif o.get("min_score"):
-        stage = f"Done, but no moment scored {o['min_score']} or higher"
-    else:
-        stage = "Done, but nothing clip-worthy was found"
-    with _lock:
-        _control.pop(job["id"], None)
-    if forcing and not clips:
-        stage = "Done, but there was no speech to clip"
-    _set(job, status="done", step="done", stage=stage, progress=1.0, took=round(time.time() - t0),
-         finished=time.time(), done_at=round(time.time()))
-    pxlog.log("info" if not err_clips else "warn", "clips", "job_finished",
-              "ok" if done_clips else "partial_or_failed",
-              job_id=job["id"], stage=stage, duration_ms=int((time.time() - t0) * 1000),
-              context={"done": len(done_clips), "errors": len(err_clips), "model": model or "none"})
-    # Every clip is made: this is the moment Auto Upload queues the finished Shorts, all together.
-    for fn in on_job_ready:
-        try:
-            fn(job)
-        except Exception:  # noqa: BLE001 - a posting problem must never mark the video as failed
-            traceback.print_exc()
-    try:
-        from . import notices
-        name = job.get("title") or job["source"].get("name") or "your video"
+                    hashtags.apply(c, words, job["title"], job["uploader"], game)
+                job["clips"].append(c)
+                cw = _words_for_clip(words, c)
+                if is_android:
+                    _set(job, stage=f"Making clip {len(job['clips'])}", step="clips", progress=max(job["progress"], 0.92))
+                    make(c, cw)
+                else:
+                    futures.append((renders.submit(ctx.bind(make), c, cw), c))
+            save(job)
+        elif o.get("ask") and job["clips"]:
+            job["ask_result"] = "matched"
+        if futures:
+            _set(job, stage="Finishing the clips", step="clips", progress=max(job["progress"], 0.92))
+        if renders is not None:
+            _wait_for_clips(job, futures, began, renders._max_workers, clip_stage=clip_stage)
+        if exact:
+            for a_s, b_s, tw in exact.values():
+                words = [w for w in words if not a_s <= w["s"] < b_s] + tw
+            words.sort(key=lambda w: w["s"])
+        if not forcing or exact:
+            _flush_words(d, words)
+        if renders is not None:
+            renders.shutdown(wait=False)
+        if ahead is not None:
+            ahead.shutdown(wait=False)
+        fetch.shutdown(wait=False)
+        o.pop("force", None)
+        clips = [c for c in job["clips"] if c.get("status") != "dropped"]
+        done_clips = [c for c in clips if c.get("status") == "done"]
+        err_clips = [c for c in clips if c.get("status") == "error"]
+        if not clips:
+            job["empty_since"] = time.time()
+        job["ai"] = {"model": model, "tokens": tokens, "log": notes[-5:], "note": ""}
         if done_clips:
-            n_title = f"{len(done_clips)} clip{'s' if len(done_clips) != 1 else ''} ready"
-            n_err = False
+            stage = "Done"
         elif err_clips:
-            n_title = f"Could not make {len(err_clips)} clip{'s' if len(err_clips) != 1 else ''}"
-            n_err = True
+            stage = f"Finished with {len(err_clips)} failed clip{'s' if len(err_clips) != 1 else ''}"
+        elif o.get("min_score"):
+            stage = f"Done, but no moment scored {o['min_score']} or higher"
         else:
-            n_title = "Nothing clip-worthy found"
-            n_err = False
-        notices.add(job.get("user"), "clips", n_title, name,
-                    f"/app/creators/{job['creator']}" if job.get("creator") else "/app/videos")
-        if android_bridge.is_android() and (done_clips or err_clips):
-            android_bridge.notify_done(n_title, name, job_id=job["id"], is_error=n_err)
-            android_bridge.update_notification("PeakExe is ready")
-    except Exception:  # noqa: BLE001
-        pass
-    creators.log(job["creator"], f"Video finished with {len(clips)} clips in {round(time.time() - t0)}s: {job['title']}")
-    # Tidying up comes after "ready": the clips are done and announced the moment the last one is made, and only
-    # then is the whole video cut down to each clip's own stretch (which can take a while on a long video).
-    try:
-        slim(job, audio)                 # only the clips are kept from here on (only with PEAKCUT_TIDY=1)
-    except Exception:  # noqa: BLE001 - the video is done either way; housekeeping tries again later
-        traceback.print_exc()
+            stage = "Done, but nothing clip-worthy was found"
+        with _lock:
+            _control.pop(job["id"], None)
+        if forcing and not clips:
+            stage = "Done, but there was no speech to clip"
+        _set(job, status="done", step="done", stage=stage, progress=1.0, took=round(time.time() - t0),
+             finished=time.time(), done_at=round(time.time()))
+        pxlog.log("info" if not err_clips else "warn", "clips", "job_finished",
+                  "ok" if done_clips else "partial_or_failed",
+                  job_id=job["id"], stage=stage, duration_ms=int((time.time() - t0) * 1000),
+                  context={"done": len(done_clips), "errors": len(err_clips), "model": model or "none"})
+        # Every clip is made: this is the moment Auto Upload queues the finished Shorts, all together.
+        for fn in on_job_ready:
+            try:
+                fn(job)
+            except Exception:  # noqa: BLE001 - a posting problem must never mark the video as failed
+                traceback.print_exc()
+        try:
+            from . import notices
+            name = job.get("title") or job["source"].get("name") or "your video"
+            if done_clips:
+                n_title = f"{len(done_clips)} clip{'s' if len(done_clips) != 1 else ''} ready"
+                n_err = False
+            elif err_clips:
+                n_title = f"Could not make {len(err_clips)} clip{'s' if len(err_clips) != 1 else ''}"
+                n_err = True
+            else:
+                n_title = "Nothing clip-worthy found"
+                n_err = False
+            notices.add(job.get("user"), "clips", n_title, name,
+                        f"/app/creators/{job['creator']}" if job.get("creator") else "/app/videos")
+            if android_bridge.is_android() and (done_clips or err_clips):
+                android_bridge.notify_done(n_title, name, job_id=job["id"], is_error=n_err)
+                android_bridge.update_notification("PeakExe is ready")
+        except Exception:  # noqa: BLE001
+            pass
+        creators.log(job["creator"], f"Video finished with {len(clips)} clips in {round(time.time() - t0)}s: {job['title']}")
+        # Tidying up comes after "ready": the clips are done and announced the moment the last one is made, and only
+        # then is the whole video cut down to each clip's own stretch (which can take a while on a long video).
+        try:
+            slim(job, audio)                 # only the clips are kept from here on (only with PEAKCUT_TIDY=1)
+        except Exception:  # noqa: BLE001 - the video is done either way; housekeeping tries again later
+            traceback.print_exc()
+    finally:
+        audio.close()
+        wav.unlink(missing_ok=True)
+        fetch.shutdown(wait=False)
     del audio
 
 

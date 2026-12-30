@@ -11,6 +11,8 @@ import java.io.File
  * Synchronous bridge called from Chaquopy Python worker threads to run FFmpegKit / FFprobeKit.
  */
 object FFmpegBridge {
+    private val ffmpegLock = Any()
+
     @Volatile
     private var fontDirRegistered = false
 
@@ -67,46 +69,62 @@ object FFmpegBridge {
 
     @JvmStatic
     fun run(args: Array<String>): Map<String, Any> {
-        val session = FFmpegKit.executeWithArguments(args)
-        val rc = session.returnCode
-        val ok = ReturnCode.isSuccess(rc)
-        val rawOut = session.output?.takeIf { it.isNotBlank() }
-            ?: if (!ok) (session.allLogsAsString ?: "") else ""
-        val out = if (ok) {
-            if (rawOut.length > 2000) rawOut.takeLast(2000) else rawOut
-        } else {
-            summarizeError(rawOut, session.failStackTrace)
+        synchronized(ffmpegLock) {
+            try {
+                val session = FFmpegKit.executeWithArguments(args)
+                val rc = session.returnCode
+                val ok = ReturnCode.isSuccess(rc)
+                val rawOut = session.output?.takeIf { it.isNotBlank() }
+                    ?: if (!ok) (session.allLogsAsString ?: "") else ""
+                val out = if (ok) {
+                    if (rawOut.length > 2000) rawOut.takeLast(2000) else rawOut
+                } else {
+                    summarizeError(rawOut, session.failStackTrace)
+                }
+                return mapOf(
+                    "ok" to ok,
+                    "code" to (rc?.value ?: -1),
+                    "output" to out
+                )
+            } finally {
+                try {
+                    FFmpegKitConfig.clearSessions()
+                } catch (_: Exception) {}
+            }
         }
-        return mapOf(
-            "ok" to ok,
-            "code" to (rc?.value ?: -1),
-            "output" to out
-        )
     }
 
     @JvmStatic
     fun probe(path: String): Map<String, Any> {
-        val session = FFprobeKit.getMediaInformation(path)
-        val info = session.mediaInformation
-        if (info == null) {
-            return mapOf("ok" to false, "error" to (session.output ?: "ffprobe failed"))
-        }
-        val dur = info.duration?.toDoubleOrNull() ?: 0.0
-        var width = 0
-        var height = 0
-        for (s in info.streams ?: emptyList()) {
-            if (s.type == "video") {
-                width = s.width?.toInt() ?: 0
-                height = s.height?.toInt() ?: 0
-                break
+        synchronized(ffmpegLock) {
+            try {
+                val session = FFprobeKit.getMediaInformation(path)
+                val info = session.mediaInformation
+                if (info == null) {
+                    return mapOf("ok" to false, "error" to (session.output ?: "ffprobe failed"))
+                }
+                val dur = info.duration?.toDoubleOrNull() ?: 0.0
+                var width = 0
+                var height = 0
+                for (s in info.streams ?: emptyList()) {
+                    if (s.type == "video") {
+                        width = s.width?.toInt() ?: 0
+                        height = s.height?.toInt() ?: 0
+                        break
+                    }
+                }
+                return mapOf(
+                    "ok" to true,
+                    "duration" to dur,
+                    "width" to width,
+                    "height" to height
+                )
+            } finally {
+                try {
+                    FFmpegKitConfig.clearSessions()
+                } catch (_: Exception) {}
             }
         }
-        return mapOf(
-            "ok" to true,
-            "duration" to dur,
-            "width" to width,
-            "height" to height
-        )
     }
 
     @JvmStatic

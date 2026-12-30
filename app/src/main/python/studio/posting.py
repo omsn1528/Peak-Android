@@ -418,8 +418,15 @@ def schedule(start, end) -> dict:
                 row["display_at"] = t
                 rows.append(row)
     rows.sort(key=lambda r: r["at"])
+    scheduled_n = sum(1 for r in rows if r.get("status") in OPEN + ("uploaded_scheduled",))
+    posted_n = sum(1 for r in rows if r.get("status") in ("posted", "published", "uploaded_private", "uploaded_unlisted"))
     return {
         "posts": rows,
+        "counts": {
+            "all": len(rows),
+            "scheduled": scheduled_n,
+            "posted": posted_n,
+        },
         "paused": accounts.settings().get("paused", False),
         "accounts": [{"id": a["id"], "platform": a["platform"], "name": a["name"]} for a in accounts.list_accounts()],
         "waiting": waiting(),

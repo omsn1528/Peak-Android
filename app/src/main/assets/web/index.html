@@ -3061,6 +3061,36 @@ textarea.cpg-in{height:auto;padding:8px 12px;resize:vertical}.cpg-in:focus{borde
 .upd-set-card{display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid var(--line);border-radius:14px;background:#fff;margin-bottom:16px}
 .upd-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;background:var(--brand-soft);color:var(--brand-deep)}
 .app-plat-grid{display:grid;gap:12px}
+/* ---- v1.4.5 Virtualized Clip Grid & Schedule Card Redesign ---- */
+.v-pad{grid-column:1 / -1;pointer-events:none;min-height:0}
+.job.job-offscreen{contain:strict;overflow:hidden}
+.clip{contain:layout style paint}
+@media (prefers-reduced-motion:reduce){.making{animation:none}}
+.sch-pills{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sch-pill{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--dim);font-size:12.5px;font-weight:600;cursor:pointer;transition:background-color .15s ease,border-color .15s ease,color .15s ease}
+.sch-pill:hover{border-color:var(--line-2);color:var(--brand-ink)}
+.sch-pill.on{background:var(--brand-ink);border-color:var(--brand-ink);color:#fff}
+.sch-pill .cnt{font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--muted);color:var(--dim)}
+.sch-pill.on .cnt{background:rgba(255,255,255,.18);color:#fff}
+.sch-card{position:relative;padding:12px 12px 10px 14px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-left:4px solid var(--line);border-radius:12px;background:#fff}
+.sch-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.sch-card-id{display:flex;align-items:flex-start;gap:9px;min-width:0;flex:1}
+.sch-card-titles{min-width:0;flex:1}
+.sch-card-titles b{font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--brand-ink)}
+.sch-card-sub{margin-top:2px;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sch-card-banner{padding:6px 10px;border-radius:8px;font-size:12px;display:flex;flex-direction:column;gap:3px}
+.sch-card-banner-row{display:flex;align-items:center;gap:6px;font-weight:600}
+.sch-card-err{color:var(--bad);word-break:break-word;font-weight:400;font-size:11.5px}
+.sch-card-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:2px}
+.sch-card-meta{font-size:11px;color:var(--dim);opacity:.85;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.sch-card-acts{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.sch-menu-wrap{position:relative}
+.sch-menu{position:absolute;right:0;top:calc(100% + 4px);min-width:168px;background:#fff;border:1px solid var(--line-2);border-radius:10px;padding:4px;box-shadow:0 10px 28px rgba(0,0,0,.12);z-index:30;display:flex;flex-direction:column;gap:2px}
+.sch-menu[hidden]{display:none}
+.sch-menu-item{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;border:0;border-radius:7px;background:none;color:var(--brand-ink);font-size:12.5px;font-weight:600;text-align:left;cursor:pointer;text-decoration:none}
+.sch-menu-item:hover{background:var(--muted)}
+.sch-menu-item.danger{color:var(--bad)}
+.sch-menu-item svg{width:14px;height:14px;flex:none}
 </style>
 </head>
 <body>
@@ -5715,7 +5745,7 @@ function clipHtml(j, c) {
   const m = `/media/${j.id}/`, a = `data-j="${j.id}" data-c="${esc(c.id)}"`;
   const stoppedErr = String(c.error || "").startsWith("Stopped by you");
   const errShort = stoppedErr ? "Video ended before this clip was made." : (c.error || "Could not make this clip.");
-  const body = c.status === "done" ? `<img src="${m}${esc(c.cover)}?v=${c.version}" alt="" loading="lazy"><span class="veil"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.2-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6Z" fill="currentColor"/></svg></span></span>`
+  const body = c.status === "done" ? `<img src="${m}${esc(c.cover)}?v=${c.version}" alt="" loading="lazy" decoding="async"><span class="veil"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.2-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6Z" fill="currentColor"/></svg></span></span>`
     : c.status === "error" ? `<span class="making" style="animation:none;color:var(--bad);background:var(--bad-soft)">${stoppedErr ? "Paused/Stopped" : "Clip failed"}</span>`
     : `<span class="making">${j.status === "paused" ? "Video paused" : c.status === "rendering" ? "Making this clip…" : "Queued…"}</span>`;
   const key = `c:${j.id}:${c.id}`, busyClip = c.status === "queued" || c.status === "rendering";
@@ -6035,24 +6065,98 @@ function liveHtml(j) {
       <div class="meter"><h4>What was just said</h4><div class="said" data-l="said"></div></div>
     </div>${j.error ? `<div class="err">${esc(j.error)}</div>` : ""}</div>`;
 }
-function putClips(box, j, list) {
-  const keep = new Set();
-  list.forEach((c, i) => {
-    const k = j.id + ":" + c.id, h = clipHtml(j, c); keep.add(k);
-    let el = box.children[i];
-    if (!el || el.dataset.k !== k) el = [...box.children].find(x => x.dataset.k === k);
+function _vMountClips(box, j, list, startIdx, endIdx, topPx, botPx) {
+  const byKey = new Map();
+  let topPad = null, botPad = null;
+  for (const ch of box.children) {
+    if (ch.dataset?.k) byKey.set(ch.dataset.k, ch);
+    else if (ch.classList.contains("v-pad-top")) topPad = ch;
+    else if (ch.classList.contains("v-pad-bot")) botPad = ch;
+  }
+  const nodes = [];
+  if (topPx > 0) {
+    if (!topPad) { topPad = document.createElement("div"); topPad.className = "v-pad v-pad-top"; }
+    topPad.style.height = topPx + "px";
+    nodes.push(topPad);
+  }
+  const slice = list.slice(startIdx, endIdx);
+  for (const c of slice) {
+    const k = j.id + ":" + c.id, h = clipHtml(j, c);
+    let el = byKey.get(k);
     if (!el || cache.get(el) !== h) {
       const t = document.createElement("template"); t.innerHTML = h.trim();
       const n = t.content.firstElementChild; n.dataset.k = k; cache.set(n, h);
-      if (el) el.replaceWith(n);
       el = n;
     }
-    if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null);
-  });
-  [...box.children].forEach(x => { if (!keep.has(x.dataset.k)) x.remove(); });
+    byKey.delete(k);
+    nodes.push(el);
+  }
+  if (botPx > 0) {
+    if (!botPad) { botPad = document.createElement("div"); botPad.className = "v-pad v-pad-bot"; }
+    botPad.style.height = botPx + "px";
+    nodes.push(botPad);
+  }
+  const keepSet = new Set(nodes);
+  for (const ch of [...box.children]) { if (!keepSet.has(ch)) ch.remove(); }
+  nodes.forEach((n, idx) => { if (box.children[idx] !== n) box.insertBefore(n, box.children[idx] || null); });
+}
+function _vWindowBox(box) {
+  const v = box?._v; if (!v || !box.isConnected) return;
+  const {j, list} = v;
+  if (list.length <= 10) {
+    if (v.start !== 0 || v.end !== list.length) {
+      v.start = 0; v.end = list.length;
+      _vMountClips(box, j, list, 0, list.length, 0, 0);
+    }
+    return;
+  }
+  const gtc = getComputedStyle(box).gridTemplateColumns;
+  const cols = gtc && gtc !== "none" ? Math.max(1, gtc.trim().split(/\s+/).length) : (window.innerWidth <= 640 ? 2 : 3);
+  const rowH = v.rowH || (window.innerWidth <= 640 ? 320 : 350);
+  const rect = box.getBoundingClientRect();
+  const totalRows = Math.ceil(list.length / cols);
+  const overscan = 700;
+  const visTop = Math.max(0, -rect.top - overscan);
+  const visBot = Math.max(0, window.innerHeight - rect.top + overscan);
+  const startRow = Math.max(0, Math.min(totalRows - 1, Math.floor(visTop / rowH)));
+  const endRow = Math.min(totalRows, Math.max(startRow + 3, Math.ceil(visBot / rowH)));
+  const startIdx = startRow * cols, endIdx = Math.min(list.length, endRow * cols);
+  if (v.start === startIdx && v.end === endIdx && v.cols === cols) return;
+  v.start = startIdx; v.end = endIdx; v.cols = cols;
+  _vMountClips(box, j, list, startIdx, endIdx, startRow * rowH, Math.max(0, (totalRows - endRow) * rowH));
+  const sample = box.querySelector(".clip");
+  if (sample && sample.offsetHeight > 80) {
+    const measured = sample.offsetHeight + (window.innerWidth <= 640 ? 10 : 14);
+    if (Math.abs(measured - rowH) > 8) v.rowH = measured;
+  }
+}
+function putClips(box, j, list) {
+  const prev = box._v;
+  box._v = {j, list, rowH: prev?.rowH || 0, start: -1, end: -1, cols: prev?.cols || 0};
+  if (list.length <= 10) {
+    box._v.start = 0; box._v.end = list.length;
+    _vMountClips(box, j, list, 0, list.length, 0, 0);
+  } else {
+    _vWindowBox(box);
+  }
+}
+function jobSig(j) {
+  const clipsSig = (j.clips || []).map(c => {
+    const ps = c.posts ? Object.values(c.posts).map(p => p.status).join(",") : "";
+    return `${c.id}:${c.status}:${c.version}:${c.error || ""}:${ps}`;
+  }).join(";");
+  return [j.id, j.status, j.stage, j.step, Math.round((j.progress || 0) * 100), j.error || "", j.title || "", j.video_deleted ? 1 : 0, j.ai?.note || "", j.options?.ask || "", j.ask_result || "", vtlS(j.id).open ? 1 : 0, clipsSig].join("|");
 }
 function putJob(el, j) {
   const live = j.status === "live", ce = campOf(j);
+  const sig = live ? "" : jobSig(j);
+  const selVer = S.selVer || 0;
+  if (!live && el._sig === sig && el._selVer === selVer && el.querySelector(":scope > .jtop")) {
+    const g = el.querySelector(":scope > .grid");
+    if (g && j.clips.length > 10) _vWindowBox(g);
+    return;
+  }
+  el._sig = sig; el._selVer = selVer;
   el.className = el.className.replace(/\s*\bcc(t|\d)\b/g, "") + (ce ? ` cct cc${ce.color}` : "");
   if (!el.querySelector(":scope > .jtop")) { el.innerHTML = `<div class="jtop"></div><div class="vtlw"></div><div class="grid"></div>`; cache.delete(el); }
   const top = el.querySelector(":scope > .jtop");
@@ -6065,7 +6169,7 @@ function putJob(el, j) {
 S.prog ||= {};
 const progShown = j => Math.max(j.progress || 0, S.prog[j.id] || 0);
 setInterval(() => {
-  if (document.hidden) return;
+  if (document.hidden || !S.jobs.some(j => j.status === "running" || j.status === "queued")) return;
   const pjs = $$("[data-pj]"); if (!pjs.length) return;
   pjs.forEach(el => {
     const id = el.dataset.pj, t = Number(el.dataset.pt) || 0, cur = S.prog[id] ?? t;
@@ -6160,7 +6264,7 @@ function jobHtml(j) {
   const meta = [who, j.uploader, j.duration ? fmt(j.duration) + " long" : "", j.clips.length ? j.clips.length + (j.clips.length === 1 ? " clip" : " clips") : "",
                 j.took ? "made in " + fmt(j.took) : "", j.kind === "live" ? "recording, " + j.stage.toLowerCase() : ""].filter(Boolean).map(esc).join(" · ");
   const tu = jobThumbUrl(j);
-  const pic = tu ? `<img src="${esc(tu)}" alt="" loading="lazy">` : ic(j.source?.type === "file" ? "film" : "link");
+  const pic = tu ? `<img src="${esc(tu)}" alt="" loading="lazy" decoding="async">` : ic(j.source?.type === "file" ? "film" : "link");
   return `<div class="job-head"><div class="jt"><span class="jthumb">${pic}${j.duration ? `<span class="du">${fmt(j.duration)}</span>` : ""}</span><div style="min-width:0"><h3>${esc(j.title || j.source.name)}${paused ? ` <span class="pill warn">Paused</span>` : stopped ? ` <span class="pill">Stopped</span>` : ""}</h3><p class="sub">${campChip(campOf(j))}${j.video_deleted ? `<span class="pill">Video deleted · clips kept</span> ` : ""}${meta}</p></div></div>
       <div class="row" style="flex-wrap:wrap;gap:4px;justify-content:flex-end">
         ${busy ? `<button class="btn sm" data-act="pausejob" data-j="${j.id}" title="Pause after the current step">${ic("pause")} Pause</button>` : ""}
@@ -6221,6 +6325,7 @@ function syncSelDom() {
 }
 function toggleSelKey(key) {
   if (!key) return;
+  S.selVer = (S.selVer || 0) + 1;
   if (sel().has(key)) sel().delete(key);
   else sel().add(key);
   if (key.startsWith("j:")) {
@@ -6278,6 +6383,46 @@ function askTyped(title, text, mustType, okLabel) {
     d.onclose = () => res(d.returnValue === "yes" ? i.value.trim() : null); d.returnValue = "no"; d.showModal(); i.focus();
   });
 }
+let _vScrollRaf = 0;
+function _vUpdateVisible() {
+  _vScrollRaf = 0;
+  const root = $("#jobs"); if (!root) return;
+  const useJobVirt = root.children.length > 6;
+  for (const el of root.children) {
+    if (!el.dataset?.job) continue;
+    const j = el._job; if (!j) continue;
+    if (useJobVirt) {
+      const rect = el.getBoundingClientRect();
+      const off = rect.bottom < -1200 || rect.top > window.innerHeight + 1200;
+      if (off) {
+        if (!el.classList.contains("job-offscreen") && el.offsetHeight > 0) {
+          el.style.minHeight = el.offsetHeight + "px";
+          el.classList.add("job-offscreen");
+          const g = el.querySelector(":scope > .grid");
+          if (g) { g.innerHTML = ""; g._v = null; }
+          el._sig = "";
+        }
+        continue;
+      }
+      if (el.classList.contains("job-offscreen")) {
+        el.classList.remove("job-offscreen");
+        el.style.minHeight = "";
+        putJob(el, j);
+        continue;
+      }
+    }
+    const g = el.querySelector(":scope > .grid");
+    if (g && g._v && g._v.list.length > 10) _vWindowBox(g);
+  }
+}
+function _vScheduleUpdate() {
+  if (!_vScrollRaf) _vScrollRaf = requestAnimationFrame(_vUpdateVisible);
+}
+if (!window._vScrollWired) {
+  window._vScrollWired = true;
+  window.addEventListener("scroll", _vScheduleUpdate, {passive: true});
+  window.addEventListener("resize", _vScheduleUpdate, {passive: true});
+}
 function drawJobs() {
   const root = $("#jobs"); if (!root) return;
   const cid = creatorId();
@@ -6294,11 +6439,24 @@ function drawJobs() {
   }
   $(".empty", root)?.remove();
   const ids = new Set(list.map(j => j.id));
-  $$("section[data-job]", root).forEach(el => { if (!ids.has(el.dataset.job)) el.remove(); });
+  const existing = new Map();
+  for (const el of [...root.children]) {
+    const id = el.dataset?.job;
+    if (!id || !ids.has(id)) el.remove();
+    else existing.set(id, el);
+  }
+  const useJobVirt = list.length > 6;
   list.forEach((j, i) => {
-    let el = $(`section[data-job="${j.id}"]`, root);
+    let el = existing.get(j.id);
     if (!el) { el = document.createElement("section"); el.className = "job"; el.dataset.job = j.id; }
+    el._job = j;
     if (root.children[i] !== el) root.insertBefore(el, root.children[i] || null);
+    if (useJobVirt && el.classList.contains("job-offscreen")) {
+      const rect = el.getBoundingClientRect();
+      if (rect.bottom < -1000 || rect.top > window.innerHeight + 1000) return;
+      el.classList.remove("job-offscreen");
+      el.style.minHeight = "";
+    }
     putJob(el, j);
   });
 }
@@ -6835,18 +6993,18 @@ function schState() {
   return S.sch = {start: mode === "month" ? schMonth() : schMonday(), mode, plat: "", acc: "", st: "", camp: "", data: null, at: 0};
 }
 function ytSchState() {
-  return S.ytSch ||= {status: "all", sort: "due_asc", page: 1, limit: 10, slots: [], overview: null, posts: {items: [], total: 0, page: 1, pages: 1}};
+  return S.ytSch ||= {status: "all", sort: "due_asc", page: 1, limit: 10, slots: [], overview: null, allPosts: []};
 }
 async function loadSchedule() {
   const st = ytSchState();
   try {
     const [sl, ps] = await Promise.all([
       api("/api/slots"),
-      api(`/api/posts?status=${encodeURIComponent(st.status)}&sort=${encodeURIComponent(st.sort)}&page=${st.page}&limit=${st.limit}`),
+      api(`/api/posts?sort=${encodeURIComponent(st.sort)}`),
     ]);
     st.slots = sl.slots || [];
     st.overview = sl.overview || null;
-    st.posts = Array.isArray(ps) ? {items: ps, total: ps.length, page: 1, pages: 1} : ps;
+    st.allPosts = Array.isArray(ps) ? ps : (ps.items || []);
   } catch (e) {
     put($("#sched"), `<div class="card"><p class="err">${esc(e.message)}</p></div>`);
     return;
@@ -6875,12 +7033,28 @@ function drawSchedule() {
     </div>`;
   }).join("");
 
-  const pData = st.posts || {items: [], total: 0, page: 1, pages: 1};
-  const hasActive = (pData.items || []).some(p => ["posting", "processing"].includes(p.status));
-  const postRows = (pData.items || []).map(p => {
+  const all = st.allPosts || [];
+  const isSched = p => ["scheduled", "posting", "processing", "uploaded_scheduled"].includes(p.status);
+  const isPosted = p => ["posted", "published", "uploaded_private", "uploaded_unlisted"].includes(p.status);
+  const isFail = p => p.status === "failed";
+  const cntAll = all.length, cntSched = all.filter(isSched).length, cntPosted = all.filter(isPosted).length, cntFail = all.filter(isFail).length;
+  const filtered = st.status === "scheduled" ? all.filter(isSched)
+    : st.status === "posted" ? all.filter(isPosted)
+    : st.status === "failed" ? all.filter(isFail)
+    : all;
+  const limit = st.limit || 10, pages = Math.max(1, Math.ceil(filtered.length / limit));
+  const page = Math.min(Math.max(1, st.page || 1), pages);
+  st.page = page;
+  const pageItems = filtered.slice((page - 1) * limit, page * limit);
+  const busyClips = new Set(all.filter(p => p.status !== "cancelled" && p.status !== "failed").map(p => `${p.job}/${p.clip}`));
+  const hasUnscheduled = schClips().some(({j, c}) => !busyClips.has(`${j.id}/${c.id}`));
+  const hasActive = all.some(p => ["posting", "processing"].includes(p.status));
+  const kebabSvg = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg>`;
+
+  const postRows = pageItems.map(p => {
     const when = p.publish_at_ist || (p.due_at ? new Date(p.due_at * 1000).toLocaleString([], {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"}) : "Soon");
     const isRun = ["posting", "processing"].includes(p.status);
-    const isOk = ["posted", "published", "uploaded_scheduled", "uploaded_private", "uploaded_unlisted"].includes(p.status);
+    const isOk = isPosted(p);
     const isBad = p.status === "failed";
     const isOff = p.status === "cancelled";
     const stCls = isOk ? "ok" : isBad ? "bad" : isOff ? "" : "warn";
@@ -6889,7 +7063,7 @@ function drawSchedule() {
     const viaLabel = p.via === "zernio" ? "Zernio" : "Direct";
     const platLabel = ({youtube: "YouTube", instagram: "Instagram", tiktok: "TikTok", twitter: "X", linkedin: "LinkedIn", threads: "Threads"})[p.platform] || (p.platform || "YouTube");
     const tries = Number(p.tries || 0);
-    const fmtT = ts => ts ? new Date(ts * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", second: "2-digit"}) : "";
+    const fmtT = ts => ts ? new Date(ts * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}) : "";
     const evTime = fmtT(p.last_event_at);
     const overdue = p.status === "scheduled" && p.due_at && (Date.now() / 1000 - p.due_at > 30);
     const bannerBg = isOk ? "rgba(22,163,74,.10)" : isBad ? "rgba(220,38,38,.10)" : isOff ? "rgba(128,128,128,.08)" : isRun ? "rgba(217,119,6,.10)" : "rgba(37,99,235,.08)";
@@ -6904,55 +7078,59 @@ function drawSchedule() {
     const meta = [
       `${platLabel} · ${viaLabel}`,
       p.visibility ? p.visibility : "",
-      tries > 0 ? `Tries: ${tries}/3` : "",
-      p.remote_id ? `ID: ${String(p.remote_id).slice(0, 14)}` : "",
+      `Tries: ${tries}/3`,
       evTime ? `Updated ${evTime}` : "",
     ].filter(Boolean).join(" · ");
-    return `<div class="card" style="padding:12px 12px 12px 14px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px;border-left:4px solid ${accent}">
-      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap">
-        <div style="min-width:0;flex:1">
-          <b style="font-size:14px;line-height:1.3;display:block">${esc(p.title || "Untitled Short")}</b>
-          <div class="sub" style="margin-top:2px;font-size:12px">${esc(p.account_name || platLabel)} · ${esc(when)}</div>
+    const hasLocalClip = !!(p.job && p.clip && jobOf(p.job)?.clips?.some(c => c.id === p.clip));
+    const openBtn = hasLocalClip
+      ? `<button type="button" class="btn sm ghost" data-act="openclip" data-j="${esc(p.job)}" data-c="${esc(p.clip)}">${ic("play")}Open</button>`
+      : p.url ? `<a class="btn sm ghost" href="${esc(p.url)}" target="_blank" rel="noopener">${ic("upright")}Open</a>` : "";
+    const menuItems = [
+      p.status === "scheduled" ? `<button type="button" class="sch-menu-item" data-act="pnow" data-id="${esc(p.id)}">${ic("send")}Post now</button>` : "",
+      p.status === "scheduled" ? `<button type="button" class="sch-menu-item" data-act="pmove" data-id="${esc(p.id)}">${ic("clock")}Change time</button>` : "",
+      (isBad || isOff) ? `<button type="button" class="sch-menu-item" data-act="pretry" data-id="${esc(p.id)}">${ic("refresh")}Retry</button>` : "",
+      (p.status === "scheduled" || isRun) ? `<button type="button" class="sch-menu-item danger" data-act="pcancel" data-id="${esc(p.id)}">${ic("x")}Cancel</button>` : "",
+      p.url ? `<a class="sch-menu-item" href="${esc(p.url)}" target="_blank" rel="noopener">${ic("upright")}Open on ${esc(platLabel)}</a>` : "",
+      hasLocalClip ? `<button type="button" class="sch-menu-item" data-act="openclip" data-j="${esc(p.job)}" data-c="${esc(p.clip)}">${ic("film")}View clip</button>` : "",
+    ].filter(Boolean).join("");
+    return `<article class="sch-card" style="border-left-color:${accent}">
+      <div class="sch-card-head">
+        <div class="sch-card-id">
+          ${schPlat(p.platform)}
+          <div class="sch-card-titles">
+            <b>${esc(p.title || "Untitled Short")}</b>
+            <div class="sch-card-sub">${esc(p.account_name || platLabel)} · ${esc(when)}</div>
+          </div>
         </div>
-        <div class="row" style="gap:5px;align-items:center;flex-shrink:0">
-          <span class="pill" style="font-size:11px">${esc(viaLabel)}</span>
-          ${tries > 0 ? `<span class="pill warn" style="font-size:11px">Try ${tries}/3</span>` : ""}
-          <span class="pill ${stCls}" style="font-size:11px">${isRun ? `<i class="cw-spin" style="margin-right:4px"></i>` : ""}${esc(stLabel)}</span>
-        </div>
+        <span class="pill ${stCls}" style="font-size:11px;flex-shrink:0">${isRun ? `<i class="cw-spin" style="margin-right:4px"></i>` : ""}${esc(stLabel)}</span>
       </div>
-      <div style="background:${bannerBg};padding:7px 10px;border-radius:8px;font-size:12px;display:flex;flex-direction:column;gap:3px">
-        <div style="display:flex;align-items:center;gap:6px;font-weight:600;color:${isBad ? "var(--bad)" : isOk ? "#15803d" : "inherit"}">
+      <div class="sch-card-banner" style="background:${bannerBg}">
+        <div class="sch-card-banner-row" style="color:${isBad ? "var(--bad)" : isOk ? "#15803d" : "inherit"}">
           ${isRun ? `<i class="cw-spin"></i>` : ""}<span>${esc(bannerText)}</span>
         </div>
-        ${p.error ? `<div style="color:var(--bad);word-break:break-word;font-weight:400">${esc(p.error)}</div>` : ""}
+        ${p.error ? `<div class="sch-card-err">${esc(p.error)}</div>` : ""}
       </div>
-      <div class="sub" style="font-size:11px;opacity:.75">${esc(meta)}</div>
-      <div class="row" style="gap:6px;flex-wrap:wrap">
-        ${p.status === "scheduled" ? `<button type="button" class="btn sm primary" data-act="pnow" data-id="${esc(p.id)}">${ic("send")}Post now</button><button type="button" class="btn sm ghost" data-act="pcancel" data-id="${esc(p.id)}">Cancel</button>` : ""}
-        ${isBad || isOff ? `<button type="button" class="btn sm primary" data-act="pretry" data-id="${esc(p.id)}">${ic("refresh")}Retry</button>` : ""}
-        ${isRun ? `<button type="button" class="btn sm ghost" data-act="pcancel" data-id="${esc(p.id)}">Cancel</button>` : ""}
-        ${p.url ? `<a class="btn sm ghost" href="${esc(p.url)}" target="_blank" rel="noopener">${ic("upright")}Open Short</a>` : ""}
+      <div class="sch-card-foot">
+        <span class="sch-card-meta" title="${esc(meta)}">${esc(meta)}</span>
+        <div class="sch-card-acts">
+          ${openBtn}
+          ${menuItems ? `<div class="sch-menu-wrap"><button type="button" class="btn sm icon ghost" data-act="schmenu" aria-label="More actions" aria-expanded="false">${kebabSvg}</button><div class="sch-menu" hidden>${menuItems}</div></div>` : ""}
+        </div>
       </div>
-    </div>`;
+    </article>`;
   }).join("");
   clearTimeout(S.schFast);
-  if (hasActive || (pData.items || []).some(p => p.status === "scheduled" && p.due_at && (Date.now() / 1000 - p.due_at > -15))) {
+  if (hasActive || all.some(p => p.status === "scheduled" && p.due_at && (Date.now() / 1000 - p.due_at > -15))) {
     S.schFast = setTimeout(() => S.view === "schedule" && !document.hidden && loadSchedule(), 4000);
   }
 
   put(box, `<div class="sch-wrap" style="display:flex;flex-direction:column;gap:16px">
     ${ytAcc ? "" : `<div class="note" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><span><b>YouTube not connected yet.</b> Connect your channel to auto-upload into slots.</span><button type="button" class="btn sm primary" data-act="go" data-v="settings" data-t="apps">${ic("plug")}Connect YouTube</button></div>`}
     <section class="card" style="padding:16px">
-      <div class="sch-toolbar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-        <h2 style="margin:0;font-size:16px">Platform Schedule (${pData.total || 0})</h2>
-        <div class="row" style="gap:8px;flex-wrap:wrap">
-          <select id="sch_filter" aria-label="Filter status">
-            <option value="all" ${st.status === "all" ? "selected" : ""}>All statuses</option>
-            <option value="waiting" ${st.status === "waiting" ? "selected" : ""}>Waiting / Posting</option>
-            <option value="uploaded" ${st.status === "uploaded" ? "selected" : ""}>Uploaded / Scheduled</option>
-            <option value="failed" ${st.status === "failed" ? "selected" : ""}>Failed</option>
-            <option value="cancelled" ${st.status === "cancelled" ? "selected" : ""}>Cancelled</option>
-          </select>
+      <div class="sch-toolbar" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+        <h2 style="margin:0;font-size:16px">Platform Schedule</h2>
+        <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+          ${hasUnscheduled ? `<button type="button" class="btn sm primary" data-act="schquickadd">${ic("plus")}Schedule</button>` : ""}
           <select id="sch_sort" aria-label="Sort by">
             <option value="due_asc" ${st.sort === "due_asc" ? "selected" : ""}>Slot time ↑</option>
             <option value="due_desc" ${st.sort === "due_desc" ? "selected" : ""}>Slot time ↓</option>
@@ -6961,11 +7139,17 @@ function drawSchedule() {
           </select>
         </div>
       </div>
-      ${postRows || `<div class="empty"><b>No scheduled YouTube Shorts yet</b>Turn on <b>Auto-schedule</b> when making clips, or open any clip and tap YouTube.</div>`}
-      ${pData.pages > 1 ? `<div class="row" style="justify-content:space-between;align-items:center;margin-top:12px">
-        <button type="button" class="btn sm ghost" data-act="schpage" data-p="${Math.max(1, pData.page - 1)}" ${pData.page <= 1 ? "disabled" : ""}>Prev</button>
-        <span class="sub">Page ${pData.page} of ${pData.pages}</span>
-        <button type="button" class="btn sm ghost" data-act="schpage" data-p="${Math.min(pData.pages, pData.page + 1)}" ${pData.page >= pData.pages ? "disabled" : ""}>Next</button>
+      <div class="sch-pills" style="margin-bottom:12px" role="tablist" aria-label="Schedule status filter">
+        <button type="button" class="sch-pill${st.status === "all" ? " on" : ""}" data-act="schpill" data-st="all">All <span class="cnt">${cntAll}</span></button>
+        <button type="button" class="sch-pill${st.status === "scheduled" ? " on" : ""}" data-act="schpill" data-st="scheduled">Scheduled <span class="cnt">${cntSched}</span></button>
+        <button type="button" class="sch-pill${st.status === "posted" ? " on" : ""}" data-act="schpill" data-st="posted">Posted <span class="cnt">${cntPosted}</span></button>
+        ${cntFail > 0 ? `<button type="button" class="sch-pill${st.status === "failed" ? " on" : ""}" data-act="schpill" data-st="failed">Failed <span class="cnt">${cntFail}</span></button>` : ""}
+      </div>
+      ${postRows || `<div class="empty"><b>${st.status === "all" ? "No scheduled Shorts yet" : `No ${esc(st.status)} posts`}</b>${hasUnscheduled ? `Tap <b>+ Schedule</b> above to queue a clip, or turn on <b>Auto-schedule</b> when making clips.` : `Turn on <b>Auto-schedule</b> when making clips, or open any clip and tap YouTube.`}</div>`}
+      ${pages > 1 ? `<div class="row" style="justify-content:space-between;align-items:center;margin-top:12px">
+        <button type="button" class="btn sm ghost" data-act="schpage" data-p="${Math.max(1, page - 1)}" ${page <= 1 ? "disabled" : ""}>Prev</button>
+        <span class="sub">Page ${page} of ${pages}</span>
+        <button type="button" class="btn sm ghost" data-act="schpage" data-p="${Math.min(pages, page + 1)}" ${page >= pages ? "disabled" : ""}>Next</button>
       </div>` : ""}
     </section>
     <section class="card" style="padding:16px">
@@ -7064,7 +7248,7 @@ function schActs(p, small) {
 // on the right the picked clip, where it goes and when.
 const schClips = () => S.jobs.flatMap(j => j.clips.filter(c => c.status === "done").map(c => ({j, c, cp: campOf(j)})));
 function schAddOpen(t, hh) {
-  const s = schState(), d = $("#schdlg"), accs = s.data?.accounts || [], day = new Date(+t);
+  const s = schState(), d = $("#schdlg"), accs = (s.data?.accounts?.length ? s.data.accounts : (S.accounts || [])), day = new Date(+t);
   if (!accs.length) return toast("Connect YouTube, Instagram or TikTok first.", "bad");
   const clips = schClips();
   const soon = new Date(Math.ceil(Date.now() / 300000) * 300000);
@@ -7099,7 +7283,7 @@ function schPick() {      // the filters and the clip grid
     ${jobsIn.length > 1 ? opt("job", "All videos", jobsIn.map(j => [j.id, (j.title || j.source?.name || "Video").slice(0, 60)])) : ""}
     ${cps.length ? opt("camp", "Any campaign", [["-", "No campaign"], ...cps.map(c => [c.key, c.name])]) : ""}
     <select data-sf="sort" aria-label="Sort"><option value="new"${f.sort === "new" ? " selected" : ""}>Newest</option><option value="score"${f.sort === "score" ? " selected" : ""}>Best score</option><option value="fresh"${f.sort === "fresh" ? " selected" : ""}>Not scheduled first</option></select>`);
-  const busy = new Set((schState().data?.posts || []).filter(p => p.status !== "cancelled" && p.status !== "failed").map(p => p.job + "/" + p.clip));
+  const busy = new Set([...(schState().data?.posts || []), ...(ytSchState().allPosts || [])].filter(p => p.status !== "cancelled" && p.status !== "failed").map(p => p.job + "/" + p.clip));
   const q = f.q.trim().toLowerCase();
   let list = all.filter(({j, c, cp}) => (!f.cr || j.creator === f.cr) && (!f.job || j.id === f.job)
     && (!f.camp || (f.camp === "-" ? !cp : cp?.key === f.camp))
@@ -11826,7 +12010,21 @@ document.addEventListener("click", async e => {
       try { await api(`/api/slots/${encodeURIComponent(d.id)}`, {method: "DELETE"}); toast("Slot deleted.", "ok"); return loadSchedule(); }
       catch (e) { return toast(e.message || "Could not delete slot.", "bad"); }
     }
-    if (a === "schpage") { ytSchState().page = Number(d.p) || 1; return loadSchedule(); }
+    if (a === "schpage") { ytSchState().page = Number(d.p) || 1; return drawSchedule(); }
+    if (a === "schpill") { ytSchState().status = d.st || "all"; ytSchState().page = 1; return drawSchedule(); }
+    if (a === "schquickadd") { const t = new Date(); t.setHours(0, 0, 0, 0); return schAddOpen(t.getTime()); }
+    if (a === "schmenu") {
+      const wrap = b.closest(".sch-menu-wrap"), menu = wrap?.querySelector(".sch-menu");
+      const open = menu && menu.hidden;
+      $$(".sch-menu:not([hidden])").forEach(m => { m.hidden = true; m.previousElementSibling?.setAttribute("aria-expanded", "false"); });
+      if (menu && open) { menu.hidden = false; b.setAttribute("aria-expanded", "true"); }
+      return;
+    }
+    if (a === "pmove") {
+      const p = (ytSchState().allPosts || []).find(x => x.id === d.id); if (!p) return;
+      const at = await pickTime("Change the time", `${p.title || "Untitled Short"} · ${p.account_name || ""}`, p.due_at || p.at, "Move post");
+      return at && schMove(d.id, at);
+    }
     if (a === "acctmenu") return openAcct();
     if (a === "bellread") { await markRead(); return openBell().then(openBell); }
     if (a === "ntgo") { closePops(); const l = d.link || ""; if (l.startsWith("/app")) { const [v, tab] = fromPath(l); return go(v, tab); } if (l.startsWith("/")) location.href = l; return; }
@@ -12222,6 +12420,11 @@ $("#main").addEventListener("scroll", () => {
   loadTpls().then(() => { drawShell(); if ($("#add")) drawAdd(S.view === "overview" ? "hero" : "compact"); });
   setTimeout(() => maybeAutoCheckUpdate(false), 1800);
   setInterval(async () => { if (document.hidden || S.updDownloading || _uiBusy()) return; try { S.status = await api("/api/status"); drawShell(); if (S.view === "overview") drawOverview(); } catch {} }, 15000);
+  document.addEventListener("click", e => {
+    if (!e.target.closest?.(".sch-menu-wrap")) {
+      $$(".sch-menu:not([hidden])").forEach(m => { m.hidden = true; m.previousElementSibling?.setAttribute("aria-expanded", "false"); });
+    }
+  });
   document.addEventListener("change", e => {
     if (e.target.id === "sch_filter") { ytSchState().status = e.target.value; ytSchState().page = 1; loadSchedule(); }
     if (e.target.id === "sch_sort") { ytSchState().sort = e.target.value; ytSchState().page = 1; loadSchedule(); }
