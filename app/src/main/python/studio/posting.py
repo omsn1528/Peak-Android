@@ -10,6 +10,12 @@ from . import accounts, config, creators, ctx, jobs, pxlog, scheduler, zernio
 
 OPEN = ("scheduled", "posting", "processing")
 TAKEN = OPEN + ("uploaded_scheduled", "uploaded_private", "uploaded_unlisted", "posted", "published")
+CLEARABLE_HISTORY = ("posted", "published", "cancelled", "uploaded_private", "uploaded_unlisted")
+DELETABLE_SAFE = CLEARABLE_HISTORY + ("failed",)
+
+
+class PostConflict(Exception):
+    """Raised when a post cannot be deleted safely without violating state rules (HTTP 409)."""
 
 _lock = threading.RLock()
 _posts: list = []
@@ -110,6 +116,35 @@ def _mirror(p: dict):
         jobs.save(job)
     except Exception:
         pass
+
+
+def _unmirror(p: dict):
+    try:
+        job = jobs.get(p.get("job"))
+        if not job:
+            return
+        cl = next((c for c in job.get("clips", []) if c["id"] == p.get("clip")), None)
+        if not cl:
+            return
+        posts_map = dict(cl.get("posts") or {})
+        acc = p.get("account")
+        if acc in posts_map and posts_map[acc].get("id") == p.get("id"):
+            posts_map.pop(acc, None)
+            cl["posts"] = posts_map
+            jobs.save(job)
+    except Exception:
+        pass
+
+
+def _still_live(p: dict):
+    """Must be called with _lock held. Returns the live dict in _posts, or None if deleted/removed."""
+    if not p or p.get("status") == "deleted":
+        return None
+    pid = p.get("id")
+    actual = next((x for x in _posts if x is p or (pid and x.get("id") == pid)), None)
+    if actual is None or actual.get("status") == "deleted":
+        return None
+    return actual
 
 
 def list_mine() -> list:
@@ -676,6 +711,70 @@ def remove(pid: str):
         _save()
 
 
+def delete(pid: str, force: bool = False) -> dict:
+    """Safely delete a post entry locally (never deletes live videos on YouTube/IG/etc.).
+
+    - posted / published / cancelled / failed: allowed directly.
+    - scheduled / uploaded_*: raises PostConflict (409) unless force=True.
+    - posting / processing: always raises PostConflict (409).
+    """
+    _ensure_loaded()
+    with _lock:
+        p = next((x for x in _mine() if x.get("id") == pid), None)
+        if not p:
+            raise LookupError("Post not found.")
+        st = str(p.get("status") or "")
+        if st in ("posting", "processing"):
+            raise PostConflict("This post is currently uploading or processing. Wait until it finishes before removing it.")
+        if st == "scheduled" or st.startswith("uploaded_"):
+            if not force:
+                label = st.replace("_", " ")
+                raise PostConflict(
+                    f"This post is {label}. Pass force=true to remove it locally (live videos on the platform will not be deleted)."
+                )
+        elif st not in DELETABLE_SAFE and not force:
+            raise PostConflict(f"Post status '{st}' cannot be deleted without force=true.")
+        p["status"] = "deleted"
+        _posts[:] = [x for x in _posts if x is not p]
+        _save()
+    _unmirror(p)
+    pxlog.log(
+        "info", "posting", "delete", "ok",
+        job_id=p.get("job", ""),
+        context={"post_id": pid, "prev_status": st, "force": bool(force)},
+    )
+    return {
+        "ok": True,
+        "id": pid,
+        "previous_status": st,
+        "forced": bool(force),
+        "remote_untouched": bool(p.get("remote_id")),
+    }
+
+
+def clear_history() -> dict:
+    """Bulk-clear posted/published/cancelled history only (preserves scheduled/posting/failed/uploaded_*)."""
+    _ensure_loaded()
+    removed = []
+    with _lock:
+        uid = ctx.uid()
+        keep = []
+        for p in _posts:
+            if (p.get("user") or uid) == uid and p.get("status") in CLEARABLE_HISTORY:
+                p["status"] = "deleted"
+                removed.append(p)
+            else:
+                keep.append(p)
+        if removed:
+            _posts[:] = keep
+            _save()
+    for p in removed:
+        _unmirror(p)
+    if removed:
+        pxlog.log("info", "posting", "clear_history", "ok", context={"count": len(removed)})
+    return {"ok": True, "cleared": len(removed)}
+
+
 def _pacific_midnight() -> float:
     from datetime import datetime, timedelta
     try:
@@ -687,10 +786,18 @@ def _pacific_midnight() -> float:
 
 
 def _post(p: dict):
+    with _lock:
+        actual = _still_live(p)
+        if actual is None:
+            return
+        p = actual
     acc = accounts.get(p["account"])
     if p.get("platform") == "youtube" and time.time() < _yt_pause[0] and not accounts.is_zernio(acc):
         with _lock:
-            p.update(status="scheduled", due_at=_yt_pause[0] + 60)
+            actual = _still_live(p)
+            if actual is None:
+                return
+            actual.update(status="scheduled", due_at=_yt_pause[0] + 60)
             _save()
         return
     job = jobs.get(p["job"])
@@ -698,7 +805,10 @@ def _post(p: dict):
     try:
         if clip and clip.get("status") in ("queued", "rendering"):
             with _lock:
-                p.update(status="scheduled", due_at=time.time() + 30)
+                actual = _still_live(p)
+                if actual is None:
+                    return
+                actual.update(status="scheduled", due_at=time.time() + 30)
                 _save()
             return
         if not clip or clip.get("status") != "done":
@@ -717,7 +827,10 @@ def _post(p: dict):
 
         if accounts.is_zernio(acc):
             with _lock:
-                p.update(started_at=time.time(), last_event="Uploading to Zernio", last_event_at=time.time())
+                actual = _still_live(p)
+                if actual is None:
+                    return
+                actual.update(started_at=time.time(), last_event="Uploading to Zernio", last_event_at=time.time())
                 _save()
             pxlog.log("info", "posting", "start", "starting", job_id=p.get("job", ""),
                       context={"post_id": p["id"], "platform": acc["platform"], "via": "zernio",
@@ -729,19 +842,25 @@ def _post(p: dict):
                 p.setdefault("zn", {}), _save,
             )
             with _lock:
-                p.update(status="posting", processing=True, via="zernio", uploaded_at=time.time(),
-                         remote_id=rid, url="", error=None,
-                         last_event="Sent to Zernio — waiting for publish", last_event_at=time.time())
+                actual = _still_live(p)
+                if actual is None:
+                    return
+                actual.update(status="posting", processing=True, via="zernio", uploaded_at=time.time(),
+                              remote_id=rid, url="", error=None,
+                              last_event="Sent to Zernio — waiting for publish", last_event_at=time.time())
                 _save()
-                _mirror(p)
+                _mirror(actual)
             pxlog.log("info", "posting", "zernio_submitted", "ok", job_id=p.get("job", ""),
                       context={"post_id": p["id"], "platform": acc["platform"], "remote_id": rid})
             return
 
         plat = acc["platform"]
         with _lock:
-            p.update(started_at=time.time(), via="direct",
-                     last_event=f"Uploading to {plat.title()}", last_event_at=time.time())
+            actual = _still_live(p)
+            if actual is None:
+                return
+            actual.update(started_at=time.time(), via="direct",
+                          last_event=f"Uploading to {plat.title()}", last_event_at=time.time())
             _save()
         pxlog.log("info", "posting", "start", "starting", job_id=p.get("job", ""),
                   context={"post_id": p["id"], "platform": plat, "via": "direct",
@@ -755,29 +874,32 @@ def _post(p: dict):
                 lang=lang, recorded=float(job.get("created") or 0),
             )
             with _lock:
-                p["remote_id"] = rid
-                p["url"] = url
-                p["posted_at"] = time.time()
-                p["uploaded_at"] = time.time()
-                if p.get("publish_at_utc"):
-                    p.update(status="uploaded_scheduled", processing=False,
-                             last_event=f"Uploaded & scheduled ({p.get('publish_at_ist') or p.get('publish_at_utc')})",
-                             last_event_at=time.time())
+                actual = _still_live(p)
+                if actual is None:
+                    return
+                actual["remote_id"] = rid
+                actual["url"] = url
+                actual["posted_at"] = time.time()
+                actual["uploaded_at"] = time.time()
+                if actual.get("publish_at_utc"):
+                    actual.update(status="uploaded_scheduled", processing=False,
+                                  last_event=f"Uploaded & scheduled ({actual.get('publish_at_ist') or actual.get('publish_at_utc')})",
+                                  last_event_at=time.time())
                 elif vis == "private":
-                    p.update(status="uploaded_private", processing=False,
-                             last_event="Uploaded as Private", last_event_at=time.time())
+                    actual.update(status="uploaded_private", processing=False,
+                                  last_event="Uploaded as Private", last_event_at=time.time())
                 elif vis == "unlisted":
-                    p.update(status="uploaded_unlisted", processing=False,
-                             last_event="Uploaded as Unlisted", last_event_at=time.time())
+                    actual.update(status="uploaded_unlisted", processing=False,
+                                  last_event="Uploaded as Unlisted", last_event_at=time.time())
                 else:
-                    p.update(status="posting", processing=True,
-                             last_event="Uploaded — YouTube is processing", last_event_at=time.time())
-                p["error"] = None
+                    actual.update(status="posting", processing=True,
+                                  last_event="Uploaded — YouTube is processing", last_event_at=time.time())
+                actual["error"] = None
                 _save()
-                _mirror(p)
+                _mirror(actual)
             pxlog.log("info", "posting", "done", "ok", job_id=p.get("job", ""),
                       context={"post_id": p["id"], "platform": "youtube", "via": "direct",
-                               "status": p["status"], "remote_id": rid, "url": url})
+                               "status": actual["status"], "remote_id": rid, "url": url})
             return
 
         if plat == "instagram":
@@ -799,11 +921,14 @@ def _post(p: dict):
             raise RuntimeError("That kind of account is no longer supported.")
 
         with _lock:
-            p.update(status="posted", processing=False, posted_at=time.time(),
-                     remote_id=rid, url=url, error=None,
-                     last_event=f"Posted to {acc['name']}", last_event_at=time.time())
+            actual = _still_live(p)
+            if actual is None:
+                return
+            actual.update(status="posted", processing=False, posted_at=time.time(),
+                          remote_id=rid, url=url, error=None,
+                          last_event=f"Posted to {acc['name']}", last_event_at=time.time())
             _save()
-            _mirror(p)
+            _mirror(actual)
         pxlog.log("info", "posting", "done", "ok", job_id=p.get("job", ""),
                   context={"post_id": p["id"], "platform": plat, "via": "direct",
                            "remote_id": rid, "url": url})
@@ -813,6 +938,10 @@ def _post(p: dict):
         ours = not accounts.is_zernio(acc)
         err_txt = str(e)[-300:] or type(e).__name__
         with _lock:
+            actual = _still_live(p)
+            if actual is None:
+                return
+            p = actual
             if ours and "spam_risk_too_many_pending_share" in str(e) and p.get("waited", 0) < 8:
                 p["waited"] = p.get("waited", 0) + 1
                 p.update(status="scheduled", due_at=time.time() + 6 * 3600,

@@ -3066,53 +3066,157 @@ textarea.cpg-in{height:auto;padding:8px 12px;resize:vertical}.cpg-in:focus{borde
 .job.job-offscreen{contain:strict;overflow:hidden}
 .clip{contain:layout style paint}
 @media (prefers-reduced-motion:reduce){.making{animation:none}}
-.sch-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
-.sch-head-titles{min-width:0}
-.sch-head-titles h2{margin:0;font-size:17px;font-weight:700;letter-spacing:-.015em;color:var(--brand-ink)}
-.sch-head-sub{margin:3px 0 0;font-size:12px;color:var(--dim);font-weight:500}
-.sch-head-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.sch-sort{height:32px!important;width:auto!important;padding:0 10px!important;border-radius:999px!important;border:1px solid var(--line-2)!important;background:var(--bg)!important;color:var(--text);font-size:12.5px;font-weight:600;cursor:pointer}
-.sch-seg{display:inline-flex;align-items:center;gap:3px;padding:3px;border-radius:11px;background:var(--muted);border:1px solid var(--line);margin-bottom:14px;flex-wrap:wrap;max-width:100%}
-.sch-seg-btn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:8px;border:0;background:transparent;color:var(--dim);font-size:12.5px;font-weight:600;cursor:pointer;transition:background-color .15s ease,color .15s ease,box-shadow .15s ease}
-.sch-seg-btn:hover{color:var(--brand-ink)}
-.sch-seg-btn.on{background:var(--bg);color:var(--brand-ink);box-shadow:0 1px 3px rgba(33,24,19,.08)}
-.sch-seg-btn .cnt{font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(33,24,19,.07);color:var(--dim)}
-.sch-seg-btn.on .cnt{background:var(--brand-soft);color:var(--brand-deep)}
-.sch-list{display:flex;flex-direction:column;gap:10px}
-.sch-post{position:relative;padding:14px 16px;display:flex;flex-direction:column;align-items:stretch;gap:10px;border:1px solid var(--line);border-left:4px solid var(--line);border-radius:14px;background:var(--bg);cursor:default;transition:border-color .15s ease,box-shadow .15s ease}
-.sch-post:hover{border-color:var(--line-2);background:var(--bg);box-shadow:0 4px 14px rgba(33,24,19,.05)}
-.sch-post-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.sch-post-who{display:flex;align-items:center;gap:9px;min-width:0;flex:1}
-.sch-post-meta-top{min-width:0;display:flex;flex-direction:column;gap:1px}
-.sch-post-acc{font-size:12.5px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sch-post-when{font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sch-post-right{display:flex;align-items:center;gap:4px;flex-shrink:0}
-.sch-post-body{display:flex;flex-direction:column;gap:6px;min-width:0}
-.sch-post-title{font-size:14.5px;font-weight:600;line-height:1.35;letter-spacing:-.01em;color:var(--brand-ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.sch-post-note{display:flex;align-items:center;gap:7px;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:500;line-height:1.35;background:var(--muted);color:var(--dim)}
-.sch-post-note.ok{background:var(--good-soft);color:var(--good)}
-.sch-post-note.bad{background:var(--bad-soft);color:var(--bad)}
-.sch-post-note.run{background:rgba(217,119,6,.10);color:#b45309}
-.sch-post-note.wait{background:rgba(37,99,235,.08);color:#1d4ed8}
-.sch-post-err{font-size:11.5px;color:var(--bad);word-break:break-word;padding-left:2px}
-.sch-post-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--line)}
-.sch-meta-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0;flex:1}
-.sch-chip{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;background:var(--muted);border:1px solid var(--line);font-size:11px;font-weight:600;color:var(--dim);white-space:nowrap}
-.sch-chip.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:500;font-size:10.5px;color:var(--faint)}
-.sch-open-btn{border-radius:999px!important;height:30px!important;padding:0 12px!important;font-size:12px!important}
-.sch-menu-wrap{position:relative}
-.sch-menu{position:absolute;right:0;top:calc(100% + 4px);min-width:172px;background:var(--bg);border:1px solid var(--line-2);border-radius:11px;padding:4px;box-shadow:0 10px 28px rgba(0,0,0,.14);z-index:30;display:flex;flex-direction:column;gap:2px}
-.sch-menu[hidden]{display:none}
-.sch-menu-item{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;border:0;border-radius:7px;background:none;color:var(--brand-ink);font-size:12.5px;font-weight:600;text-align:left;cursor:pointer;text-decoration:none}
-.sch-menu-item:hover{background:var(--muted)}
-.sch-menu-item.danger{color:var(--bad)}
-.sch-menu-item svg{width:14px;height:14px;flex:none}
 .stor-restart-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:var(--good-soft);color:var(--good);font-size:12.5px;font-weight:600}
-@media (max-width:560px){
-  .sch-post{padding:12px 13px}
-  .sch-head{gap:10px}
-  .sch-head-acts{width:100%;justify-content:space-between}
-}
+/* ---------- compact Schedule list ---------- */
+.sch-compact{background:var(--bg);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;display:flex;flex-direction:column}
+.sch-c-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px 10px;border-bottom:1px solid var(--line);background:var(--bg)}
+.sch-c-head-l{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+.sch-c-head-l h2{margin:0;font-size:16px;font-weight:700;letter-spacing:-.02em;color:var(--text)}
+.sch-c-head-r{display:flex;align-items:center;gap:6px;flex:none}
+.sch-head-sub-pill{font-size:11.5px;font-weight:600;color:var(--faint);padding:2px 8px;border-radius:999px;background:var(--muted)}
+.sch-toolbar{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--bg);overflow-x:auto;scrollbar-width:none}
+.sch-toolbar::-webkit-scrollbar{display:none}
+.sch-segs{display:inline-flex;align-items:center;gap:2px;padding:2px;background:var(--muted);border-radius:9px;flex:none}
+.sch-seg-btn{height:26px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:var(--dim);font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;transition:background-color .15s ease,color .15s ease,box-shadow .15s ease}
+.sch-seg-btn:hover{color:var(--text)}
+.sch-seg-btn.on{background:var(--bg);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.sch-seg-cnt{font-size:10.5px;font-weight:700;color:var(--faint)}
+.sch-seg-btn.on .sch-seg-cnt{color:var(--brand-deep)}
+.sch-tb-spacer{flex:1;min-width:4px}
+.sch-tb-ctl{height:28px;padding:0 8px;border-radius:8px;border:1px solid var(--line-2);background:var(--bg);color:var(--dim);font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;flex:none;transition:background-color .15s ease,color .15s ease,border-color .15s ease}
+.sch-tb-ctl:hover:not(:disabled){background:var(--muted);color:var(--text)}
+.sch-tb-ctl:disabled{opacity:.42;cursor:not-allowed}
+.sch-tb-ctl.danger:hover:not(:disabled){border-color:var(--bad);color:var(--bad);background:var(--bad-soft)}
+.sch-tb-sel{height:28px!important;width:auto!important;padding:0 8px!important;border-radius:8px!important;border:1px solid var(--line-2)!important;background:var(--bg)!important;color:var(--dim);font-size:11.5px;font-weight:600;cursor:pointer;flex:none}
+.sch-list{display:flex;flex-direction:column}
+.sch-row{position:relative;border-top:1px solid var(--line);border-left:3px solid var(--brand);background:var(--bg);transition:background-color .15s ease}
+.sch-row:first-child{border-top:0}
+.sch-row.st-posted{border-left-color:var(--good)}
+.sch-row.st-failed{border-left-color:var(--bad)}
+.sch-row.st-cancelled{border-left-color:var(--line-2);opacity:.68}
+.sch-row.st-posting{border-left-color:var(--brand-deep)}
+.sch-row:hover,.sch-row.open{background:#FFFCFA}
+.sch-row-hit{padding:10px 10px 10px 11px;cursor:pointer;display:flex;flex-direction:column;gap:5px;user-select:none}
+.sch-row-l1{display:flex;align-items:center;gap:7px;min-width:0}
+.sch-row-title{flex:1;min-width:0;font-size:13.5px;font-weight:700;letter-spacing:-.01em;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sch-st-pill{flex:none;height:20px;padding:0 7px;border-radius:999px;font-size:10.5px;font-weight:700;letter-spacing:.02em;display:inline-flex;align-items:center;gap:4px}
+.sch-st-pill.scheduled{background:var(--brand-soft);color:var(--brand-deep)}
+.sch-st-pill.posting{background:rgba(217,119,6,.12);color:#b45309}
+.sch-st-pill.posted{background:var(--good-soft);color:var(--good)}
+.sch-st-pill.failed{background:var(--bad-soft);color:var(--bad)}
+.sch-st-pill.cancelled{background:var(--muted);color:var(--faint)}
+.sch-kebab{width:24px;height:24px;border-radius:6px;border:0;background:transparent;color:var(--dim);display:grid;place-items:center;cursor:pointer;flex:none;margin-right:-2px;transition:background-color .15s ease,color .15s ease}
+.sch-kebab:hover{background:var(--muted);color:var(--text)}
+.sch-kebab svg{width:15px;height:15px;fill:currentColor}
+.sch-row-l2{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-left:25px;min-width:0}
+.sch-row-meta{flex:1;min-width:0;font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sch-row-meta b{font-weight:600;color:var(--text)}
+.sch-row-meta .sep{color:var(--faint);margin:0 3px}
+.sch-open-link{flex:none;display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:600;color:var(--brand-deep);text-decoration:none;padding:2px 6px;border-radius:6px;background:var(--brand-soft)}
+.sch-open-link:hover{filter:brightness(.96)}
+.sch-open-link svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.sch-row-exp{display:grid;grid-template-rows:0fr;transition:grid-template-rows .2s ease}
+.sch-row.open .sch-row-exp{grid-template-rows:1fr}
+.sch-row-exp-in{overflow:hidden}
+.sch-exp-body{margin:0 10px 10px 36px;padding-top:8px;border-top:1px dashed var(--line-2);display:flex;flex-direction:column;gap:8px}
+.sch-exp-msg{font-size:12px;color:var(--dim);line-height:1.4}
+.sch-exp-msg.bad{color:var(--bad);font-weight:500}
+.sch-exp-kv{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:11px;color:var(--faint)}
+.sch-exp-id{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:11px;color:var(--dim);background:var(--muted);padding:1px 6px;border-radius:5px;border:1px solid var(--line)}
+.sch-exp-acts{display:flex;flex-wrap:wrap;gap:6px}
+.sch-act-chip{height:27px;padding:0 10px;border-radius:7px;border:1px solid var(--line-2);background:var(--bg);color:var(--text);font-size:11.5px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:5px;transition:background-color .15s ease,border-color .15s ease}
+.sch-act-chip:hover{background:var(--muted)}
+.sch-act-chip.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.sch-act-chip.primary:hover{background:var(--brand-press)}
+.sch-act-chip.danger{color:var(--bad);border-color:var(--bad-soft);background:var(--bad-soft)}
+.sch-act-chip.danger:hover{border-color:var(--bad)}
+.sch-act-chip:disabled{opacity:.45;cursor:not-allowed}
+.sch-pop-menu{position:fixed;z-index:60;min-width:176px;padding:5px;border-radius:12px;background:var(--bg);border:1px solid var(--line-2);box-shadow:0 10px 28px rgba(33,24,19,.16),0 2px 6px rgba(33,24,19,.08);display:flex;flex-direction:column;gap:2px}
+.sch-pop-menu button,.sch-pop-menu a{width:100%;padding:8px 10px;border:0;border-radius:8px;background:transparent;color:var(--text);font-size:12.5px;font-weight:500;text-align:left;text-decoration:none;cursor:pointer;display:flex;align-items:center;gap:8px;transition:background-color .12s ease}
+.sch-pop-menu button:hover,.sch-pop-menu a:hover{background:var(--muted)}
+.sch-pop-menu .danger{color:var(--bad)}
+.sch-pop-menu .danger:hover{background:var(--bad-soft)}
+.sch-pop-menu button:disabled{opacity:.45;cursor:not-allowed}
+.sch-pop-sep{height:1px;background:var(--line);margin:3px 4px}
+.undo-bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:90;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:12px;background:var(--frame);color:#FFF6EE;border:1px solid rgba(255,255,255,.12);box-shadow:0 12px 30px rgba(0,0,0,.32);font-size:12.5px;font-weight:500;max-width:calc(100vw - 28px);min-width:240px}
+.undo-bar button{border:0;background:rgba(255,139,51,.22);color:#FFA661;font-weight:700;font-size:12px;padding:5px 11px;border-radius:7px;cursor:pointer;flex:none}
+.undo-bar button:hover{background:rgba(255,139,51,.34)}
+/* ---------- Auto Upload Slots (Settings) ---------- */
+.aslot-page{display:flex;flex-direction:column;gap:22px;--warn:#2563EB;--warn-soft:#EFF6FF}
+.aslot-sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;padding:0 2px;margin-bottom:10px}
+.aslot-sec-head h2{font-size:14.5px;font-weight:700;margin:0;letter-spacing:-.01em;color:var(--text)}
+.aslot-sec-sub{font-size:12px;color:var(--dim);margin-top:2px;line-height:1.35}
+.aslot-summary-card{background:var(--bg);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.aslot-summary-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.aslot-summary-status{display:flex;flex-direction:column;gap:3px;min-width:0}
+.aslot-summary-main{font-size:16px;font-weight:700;letter-spacing:-.02em;color:var(--text);line-height:1.25}
+.aslot-summary-meta{font-size:12.5px;color:var(--dim);font-weight:500}
+.aslot-summary-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--line);font-size:12px;color:var(--dim);font-weight:500}
+.aslot-summary-reset{color:var(--faint)}
+.aslot-sw{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:12.5px;font-weight:600;user-select:none;flex-shrink:0}
+.aslot-sw input{appearance:none;width:44px;height:24px;border-radius:999px;background:var(--line-2);position:relative;cursor:pointer;transition:background .15s ease;flex:none;margin:0}
+.aslot-sw input::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.22);transition:transform .15s ease}
+.aslot-sw input:checked{background:var(--brand)}
+.aslot-sw input:checked::after{transform:translateX(20px)}
+.aslot-presets{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.aslot-preset-btn{height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line-2);background:var(--bg);color:var(--dim);font-size:12.5px;font-weight:600;cursor:pointer;transition:border-color .12s ease,color .12s ease,background .12s ease}
+.aslot-preset-btn:hover{border-color:var(--brand);color:var(--text)}
+.aslot-preset-btn.on{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-deep)}
+.aslot-builder{margin-top:12px;background:var(--bg);border:1.5px solid var(--brand-line);border-radius:var(--r-lg);padding:16px;display:flex;flex-direction:column;gap:14px}
+.aslot-cb-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.aslot-cb-title{font-size:13.5px;font-weight:700;color:var(--text)}
+.aslot-cb-sub{font-size:12px;color:var(--dim);margin-top:1px}
+.aslot-cb-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.aslot-cb-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding-top:4px}
+.aslot-fld{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:var(--dim)}
+.aslot-fld input,.aslot-fld select{height:38px;padding:0 11px;border-radius:9px;border:1px solid var(--line-2);background:var(--bg);color:var(--text);font-size:13.5px;font-weight:500}
+.aslot-days-row{display:flex;gap:5px;flex-wrap:wrap}
+.aslot-day-chip{height:34px;min-width:40px;padding:0 8px;border-radius:8px;border:1px solid var(--line-2);background:var(--bg);color:var(--dim);font-size:12px;font-weight:700;cursor:pointer}
+.aslot-day-chip.on{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.aslot-slot-box{background:var(--bg);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
+.aslot-slot-add{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line);background:var(--muted);flex-wrap:wrap}
+.aslot-slot-add input[type="time"],.aslot-slot-add select{height:36px;padding:0 10px;border-radius:9px;border:1px solid var(--line-2);background:var(--bg);font-size:13px;font-weight:600;width:auto}
+.aslot-slot-add input[type="time"]{min-width:116px}
+.aslot-slot-add .btn{margin-left:auto}
+.aslot-slot-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);border-left:3.5px solid var(--warn);transition:background .12s ease}
+.aslot-slot-row:hover{background:#FFFCFA}
+.aslot-slot-row:last-child{border-bottom:0}
+.aslot-slot-row.st-ok{border-left-color:var(--good)}
+.aslot-slot-row.st-off{border-left-color:var(--line-2);opacity:.68}
+.aslot-slot-row.st-next{border-left-color:var(--brand)}
+.aslot-slot-l{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
+.aslot-slot-r1{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.aslot-slot-time{font-size:15px;font-weight:700;white-space:nowrap;letter-spacing:-.01em}
+.aslot-slot-lbl{font-size:12.5px;font-weight:600;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px}
+.aslot-slot-r2{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:var(--dim)}
+.aslot-slot-r{display:flex;align-items:center;gap:2px;flex-shrink:0}
+.aslot-pill{display:inline-flex;align-items:center;height:21px;padding:0 8px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap;background:var(--warn-soft);color:var(--warn)}
+.aslot-pill.ok{background:var(--good-soft);color:var(--good)}
+.aslot-pill.next{background:var(--brand-soft);color:var(--brand-deep)}
+.aslot-pill.off{background:var(--muted);color:var(--dim)}
+.aslot-days-mini{display:inline-flex;align-items:center;gap:3px}
+.aslot-d-dot{width:17px;height:17px;border-radius:5px;display:inline-grid;place-items:center;font-size:10px;font-weight:700;background:var(--muted);color:var(--faint)}
+.aslot-d-dot.on{background:var(--brand-soft);color:var(--brand-deep)}
+.aslot-chip-meta{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:6px;background:var(--muted);color:var(--dim);font-size:11px;font-weight:600}
+.aslot-chip-plat{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:6px;background:var(--brand-soft);color:var(--brand-deep);font-size:11px;font-weight:700}
+.aslot-rules-box{background:var(--bg);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
+.aslot-rule-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 16px;border-bottom:1px solid var(--line)}
+.aslot-rule-row:last-child{border-bottom:0}
+.aslot-rule-l{min-width:0;flex:1}
+.aslot-rule-l b{display:block;font-size:13.5px;font-weight:600;color:var(--text)}
+.aslot-rule-l span{display:block;font-size:12px;color:var(--dim);margin-top:3px;line-height:1.4}
+.aslot-rule-row select{height:36px;width:auto;padding:0 10px;border-radius:9px;border:1px solid var(--line-2);background:var(--bg);font-size:12.5px;font-weight:600;flex:none}
+.aslot-range-block{padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px}
+.aslot-range-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:600;color:var(--dim)}
+.aslot-range-pills{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.aslot-range-pill{height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--line-2);background:var(--bg);color:var(--dim);font-size:12.5px;font-weight:600;cursor:pointer;transition:border-color .12s ease,background .12s ease,color .12s ease}
+.aslot-range-pill:hover{border-color:var(--brand);color:var(--text)}
+.aslot-range-pill.on{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-deep)}
+.aslot-range-pill.off-pill.on{background:var(--muted);border-color:var(--line-2);color:var(--text)}
+.aslot-range-helper{margin:0;font-size:12px;color:var(--dim);line-height:1.4}
+.aslot-info-note{display:flex;align-items:flex-start;gap:10px;padding:13px 15px;border-radius:var(--r-lg);background:var(--brand-soft);border:1px solid var(--brand-line);color:var(--brand-deep);font-size:12px;line-height:1.45;font-weight:500}
+.aslot-info-note svg{width:16px;height:16px;flex:none;margin-top:2px}
+@media (max-width:480px){.aslot-cb-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -3431,6 +3535,28 @@ const PLAT_MORE = {
 };
 const platOf = k => APPS_BAR[k] || PLAT_MORE[k];
 const ZN_NETS = [["youtube", "YouTube"], ["instagram", "Instagram"], ["tiktok", "TikTok"], ["twitter", "X"], ["linkedin", "LinkedIn"], ["threads", "Threads"]];
+function platMeta(k) {
+  const key = String(k || "").toLowerCase();
+  const known = platOf(key);
+  if (known) return known;
+  const zn = ZN_NETS.find(([id]) => id === key);
+  const label = zn ? zn[1] : (key ? key.charAt(0).toUpperCase() + key.slice(1) : "App");
+  const abbr = esc((label.replace(/[^A-Za-z0-9]/g, "").slice(0, 2) || "AP").toUpperCase());
+  return [label, "#6D6159", `<svg viewBox="0 0 24 24"><text x="12" y="16" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">${abbr}</text></svg>`];
+}
+function connectedPlatforms(extraPlats = []) {
+  const seen = new Set(), out = [];
+  const push = k => {
+    const key = String(k || "").toLowerCase();
+    if (!key || key === "all" || seen.has(key)) return;
+    seen.add(key);
+    out.push([key, platMeta(key)[0]]);
+  };
+  (S.accounts || []).forEach(a => push(a.platform));
+  (extraPlats || []).forEach(push);
+  if (!out.length) ZN_NETS.slice(0, 3).forEach(([k]) => push(k));
+  return out;
+}
 function znCard(z, accs) {
   const link = z.link || "https://zernio.com";
   const open = S.setupOpen === "zernio" || (!z.ready && S.setupOpen !== "-zernio");
@@ -4797,9 +4923,8 @@ function saveAllComposerPrefs() {
   const speedEl = $("#o_speed");
   const spd = speedEl ? clampClipSpeed(speedEl.value) : ud.clip_speed;
   const upMode = document.querySelector('input[name="o_upload_mode"]:checked')?.value || ud.mode;
-  const rr = Number(document.querySelector('input[name="o_rand_range"]:checked')?.value || ud.random_range);
   const alwaysOn = $("#o_autoupload") ? $("#o_autoupload").checked : ud.always_on;
-  saveUploadDefaults(upMode, rr, alwaysOn, spd);
+  saveUploadDefaults(upMode, undefined, alwaysOn, spd);
   const prev = loadUserPrefs();
   const autoCountOn = $("#o_auto_count") ? $("#o_auto_count").value !== "0" : (prev.auto_count !== false);
   const autoLenOn = $("#o_auto_len") ? $("#o_auto_len").value !== "0" : (prev.auto_len !== false);
@@ -4843,7 +4968,6 @@ function saveAllComposerPrefs() {
     clip_speed: spd,
     always_on: alwaysOn,
     upload_mode: upMode,
-    random_range: rr,
     hook_text: $("#o_hook") ? $("#o_hook").value : (prev.hook_text || ""),
     description_text: $("#o_desc") ? $("#o_desc").value : (prev.description_text || ""),
     music_mode: $("#o_music_mode")?.value || prev.music_mode,
@@ -4965,19 +5089,17 @@ function uploadDefaults() {
   try {
     const o = JSON.parse(localStorage.getItem(UPLOAD_DEFAULTS_KEY) || "{}");
     return {
-      mode: ["scheduling", "public", "random"].includes(o.mode) ? o.mode : "scheduling",
-      random_range: Number(o.random_range) === 5 ? 5 : 3,
+      mode: ["scheduling", "public"].includes(o.mode) ? o.mode : "scheduling",
       always_on: o.always_on === true,
       clip_speed: clampClipSpeed(o.clip_speed),
     };
-  } catch { return {mode: "scheduling", random_range: 3, always_on: false, clip_speed: 1.1}; }
+  } catch { return {mode: "scheduling", always_on: false, clip_speed: 1.1}; }
 }
-function saveUploadDefaults(mode, random_range, always_on, clip_speed) {
+function saveUploadDefaults(mode, _unused, always_on, clip_speed) {
   try {
     const prev = uploadDefaults();
     localStorage.setItem(UPLOAD_DEFAULTS_KEY, JSON.stringify({
       mode: mode !== undefined ? mode : prev.mode,
-      random_range: random_range !== undefined ? random_range : prev.random_range,
       always_on: always_on !== undefined ? always_on : prev.always_on,
       clip_speed: clampClipSpeed(clip_speed !== undefined ? clip_speed : prev.clip_speed),
     }));
@@ -4987,9 +5109,6 @@ function syncAutoUploadUI() {
   const on = $("#o_autoupload")?.checked;
   const det = $("#o_upload_details");
   if (det) det.hidden = !on;
-  const mode = document.querySelector('input[name="o_upload_mode"]:checked')?.value || "scheduling";
-  const rr = $("#o_rand_range_row");
-  if (rr) rr.hidden = mode !== "random";
   const pill = $("#o_autoupload_pill");
   if (pill) {
     pill.textContent = on ? "ON" : "OFF";
@@ -4998,7 +5117,7 @@ function syncAutoUploadUI() {
   }
 }
 document.addEventListener("change", e => {
-  if (e.target.name === "o_upload_mode" || e.target.name === "o_rand_range" || e.target.id === "o_autoupload") {
+  if (e.target.name === "o_upload_mode" || e.target.id === "o_autoupload") {
     syncAutoUploadUI();
     saveAllComposerPrefs();
   }
@@ -5085,11 +5204,6 @@ function autoUploadSeg() {
       </span>
       <input type="radio" name="o_upload_mode" value="${v}" ${def.mode === v ? "checked" : ""} style="accent-color:var(--accent)">
     </label>`;
-  const randExtra = `<div id="o_rand_range_row" ${def.mode === "random" ? "" : "hidden"} style="display:flex;align-items:center;gap:6px;margin-top:6px;flex-wrap:wrap" onclick="event.stopPropagation()">
-    <span style="font-size:11px;color:var(--faint);margin-right:4px">Random range</span>
-    <label class="rr-opt"><input type="radio" name="o_rand_range" value="3" ${def.random_range === 3 ? "checked" : ""}><span class="rr-pill">±3 slots</span></label>
-    <label class="rr-opt"><input type="radio" name="o_rand_range" value="5" ${def.random_range === 5 ? "checked" : ""}><span class="rr-pill">±5 slots</span></label>
-  </div>`;
   const accSummary = isConnected
     ? `<span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end">${accs.slice(0, 4).map(a => `<span class="pill ok" style="gap:4px">${schPlat(a.platform)}${esc(a.name)}</span>`).join("")}${accs.length > 4 ? `<span class="pill">+${accs.length - 4} more</span>` : ""}</span>`
     : `<span style="display:flex;align-items:center;gap:8px"><span style="font-weight:600;color:var(--bad)">Not connected</span><button type="button" class="btn sm ghost" data-act="go" data-v="settings" data-t="apps">Connect</button></span>`;
@@ -5103,7 +5217,6 @@ function autoUploadSeg() {
       <div class="pc2-sub-lbl">Publishing mode</div>
       ${modeRow("scheduling", "Auto schedule", "Use daily slots", "clock")}
       ${modeRow("public", "Public now", "Publish immediately", "bolt")}
-      ${modeRow("random", "Random schedule", "Vary publishing slots", "sliders", randExtra)}
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid var(--line);font-size:12px;flex-wrap:wrap">
         <span style="color:var(--dim)">Connected accounts (${accs.length})</span>
         ${accSummary}
@@ -5276,8 +5389,6 @@ function jobOptions() {
   if ($("#o_autoupload")) o.auto_upload = $("#o_autoupload").checked;
   const upMode = document.querySelector('input[name="o_upload_mode"]:checked')?.value;
   if (upMode) { o.upload_mode = upMode; o.schedule_mode = upMode; }
-  const rr = document.querySelector('input[name="o_rand_range"]:checked')?.value;
-  if (rr) o.random_range = Number(rr);
   const udSpeed = uploadDefaults();
   const speedEl = $("#o_speed");
   o.clip_speed = speedEl ? clampClipSpeed(speedEl.value) : udSpeed.clip_speed;
@@ -6997,7 +7108,7 @@ function schMonday(t = Date.now()) { const d = new Date(t); d.setHours(0, 0, 0, 
 function schAdd(t, days) { const d = new Date(t); d.setDate(d.getDate() + days); return d.getTime(); }
 const schKey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const schTime = t => new Date(t * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
-const schPlat = (k, big) => { const a = platOf(k); return a ? `<span class="sch-plat${big ? " big" : ""}" style="background:${a[1]}" title="${esc(a[0])}">${a[2]}</span>` : ""; };
+const schPlat = (k, big) => { const a = platMeta(k); return `<span class="sch-plat${big ? " big" : ""}" style="background:${a[1]}" title="${esc(a[0])}">${a[2]}</span>`; };
 const schShort = t => { const d = new Date(t * 1000), h = d.getHours(); return `${h % 12 || 12}${d.getMinutes() ? ":" + String(d.getMinutes()).padStart(2, "0") : ""}${h < 12 ? "a" : "p"}`; };
 const schStat = p => p.status === "posted" ? ["ok", "Posted"] : p.status === "failed" ? ["bad", "Failed"] : p.status === "cancelled" ? ["off", "Cancelled"]
   : p.status === "posting" ? ["run", "Posting now"] : p.error ? ["warn", "Retrying"] : p.at * 1000 < Date.now() - 60000 ? ["run", "Starting"] : ["wait", "Waiting"];
@@ -7017,18 +7128,185 @@ function schState() {
   return S.sch = {start: mode === "month" ? schMonth() : schMonday(), mode, plat: "", acc: "", st: "", camp: "", data: null, at: 0};
 }
 function ytSchState() {
-  return S.ytSch ||= {status: "all", sort: "due_asc", page: 1, limit: 10, slots: [], overview: null, allPosts: []};
+  return S.ytSch ||= {status: "all", sort: "due_asc", plat: "", expandedId: null, allPosts: [], pendingClearIds: new Set(), pendingClearBulk: false};
+}
+const schIsSched = p => ["scheduled", "posting", "processing", "uploaded_scheduled"].includes(p.status);
+const schIsPosted = p => ["posted", "published", "uploaded_private", "uploaded_unlisted"].includes(p.status);
+const schIsFail = p => p.status === "failed";
+let _undoPending = null;
+function flushPendingUndo() {
+  if (!_undoPending) return;
+  const cur = _undoPending;
+  _undoPending = null;
+  clearTimeout(cur.timer);
+  const bar = $("#undoBar");
+  if (bar) bar.remove();
+  try { cur.commit(); } catch {}
+}
+window.addEventListener("pagehide", flushPendingUndo);
+function showUndoBar(msg, onUndo, onCommit) {
+  flushPendingUndo();
+  const bar = document.createElement("div");
+  bar.id = "undoBar";
+  bar.className = "undo-bar";
+  bar.innerHTML = `<span>${esc(msg)}</span><button type="button" id="undoBarBtn">Undo</button>`;
+  document.body.append(bar);
+  const timer = setTimeout(() => {
+    if (_undoPending && _undoPending.bar === bar) flushPendingUndo();
+  }, 5000);
+  _undoPending = {bar, timer, commit: onCommit};
+  bar.querySelector("#undoBarBtn").onclick = () => {
+    if (!_undoPending || _undoPending.bar !== bar) return;
+    clearTimeout(timer);
+    _undoPending = null;
+    bar.remove();
+    try { onUndo(); } catch {}
+  };
+}
+function schClosePop() {
+  const m = $("#schPopMenu");
+  if (m) m.hidden = true;
+}
+function schOpenPop(btn, id) {
+  const st = ytSchState(), p = (st.allPosts || []).find(x => x.id === id);
+  if (!p) return;
+  let m = $("#schPopMenu");
+  if (!m) {
+    m = document.createElement("div");
+    m.id = "schPopMenu";
+    m.className = "sch-pop-menu";
+    m.hidden = true;
+    document.body.append(m);
+  }
+  if (!m.hidden && m.dataset.forId === id) { schClosePop(); return; }
+  const isRun = ["posting", "processing"].includes(p.status);
+  const isBad = schIsFail(p), isOff = p.status === "cancelled";
+  const platLabel = platMeta(p.platform)[0];
+  const openLabel = p.platform === "youtube" ? "Open Short" : "Open";
+  const hasLocalClip = !!(p.job && p.clip && jobOf(p.job)?.clips?.some(c => c.id === p.clip));
+  const items = [];
+  if (p.url) items.push(`<a href="${esc(p.url)}" target="_blank" rel="noopener">${ic("upright")}${esc(openLabel)}</a>`);
+  if (hasLocalClip) items.push(`<button type="button" data-act="openclip" data-j="${esc(p.job)}" data-c="${esc(p.clip)}">${ic("film")}View clip</button>`);
+  if (p.status === "scheduled") {
+    items.push(`<button type="button" data-act="pnow" data-id="${esc(p.id)}">${ic("send")}Post now</button>`);
+    items.push(`<button type="button" data-act="pmove" data-id="${esc(p.id)}">${ic("clock")}Change time</button>`);
+  }
+  if (isBad || isOff) items.push(`<button type="button" data-act="pretry" data-id="${esc(p.id)}">${ic("refresh")}Retry</button>`);
+  if (p.status === "scheduled" || isRun) items.push(`<button type="button" class="danger" data-act="pcancel" data-id="${esc(p.id)}">${ic("x")}Cancel</button>`);
+  items.push(`<div class="sch-pop-sep"></div>`);
+  items.push(`<button type="button" class="danger" data-act="schclearone" data-id="${esc(p.id)}" ${isRun ? "disabled title='Wait for upload to finish'" : ""}>${ic("trash")}Clear entry</button>`);
+  m.innerHTML = items.join("");
+  m.dataset.forId = id;
+  m.hidden = false;
+  const r = btn.getBoundingClientRect();
+  const mw = m.offsetWidth || 176, mh = m.offsetHeight || 180;
+  const left = Math.min(window.innerWidth - mw - 10, Math.max(10, r.right - mw));
+  const top = (r.bottom + mh + 10 > window.innerHeight) ? Math.max(10, r.top - mh - 4) : r.bottom + 4;
+  m.style.left = `${left}px`;
+  m.style.top = `${top}px`;
+}
+async function schDeleteRequest(pid, force) {
+  const r = await fetch(`/api/posts/${encodeURIComponent(pid)}?force=${force ? "true" : "false"}`, {method: "DELETE"});
+  if (r.status === 401) { location.href = "/login"; throw new Error("Please sign in."); }
+  let body = null;
+  try { body = await r.json(); } catch {}
+  return {ok: r.ok, status: r.status, detail: body?.detail || r.statusText, body};
+}
+async function schClearOne(pid) {
+  const st = ytSchState();
+  const idx = (st.allPosts || []).findIndex(x => x.id === pid);
+  if (idx === -1) return;
+  const p = st.allPosts[idx];
+  const isRun = ["posting", "processing"].includes(p.status);
+  if (isRun) return toast("This post is currently uploading — wait for it to finish before clearing.", "warn");
+  if (schIsPosted(p) && !String(p.status || "").startsWith("uploaded_")) {
+    const snapPosts = st.allPosts.slice();
+    const prevExpanded = st.expandedId;
+    st.pendingClearIds.add(pid);
+    st.allPosts.splice(idx, 1);
+    if (st.expandedId === pid) st.expandedId = null;
+    drawSchedule();
+    showUndoBar(
+      "Entry cleared",
+      () => {
+        st.pendingClearIds.delete(pid);
+        st.allPosts = snapPosts;
+        st.expandedId = prevExpanded;
+        drawSchedule();
+      },
+      () => {
+        fetch(`/api/posts/${encodeURIComponent(pid)}?force=false`, {method: "DELETE", keepalive: true})
+          .finally(() => { st.pendingClearIds.delete(pid); });
+      }
+    );
+    return;
+  }
+  try {
+    const res = await schDeleteRequest(pid, false);
+    if (res.status === 409) {
+      if (["posting", "processing"].includes(p.status)) {
+        return toast(res.detail || "This post is currently uploading — wait for it to finish.", "warn");
+      }
+      const platName = platMeta(p.platform)[0];
+      const ok = await ask(
+        "Clear scheduled entry?",
+        `Remove "${p.title || p.id}" from PeakExe's schedule list? This only clears the PeakExe entry — your live or scheduled video on ${platName} stays untouched.`,
+        "Clear entry",
+        true
+      );
+      if (!ok) return;
+      const res2 = await schDeleteRequest(pid, true);
+      if (!res2.ok) return toast(res2.detail || "Could not clear entry.", "bad");
+    } else if (!res.ok) {
+      return toast(res.detail || "Could not clear entry.", "bad");
+    }
+    st.allPosts = (st.allPosts || []).filter(x => x.id !== pid);
+    if (st.expandedId === pid) st.expandedId = null;
+    drawSchedule();
+    toast("Entry cleared", "ok");
+  } catch (er) {
+    toast(er.message || "Could not clear entry.", "bad");
+  }
+}
+async function schClearPostedBulk() {
+  const st = ytSchState();
+  const postedCount = (st.allPosts || []).filter(schIsPosted).length;
+  if (!postedCount) return;
+  const ok = await ask(
+    `Clear ${postedCount} posted ${postedCount === 1 ? "entry" : "entries"}?`,
+    "Removes completed posts from your PeakExe schedule history. Your live videos on YouTube, Instagram, and other platforms stay untouched.",
+    `Clear ${postedCount} posted`,
+    true
+  );
+  if (!ok) return;
+  const snapPosts = st.allPosts.slice();
+  const prevExpanded = st.expandedId;
+  st.pendingClearBulk = true;
+  st.allPosts = st.allPosts.filter(p => !schIsPosted(p));
+  if (st.expandedId && !st.allPosts.some(p => p.id === st.expandedId)) st.expandedId = null;
+  drawSchedule();
+  showUndoBar(
+    `Cleared ${postedCount} posted ${postedCount === 1 ? "entry" : "entries"}`,
+    () => {
+      st.pendingClearBulk = false;
+      st.allPosts = snapPosts;
+      st.expandedId = prevExpanded;
+      drawSchedule();
+    },
+    () => {
+      fetch("/api/posts/clear-history", {method: "POST", keepalive: true})
+        .finally(() => { st.pendingClearBulk = false; });
+    }
+  );
 }
 async function loadSchedule() {
   const st = ytSchState();
   try {
-    const [sl, ps] = await Promise.all([
-      api("/api/slots"),
-      api(`/api/posts?sort=${encodeURIComponent(st.sort)}`),
-    ]);
-    st.slots = sl.slots || [];
-    st.overview = sl.overview || null;
-    st.allPosts = Array.isArray(ps) ? ps : (ps.items || []);
+    const ps = await api(`/api/posts?sort=${encodeURIComponent(st.sort)}`);
+    let items = Array.isArray(ps) ? ps : (ps.items || []);
+    if (st.pendingClearIds?.size) items = items.filter(p => !st.pendingClearIds.has(p.id));
+    if (st.pendingClearBulk) items = items.filter(p => !schIsPosted(p));
+    st.allPosts = items;
   } catch (e) {
     put($("#sched"), `<div class="card"><p class="err">${esc(e.message)}</p></div>`);
     return;
@@ -7037,168 +7315,140 @@ async function loadSchedule() {
 }
 function drawSchedule() {
   const box = $("#sched"); if (!box) return;
-  const st = ytSchState(), ytAcc = (S.accounts || []).find(a => a.platform === "youtube");
-  const ov = st.overview || {slots: []};
-  const slotRows = (ov.slots || []).map(sl => {
-    const locked = sl.locked_today;
-    const pill = sl.status === "occupied" ? `<span class="pill ok">Used today</span>`
-      : sl.status === "passed" ? `<span class="pill">Passed</span>`
-      : sl.status === "disabled" ? `<span class="pill">Paused</span>`
-      : `<span class="pill warn">Open</span>`;
-    return `<div class="card" style="padding:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
-      <b style="font-size:15px;min-width:74px">${esc(sl.time_label || sl.time)}</b>
-      ${pill}
-      ${sl.post ? `<span class="sub" style="flex:1;min-width:140px">${esc(sl.post.title || "Scheduled clip")}</span>` : `<span class="sub" style="flex:1">${locked ? "Uploaded today (locked until tomorrow)" : "Repeats daily"}</span>`}
-      <div class="row" style="gap:6px">
-        <button type="button" class="btn sm ghost" data-act="slottoggle" data-id="${esc(sl.id)}" data-en="${sl.enabled ? "0" : "1"}" ${locked ? "disabled title='Already uploaded today'" : ""}>${sl.enabled ? "Pause" : "Enable"}</button>
-        <button type="button" class="btn sm ghost" data-act="slotedit" data-id="${esc(sl.id)}" data-t="${esc(sl.time)}" ${locked ? "disabled title='Already uploaded today'" : ""}>Edit</button>
-        <button type="button" class="btn sm ghost" data-act="slotdel" data-id="${esc(sl.id)}" ${locked ? "disabled title='Already uploaded today'" : ""}>${ic("trash")}</button>
-      </div>
-    </div>`;
-  }).join("");
-
+  schClosePop();
+  const st = ytSchState(), accs = S.accounts || [];
   const all = st.allPosts || [];
-  const isSched = p => ["scheduled", "posting", "processing", "uploaded_scheduled"].includes(p.status);
-  const isPosted = p => ["posted", "published", "uploaded_private", "uploaded_unlisted"].includes(p.status);
-  const isFail = p => p.status === "failed";
-  const cntAll = all.length, cntSched = all.filter(isSched).length, cntPosted = all.filter(isPosted).length, cntFail = all.filter(isFail).length;
-  const filtered = st.status === "scheduled" ? all.filter(isSched)
-    : st.status === "posted" ? all.filter(isPosted)
-    : st.status === "failed" ? all.filter(isFail)
-    : all;
-  const limit = st.limit || 10, pages = Math.max(1, Math.ceil(filtered.length / limit));
-  const page = Math.min(Math.max(1, st.page || 1), pages);
-  st.page = page;
-  const pageItems = filtered.slice((page - 1) * limit, page * limit);
+  const platsAvail = connectedPlatforms(all.map(p => p.platform));
+  if (st.plat && !platsAvail.some(([k]) => k === st.plat)) st.plat = "";
+  const scoped = st.plat ? all.filter(p => String(p.platform || "").toLowerCase() === st.plat) : all;
+
+  const cntAll = scoped.length;
+  const cntSched = scoped.filter(schIsSched).length;
+  const cntPosted = scoped.filter(schIsPosted).length;
+  const cntFail = scoped.filter(schIsFail).length;
+  if (st.status === "failed" && cntFail === 0) st.status = "all";
+
+  const visible = st.status === "scheduled" ? scoped.filter(schIsSched)
+    : st.status === "posted" ? scoped.filter(schIsPosted)
+    : st.status === "failed" ? scoped.filter(schIsFail)
+    : scoped;
+
   const busyClips = new Set(all.filter(p => p.status !== "cancelled" && p.status !== "failed").map(p => `${p.job}/${p.clip}`));
   const hasUnscheduled = schClips().some(({j, c}) => !busyClips.has(`${j.id}/${c.id}`));
   const hasActive = all.some(p => ["posting", "processing"].includes(p.status));
-  const kebabSvg = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg>`;
+  const kebabSvg = `<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>`;
+  const fmtT = ts => ts ? new Date(ts * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}) : "";
 
-  const postRows = pageItems.map(p => {
-    const when = p.publish_at_ist || (p.due_at ? new Date(p.due_at * 1000).toLocaleString([], {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"}) : "Soon");
+  const rowsHtml = visible.map(p => {
+    const isOpen = st.expandedId === p.id;
     const isRun = ["posting", "processing"].includes(p.status);
-    const isOk = isPosted(p);
-    const isBad = p.status === "failed";
+    const isOk = schIsPosted(p);
+    const isBad = schIsFail(p);
     const isOff = p.status === "cancelled";
-    const stCls = isOk ? "ok" : isBad ? "bad" : isOff ? "" : "warn";
-    const accent = isOk ? "#16a34a" : isBad ? "#dc2626" : isOff ? "var(--line-2)" : isRun ? "#d97706" : "#2563eb";
-    const stLabel = ({posting: "Posting…", processing: "Processing…", scheduled: "Scheduled", uploaded_scheduled: "Uploaded · Scheduled", uploaded_private: "Uploaded · Private", uploaded_unlisted: "Uploaded · Unlisted", posted: "Posted", published: "Published", failed: "Failed", cancelled: "Cancelled"})[p.status] || p.status;
+    const rowSt = isOk ? "posted" : isBad ? "failed" : isOff ? "cancelled" : isRun ? "posting" : "scheduled";
+    const stLabel = ({
+      posting: "Posting…", processing: "Processing…", scheduled: "Scheduled",
+      uploaded_scheduled: "Scheduled", uploaded_private: "Posted", uploaded_unlisted: "Posted",
+      posted: "Posted", published: "Posted", failed: "Failed", cancelled: "Cancelled"
+    })[p.status] || p.status;
+    const platLabel = platMeta(p.platform)[0];
     const viaLabel = p.via === "zernio" ? "Zernio" : "Direct";
-    const platLabel = ({youtube: "YouTube", instagram: "Instagram", tiktok: "TikTok", twitter: "X", linkedin: "LinkedIn", threads: "Threads"})[p.platform] || (p.platform || "YouTube");
-    const visLabel = p.visibility ? p.visibility.charAt(0).toUpperCase() + p.visibility.slice(1) : "";
-    const tries = Number(p.tries || 0);
-    const fmtT = ts => ts ? new Date(ts * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}) : "";
+    const visLabel = p.visibility ? p.visibility.charAt(0).toUpperCase() + p.visibility.slice(1) : "Public";
+    const tries = `${Number(p.tries || 0)}/3`;
+    const shortTime = p.publish_at_ist || (p.due_at ? new Date(p.due_at * 1000).toLocaleString([], {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"}) : "Soon");
     const evTime = fmtT(p.last_event_at);
     const overdue = p.status === "scheduled" && p.due_at && (Date.now() / 1000 - p.due_at > 30);
-    const noteCls = isOk ? "ok" : isBad ? "bad" : isOff ? "" : isRun ? "run" : "wait";
-    const noteText = p.last_event
+    const statusFull = p.last_event
       ? p.last_event
-      : isOk ? `Upload succeeded${p.posted_at ? ` at ${fmtT(p.posted_at)}` : ""}`
+      : isOk ? `Posted live on ${platLabel}${p.posted_at ? ` at ${fmtT(p.posted_at)}` : ""}`
       : isBad ? "Upload failed"
       : isOff ? "Cancelled"
       : isRun ? "Uploading in background…"
       : overdue ? "Due now — waiting for uploader"
-      : `Scheduled for ${when}`;
-    const chips = [
-      `<span class="sch-chip">${esc(platLabel)}</span>`,
-      `<span class="sch-chip">${esc(viaLabel)}</span>`,
-      visLabel ? `<span class="sch-chip">${esc(visLabel)}</span>` : "",
-      `<span class="sch-chip">Tries ${tries}/3</span>`,
-      evTime ? `<span class="sch-chip">Updated ${esc(evTime)}</span>` : "",
-      p.id ? `<span class="sch-chip mono" title="${esc(p.id)}">ID: ${esc(String(p.id).slice(0, 8))}</span>` : "",
-    ].filter(Boolean).join("");
+      : `Scheduled for ${shortTime}`;
+    const openLabel = p.platform === "youtube" ? "Open Short" : "Open";
     const hasLocalClip = !!(p.job && p.clip && jobOf(p.job)?.clips?.some(c => c.id === p.clip));
-    const openBtn = p.url
-      ? `<a class="btn sm primary sch-open-btn" href="${esc(p.url)}" target="_blank" rel="noopener">${ic("upright")}Open Short</a>`
-      : hasLocalClip
-        ? `<button type="button" class="btn sm primary sch-open-btn" data-act="openclip" data-j="${esc(p.job)}" data-c="${esc(p.clip)}">${ic("play")}Open</button>`
-        : "";
-    const menuItems = [
-      p.status === "scheduled" ? `<button type="button" class="sch-menu-item" data-act="pnow" data-id="${esc(p.id)}">${ic("send")}Post now</button>` : "",
-      p.status === "scheduled" ? `<button type="button" class="sch-menu-item" data-act="pmove" data-id="${esc(p.id)}">${ic("clock")}Change time</button>` : "",
-      (isBad || isOff) ? `<button type="button" class="sch-menu-item" data-act="pretry" data-id="${esc(p.id)}">${ic("refresh")}Retry</button>` : "",
-      (p.status === "scheduled" || isRun) ? `<button type="button" class="sch-menu-item danger" data-act="pcancel" data-id="${esc(p.id)}">${ic("x")}Cancel</button>` : "",
-      p.url ? `<a class="sch-menu-item" href="${esc(p.url)}" target="_blank" rel="noopener">${ic("upright")}Open on ${esc(platLabel)}</a>` : "",
-      hasLocalClip ? `<button type="button" class="sch-menu-item" data-act="openclip" data-j="${esc(p.job)}" data-c="${esc(p.clip)}">${ic("film")}View clip</button>` : "",
+
+    const openBadge = p.url
+      ? `<a class="sch-open-link" href="${esc(p.url)}" target="_blank" rel="noopener" data-stop="1" title="${esc(openLabel)}"><span>Open</span><svg viewBox="0 0 24 24"><path d="M7 17L17 7"/><path d="M9 7h8v8"/></svg></a>`
+      : "";
+
+    const extraChips = [
+      p.url ? `<a class="sch-act-chip primary" href="${esc(p.url)}" target="_blank" rel="noopener">${esc(openLabel)}</a>` : "",
+      hasLocalClip ? `<button class="sch-act-chip" data-act="openclip" data-j="${esc(p.job)}" data-c="${esc(p.clip)}" type="button">View clip</button>` : "",
+      p.status === "scheduled" ? `<button class="sch-act-chip" data-act="pnow" data-id="${esc(p.id)}" type="button">Post now</button>` : "",
+      p.status === "scheduled" ? `<button class="sch-act-chip" data-act="pmove" data-id="${esc(p.id)}" type="button">Change time</button>` : "",
+      (p.status === "scheduled" || isRun) ? `<button class="sch-act-chip" data-act="pcancel" data-id="${esc(p.id)}" type="button">Cancel</button>` : "",
+      (isBad || isOff) ? `<button class="sch-act-chip primary" data-act="pretry" data-id="${esc(p.id)}" type="button">Retry</button>` : "",
+      `<button class="sch-act-chip danger" data-act="schclearone" data-id="${esc(p.id)}" type="button" ${isRun ? "disabled title='Wait for upload to finish'" : ""}>Clear entry</button>`
     ].filter(Boolean).join("");
-    return `<article class="sch-post" style="border-left-color:${accent}">
-      <div class="sch-post-top">
-        <div class="sch-post-who">
-          ${schPlat(p.platform, true)}
-          <div class="sch-post-meta-top">
-            <span class="sch-post-acc">${esc(p.account_name || platLabel)}</span>
-            <span class="sch-post-when">${esc(when)}</span>
+
+    return `<article class="sch-row st-${rowSt}${isOpen ? " open" : ""}" data-id="${esc(p.id)}">
+      <div class="sch-row-hit" data-act="schtoggle" data-id="${esc(p.id)}" role="button" tabindex="0" aria-expanded="${isOpen}">
+        <div class="sch-row-l1">
+          ${schPlat(p.platform)}
+          <span class="sch-row-title">${esc(p.title || "Untitled Short")}</span>
+          <span class="sch-st-pill ${rowSt}">${isRun ? `<i class="cw-spin"></i>` : ""}${esc(stLabel)}</span>
+          <button class="sch-kebab" type="button" data-act="schmenu" data-id="${esc(p.id)}" aria-label="Entry actions">${kebabSvg}</button>
+        </div>
+        <div class="sch-row-l2">
+          <div class="sch-row-meta"><b>${esc(p.account_name || platLabel)}</b><span class="sep">·</span>${esc(shortTime)}<span class="sep">·</span>${esc(viaLabel)}<span class="sep">·</span>${esc(visLabel)}<span class="sep">·</span>${esc(tries)}</div>
+          ${openBadge}
+        </div>
+      </div>
+      <div class="sch-row-exp">
+        <div class="sch-row-exp-in">
+          <div class="sch-exp-body">
+            <div class="sch-exp-msg${isBad ? " bad" : ""}">${esc(statusFull)}${p.error ? ` — ${esc(p.error)}` : ""}</div>
+            <div class="sch-exp-kv">
+              <span>${esc(platLabel)} · ${esc(viaLabel)} · ${esc(visLabel)}</span>
+              ${evTime ? `<span>Updated ${esc(evTime)}</span>` : ""}
+              ${p.id ? `<span class="sch-exp-id">ID: ${esc(p.id)}</span>` : ""}
+            </div>
+            <div class="sch-exp-acts">${extraChips}</div>
           </div>
         </div>
-        <div class="sch-post-right">
-          <span class="pill ${stCls}" style="font-size:11px">${isRun ? `<i class="cw-spin" style="margin-right:4px"></i>` : ""}${esc(stLabel)}</span>
-          ${menuItems ? `<div class="sch-menu-wrap"><button type="button" class="btn sm icon ghost" data-act="schmenu" aria-label="More actions" aria-expanded="false">${kebabSvg}</button><div class="sch-menu" hidden>${menuItems}</div></div>` : ""}
-        </div>
-      </div>
-      <div class="sch-post-body">
-        <div class="sch-post-title">${esc(p.title || "Untitled Short")}</div>
-        <div class="sch-post-note ${noteCls}">
-          ${isRun ? `<i class="cw-spin"></i>` : ""}<span>${esc(noteText)}</span>
-        </div>
-        ${p.error ? `<div class="sch-post-err">${esc(p.error)}</div>` : ""}
-      </div>
-      <div class="sch-post-foot">
-        <div class="sch-meta-row">${chips}</div>
-        ${openBtn}
       </div>
     </article>`;
   }).join("");
+
   clearTimeout(S.schFast);
   if (hasActive || all.some(p => p.status === "scheduled" && p.due_at && (Date.now() / 1000 - p.due_at > -15))) {
     S.schFast = setTimeout(() => S.view === "schedule" && !document.hidden && loadSchedule(), 4000);
   }
-  const subParts = [`${cntAll} ${cntAll === 1 ? "post" : "posts"}`];
-  if (cntSched) subParts.push(`${cntSched} scheduled`);
-  if (cntPosted) subParts.push(`${cntPosted} posted`);
-  if (cntFail) subParts.push(`${cntFail} failed`);
 
-  put(box, `<div class="sch-wrap" style="display:flex;flex-direction:column;gap:16px">
-    ${ytAcc ? "" : `<div class="note" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><span><b>YouTube not connected yet.</b> Connect your channel to auto-upload into slots.</span><button type="button" class="btn sm primary" data-act="go" data-v="settings" data-t="apps">${ic("plug")}Connect YouTube</button></div>`}
-    <section class="card" style="padding:18px">
-      <div class="sch-head">
-        <div class="sch-head-titles">
-          <h2>Platform Schedule</h2>
-          <p class="sch-head-sub">${esc(subParts.join(" · "))}</p>
+  const sortAsc = st.sort !== "due_desc";
+  const platFilterHtml = platsAvail.length > 1
+    ? `<select id="sch_plat_filter" class="sch-tb-sel" aria-label="Filter by app"><option value="">All apps</option>${platsAvail.map(([k, lbl]) => `<option value="${esc(k)}"${st.plat === k ? " selected" : ""}>${esc(lbl)}</option>`).join("")}</select>`
+    : "";
+
+  put(box, `<div style="display:flex;flex-direction:column;gap:12px">
+    ${accs.length ? "" : `<div class="note" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><span><b>No apps connected yet.</b> Connect an account to auto-upload into your schedule.</span><button type="button" class="btn sm primary" data-act="go" data-v="settings" data-t="apps">${ic("plug")}Connect apps</button></div>`}
+    <div class="sch-compact">
+      <div class="sch-c-head">
+        <div class="sch-c-head-l">
+          <h2>Schedule</h2>
+          <span class="sch-head-sub-pill">${cntAll} ${cntAll === 1 ? "post" : "posts"}</span>
         </div>
-        <div class="sch-head-acts">
+        <div class="sch-c-head-r">
           ${hasUnscheduled ? `<button type="button" class="btn sm primary" data-act="schquickadd">${ic("plus")}Schedule</button>` : ""}
-          <select id="sch_sort" class="sch-sort" aria-label="Sort by">
-            <option value="due_asc" ${st.sort === "due_asc" ? "selected" : ""}>Slot time ↑</option>
-            <option value="due_desc" ${st.sort === "due_desc" ? "selected" : ""}>Slot time ↓</option>
-            <option value="created_desc" ${st.sort === "created_desc" ? "selected" : ""}>Newest added</option>
-            <option value="title" ${st.sort === "title" ? "selected" : ""}>Title A–Z</option>
-          </select>
+          <button type="button" class="btn sm icon ghost" data-act="schrefresh" title="Refresh schedule" aria-label="Refresh schedule">${ic("refresh")}</button>
         </div>
       </div>
-      <div class="sch-seg" role="tablist" aria-label="Schedule status filter">
-        <button type="button" class="sch-seg-btn${st.status === "all" ? " on" : ""}" data-act="schpill" data-st="all">All <span class="cnt">${cntAll}</span></button>
-        <button type="button" class="sch-seg-btn${st.status === "scheduled" ? " on" : ""}" data-act="schpill" data-st="scheduled">Scheduled <span class="cnt">${cntSched}</span></button>
-        <button type="button" class="sch-seg-btn${st.status === "posted" ? " on" : ""}" data-act="schpill" data-st="posted">Posted <span class="cnt">${cntPosted}</span></button>
-        ${cntFail > 0 ? `<button type="button" class="sch-seg-btn${st.status === "failed" ? " on" : ""}" data-act="schpill" data-st="failed">Failed <span class="cnt">${cntFail}</span></button>` : ""}
-      </div>
-      ${postRows ? `<div class="sch-list">${postRows}</div>` : `<div class="empty"><b>${st.status === "all" ? "No scheduled Shorts yet" : `No ${esc(st.status)} posts`}</b>${hasUnscheduled ? `Tap <b>+ Schedule</b> above to queue a clip, or turn on <b>Auto-schedule</b> when making clips.` : `Turn on <b>Auto-schedule</b> when making clips, or open any clip and tap YouTube.`}</div>`}
-      ${pages > 1 ? `<div class="row" style="justify-content:space-between;align-items:center;margin-top:12px">
-        <button type="button" class="btn sm ghost" data-act="schpage" data-p="${Math.max(1, page - 1)}" ${page <= 1 ? "disabled" : ""}>Prev</button>
-        <span class="sub">Page ${page} of ${pages}</span>
-        <button type="button" class="btn sm ghost" data-act="schpage" data-p="${Math.min(pages, page + 1)}" ${page >= pages ? "disabled" : ""}>Next</button>
-      </div>` : ""}
-    </section>
-    <section class="card" style="padding:16px">
-      ${(() => { const slotCount = (ov.slots || st.slots || []).length, slotsFull = slotCount >= 12; return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-        <div><h2 style="margin:0;font-size:16px">Daily Upload Slots <span class="sub" style="font-weight:500;font-size:13px">(${slotCount}/12)</span></h2><p class="sub" style="margin:2px 0 0">Clips with Auto-schedule enabled automatically fill these daily times.${slotsFull ? " <b>Up to 12 daily slots.</b>" : ""}</p></div>
-        <div class="row slot-add-row" style="gap:8px;align-items:center">
-          <input type="time" id="slot_new_time" value="19:00" aria-label="New slot time" ${slotsFull ? "disabled" : ""} style="padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)">
-          <button type="button" class="btn sm primary" data-act="slotadd" ${slotsFull ? "disabled title='Up to 12 daily slots'" : ""}>${ic("plus")}Add slot</button>
+      <div class="sch-toolbar">
+        <div class="sch-segs" role="tablist" aria-label="Filter schedule">
+          <button type="button" class="sch-seg-btn${st.status === "all" ? " on" : ""}" data-act="schpill" data-st="all">All <span class="sch-seg-cnt">${cntAll}</span></button>
+          <button type="button" class="sch-seg-btn${st.status === "scheduled" ? " on" : ""}" data-act="schpill" data-st="scheduled">Scheduled <span class="sch-seg-cnt">${cntSched}</span></button>
+          <button type="button" class="sch-seg-btn${st.status === "posted" ? " on" : ""}" data-act="schpill" data-st="posted">Posted <span class="sch-seg-cnt">${cntPosted}</span></button>
+          ${cntFail > 0 ? `<button type="button" class="sch-seg-btn${st.status === "failed" ? " on" : ""}" data-act="schpill" data-st="failed">Failed <span class="sch-seg-cnt">${cntFail}</span></button>` : ""}
         </div>
-      </div>`; })()}
-      ${slotRows || `<div class="empty"><b>No daily slots</b>Add at least one daily time slot above.</div>`}
-    </section>
+        <div class="sch-tb-spacer"></div>
+        ${platFilterHtml}
+        <button type="button" class="sch-tb-ctl" data-act="schsorttoggle" title="Sort by slot time">${sortAsc ? "Slot ↑" : "Slot ↓"}</button>
+        <button type="button" class="sch-tb-ctl danger" data-act="schclearposted" ${cntPosted === 0 ? "disabled" : ""} title="Clear posted entries">${cntPosted > 0 ? `Clear (${cntPosted})` : "Clear"}</button>
+      </div>
+      ${rowsHtml ? `<div class="sch-list">${rowsHtml}</div>` : `<div class="empty" style="padding:32px 20px"><b>${st.status === "all" ? "No scheduled posts yet" : `No ${esc(st.status)} entries`}</b>${hasUnscheduled ? `Tap <b>+ Schedule</b> above to queue a clip, or turn on <b>Auto post</b> when making clips.` : `Turn on <b>Auto post</b> when making clips, or open any clip to schedule it.`}</div>`}
+    </div>
   </div>`);
 }
 const schJob = id => S.jobs.find(j => j.id === id);
@@ -8238,9 +8488,12 @@ const setTabs = () => {
     ...(S.status.user?.is_admin ? [
       ["ai", "AI", "bolt", "Add your AI key and choose models"],
       ["apps", "Connected Apps", "plug", "YouTube, Instagram, TikTok & more", connCnt ? `${connCnt} Connected` : "", connCnt ? "ok" : ""],
+      ["autoslots", "Auto Upload Slots", "clock", "Daily publishing windows & random schedule"],
       ["autostyle", "Auto Style", "palette", "Set your preferred style & smart enhancements"],
       ["storage", "Storage", "folder", "Manage files and cache"]
-    ] : []),
+    ] : [
+      ["autoslots", "Auto Upload Slots", "clock", "Daily publishing windows & random schedule"]
+    ]),
     ...(S.status.user?.is_admin ? [["logs", "Logs & Diagnostics", "list", "View logs and troubleshoot"]] : []),
     ["dataflow", "Track Data Usage", "signal", "Discover DataFlow — smart mobile data tracking", "Companion App", "acc"],
     ["updates", "Updates & App", "down", "Check for updates", updTxt, updCls],
@@ -8848,6 +9101,12 @@ async function drawSettings(opts) {
         <div class="sec-priv-card">${ic("check")}<div><b>Security &amp; Privacy</b><p>PeakExe never asks for or stores your social account passwords. API keys and OAuth tokens are securely stored and used only for publishing.</p></div></div>
       </section>${renderYtCookiesCard(yt, ytc)}`;
     }
+    if (tab === "autoslots") {
+      const data = await api("/api/slots").catch(() => ({slots: [], overview: {}, rules: {}, presets: []}));
+      if (seq !== S._setSeq) return;
+      const st = autoSlotsState(data);
+      drawAutoSlots(body, st);
+    }
   } catch (e) {
     if (seq !== S._setSeq) return;
     body.innerHTML = `<div class="set-load">${esc(e.message)}</div>`;
@@ -8931,6 +9190,347 @@ function openIgTokenDlg() {
   };
   dlg.returnValue = "no";
   dlg.showModal();
+}
+const ASLOT_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const ASLOT_DAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
+const ASLOT_ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
+const ASLOT_RAND_RANGES = [1, 2, 3, 5];
+const ASLOT_MAX = 12;
+const ASLOT_PRESET_MAP = {"1x": "once_daily", "2x": "twice_daily", "3x": "three_daily"};
+
+function normSlotDays(raw) {
+  if (!Array.isArray(raw) || !raw.length) return [...ASLOT_ALL_DAYS];
+  const out = [];
+  raw.forEach(d => {
+    if (typeof d === "number" && d >= 0 && d <= 6) out.push(d);
+    else if (typeof d === "string") {
+      const idx = ASLOT_DAYS.findIndex(n => n.toLowerCase() === d.slice(0, 3).toLowerCase());
+      if (idx >= 0) out.push(idx);
+    }
+  });
+  const uniq = [...new Set(out)].sort((a, b) => a - b);
+  return uniq.length ? uniq : [...ASLOT_ALL_DAYS];
+}
+function autoSlotsState(data) {
+  const cur = S.autoSlots ||= {
+    slots: [],
+    overview: {},
+    rules: {auto_slots_paused: false, auto_slot_gap_min: 60, auto_slot_autofill: false, random_schedule: false, random_range: 3},
+    presets: [],
+    preset: "custom",
+    customBuilderOpen: false,
+    customDraft: {time: "20:30", label: "", days: [...ASLOT_ALL_DAYS], platform: "all", visibility: "public"},
+    pendingDeleteIds: new Set(),
+  };
+  if (data) {
+    let slots = Array.isArray(data.slots) ? data.slots : [];
+    if (cur.pendingDeleteIds?.size) slots = slots.filter(s => !cur.pendingDeleteIds.has(s.id));
+    cur.slots = slots.map(s => ({
+      ...s,
+      days: normSlotDays(s.days),
+      platform: String(s.platform || "all").toLowerCase(),
+      visibility: String(s.visibility || "public").toLowerCase(),
+      label: String(s.label || ""),
+      enabled: s.enabled !== false,
+    }));
+    cur.overview = data.overview || {};
+    if (data.rules && typeof data.rules === "object") {
+      cur.rules = {
+        auto_slots_paused: Boolean(data.rules.auto_slots_paused),
+        auto_slot_gap_min: Number(data.rules.auto_slot_gap_min || 60),
+        auto_slot_autofill: Boolean(data.rules.auto_slot_autofill),
+        random_schedule: Boolean(data.rules.random_schedule),
+        random_range: Number(data.rules.random_range ?? 3),
+      };
+    }
+    if (Array.isArray(data.presets)) cur.presets = data.presets;
+    cur.preset = detectAutoSlotPreset(cur.slots);
+  }
+  return cur;
+}
+function detectAutoSlotPreset(slots) {
+  const times = (slots || []).map(s => s.time).sort();
+  if (times.length === 1 && times[0] === "09:00") return "1x";
+  if (times.length === 2 && times[0] === "09:00" && times[1] === "18:00") return "2x";
+  if (times.length === 3 && times[0] === "09:00" && times[1] === "14:00" && times[2] === "20:00") return "3x";
+  return "custom";
+}
+function aslotFmt12(t) {
+  const [hh, mm] = String(t || "00:00").split(":").map(Number);
+  const ap = hh >= 12 ? "PM" : "AM";
+  return `${String(hh % 12 || 12).padStart(2, "0")}:${String(mm || 0).padStart(2, "0")} ${ap}`;
+}
+function aslotPlatOptions(selected, slots = []) {
+  const plats = connectedPlatforms(slots.map(s => s.platform));
+  return `<option value="all"${selected === "all" ? " selected" : ""}>All platforms</option>`
+    + plats.map(([k, lbl]) => `<option value="${esc(k)}"${selected === k ? " selected" : ""}>${esc(lbl)}</option>`).join("");
+}
+function aslotPlatBadge(p) {
+  const key = String(p || "all").toLowerCase();
+  if (key === "all") return `<span class="aslot-chip-meta">All</span>`;
+  return `<span class="aslot-chip-plat">${schPlat(key)}<span>${esc(platMeta(key)[0])}</span></span>`;
+}
+function aslotDaysChips(days) {
+  const d = normSlotDays(days);
+  if (d.length === 7) return `<span class="aslot-chip-meta">Everyday</span>`;
+  return `<span class="aslot-days-mini" aria-label="${esc(d.map(i => ASLOT_DAYS[i]).join(", "))}">${ASLOT_ALL_DAYS.map(i =>
+    `<span class="aslot-d-dot${d.includes(i) ? " on" : ""}">${ASLOT_DAY_LETTERS[i]}</span>`
+  ).join("")}</span>`;
+}
+function drawAutoSlots(bodyEl, st) {
+  const box = bodyEl || $("#setbody");
+  if (!box || S.stab !== "autoslots") return;
+  const rules = st.rules || {};
+  const slots = [...(st.slots || [])].sort((a, b) => String(a.time).localeCompare(String(b.time)));
+  const ovSlots = st.overview?.slots || [];
+  const ovById = new Map(ovSlots.map(x => [x.id, x]));
+  const globalPaused = Boolean(rules.auto_slots_paused);
+  const activeCount = globalPaused ? 0 : slots.filter(s => s.enabled).length;
+  const activeLabel = `${activeCount} active slot${activeCount === 1 ? "" : "s"}`;
+  const scheduledToday = Number(st.overview?.scheduled_today ?? ovSlots.filter(x => x.status === "occupied").length ?? 0);
+  const summaryLine = `${activeLabel} · ${scheduledToday} scheduled today`;
+
+  let nextFound = false;
+  const slotRows = slots.map(sl => {
+    const ov = ovById.get(sl.id);
+    const locked = Boolean(ov?.locked_today);
+    const paused = !sl.enabled || globalPaused;
+    let stText = "Upcoming", stCls = "", rowCls = "";
+    if (paused) { stText = "Paused"; stCls = "off"; rowCls = "st-off"; }
+    else if (ov?.status === "occupied") { stText = "Used today"; stCls = "ok"; rowCls = "st-ok"; }
+    else if (ov?.status === "passed") { stText = "Passed"; stCls = "ok"; rowCls = "st-ok"; }
+    else if (!nextFound) { nextFound = true; stText = "Next"; stCls = "next"; rowCls = "st-next"; }
+    const visText = sl.visibility.charAt(0).toUpperCase() + sl.visibility.slice(1);
+    return `<div class="aslot-slot-row ${rowCls}">
+      <div class="aslot-slot-l">
+        <div class="aslot-slot-r1">
+          <span class="aslot-slot-time">${esc(aslotFmt12(sl.time))}</span>
+          ${sl.label ? `<span class="aslot-slot-lbl">${esc(sl.label)}</span>` : ""}
+          <span class="aslot-pill ${stCls}">${esc(stText)}</span>
+        </div>
+        <div class="aslot-slot-r2">
+          ${aslotDaysChips(sl.days)}
+          ${aslotPlatBadge(sl.platform)}
+          <span class="aslot-chip-meta">${esc(visText)}</span>
+        </div>
+      </div>
+      <div class="aslot-slot-r">
+        <button type="button" class="btn xs ghost" data-act="aslot-toggle" data-id="${esc(sl.id)}" ${locked ? "disabled title='Already uploaded today'" : ""}>${sl.enabled ? "Pause" : "Resume"}</button>
+        <button type="button" class="btn xs ghost icon" data-act="aslot-edit" data-id="${esc(sl.id)}" ${locked ? "disabled title='Already uploaded today'" : "aria-label='Edit slot'"}>${ic("edit")}</button>
+        <button type="button" class="btn xs ghost icon danger" data-act="aslot-del" data-id="${esc(sl.id)}" ${locked ? "disabled title='Already uploaded today'" : "aria-label='Delete slot'"}>${ic("trash")}</button>
+      </div>
+    </div>`;
+  }).join("");
+
+  const customBuilderHtml = !st.customBuilderOpen ? "" : (() => {
+    const d = st.customDraft;
+    const dayChips = ASLOT_ALL_DAYS.map(i =>
+      `<button type="button" class="aslot-day-chip${d.days.includes(i) ? " on" : ""}" data-act="aslot-cb-day" data-day="${i}">${ASLOT_DAYS[i]}</button>`
+    ).join("");
+    return `<div class="aslot-builder" id="aslotCustomBuilder">
+      <div class="aslot-cb-head">
+        <div><div class="aslot-cb-title">Custom Slot Builder</div><div class="aslot-cb-sub">Pick time, repeat days, platform, and default visibility.</div></div>
+        <button type="button" class="btn xs ghost" data-act="aslot-cb-close">Close</button>
+      </div>
+      <div class="aslot-cb-grid">
+        <label class="aslot-fld">Time<input type="time" id="aslot_cb_time" value="${esc(d.time)}"></label>
+        <label class="aslot-fld">Label (optional)<input type="text" id="aslot_cb_label" value="${esc(d.label)}" placeholder="e.g. Evening Peak"></label>
+      </div>
+      <div class="aslot-fld"><span>Repeat days</span><div class="aslot-days-row">${dayChips}</div></div>
+      <div class="aslot-cb-grid">
+        <label class="aslot-fld">Platform<select id="aslot_cb_plat">${aslotPlatOptions(d.platform, slots)}</select></label>
+        <label class="aslot-fld">Default visibility<select id="aslot_cb_vis">
+          <option value="public"${d.visibility === "public" ? " selected" : ""}>Public</option>
+          <option value="unlisted"${d.visibility === "unlisted" ? " selected" : ""}>Unlisted</option>
+          <option value="private"${d.visibility === "private" ? " selected" : ""}>Private</option>
+        </select></label>
+      </div>
+      <div class="aslot-cb-foot">
+        <button type="button" class="btn sm" data-act="aslot-cb-close">Cancel</button>
+        <button type="button" class="btn sm primary" data-act="aslot-cb-save">${ic("plus")}Save custom slot</button>
+      </div>
+    </div>`;
+  })();
+
+  const randOn = Boolean(rules.random_schedule);
+  const randRange = Number(rules.random_range || 3);
+  const rangeButtons = [
+    `<button type="button" class="aslot-range-pill off-pill${!randOn ? " on" : ""}" data-act="aslot-rand-off">Off</button>`,
+    ...ASLOT_RAND_RANGES.map(r =>
+      `<button type="button" class="aslot-range-pill${randOn && randRange === r ? " on" : ""}" data-act="aslot-rand-range" data-v="${r}">±${r} slot${r === 1 ? "" : "s"}</button>`
+    )
+  ].join("");
+
+  const minGap = String(rules.auto_slot_gap_min || 60);
+  const autoFill = Boolean(rules.auto_slot_autofill);
+
+  box.innerHTML = `<div class="aslot-page">
+    <section>
+      <div class="aslot-sec-head"><div><h2>Active Summary</h2><div class="aslot-sec-sub">Daily auto-publishing status and schedule window.</div></div></div>
+      <div class="aslot-summary-card">
+        <div class="aslot-summary-top">
+          <div class="aslot-summary-status">
+            <span class="aslot-summary-main">${esc(summaryLine)}</span>
+            <span class="aslot-summary-meta">${globalPaused ? "Auto-schedule is currently paused" : "Clips queue automatically into your active windows"}</span>
+          </div>
+          <label class="aslot-sw"><input type="checkbox" id="aslot_global_toggle"${!globalPaused ? " checked" : ""}><span>${globalPaused ? "Paused" : "On"}</span></label>
+        </div>
+        <div class="aslot-summary-foot">
+          <span>${slots.length} configured slot${slots.length === 1 ? "" : "s"}</span>
+          <span class="aslot-summary-reset">Resets 12:00 am IST</span>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="aslot-sec-head"><div><h2>Schedule Preset</h2><div class="aslot-sec-sub">Pick a daily template or build custom slots.</div></div></div>
+      <div class="aslot-presets">
+        <button type="button" class="aslot-preset-btn${st.preset === "1x" ? " on" : ""}" data-act="aslot-preset" data-v="1x">1× Daily</button>
+        <button type="button" class="aslot-preset-btn${st.preset === "2x" ? " on" : ""}" data-act="aslot-preset" data-v="2x">2× Daily</button>
+        <button type="button" class="aslot-preset-btn${st.preset === "3x" ? " on" : ""}" data-act="aslot-preset" data-v="3x">3× Peak IST</button>
+        <button type="button" class="aslot-preset-btn${st.preset === "custom" ? " on" : ""}" data-act="aslot-custom">Custom</button>
+      </div>
+      ${customBuilderHtml}
+    </section>
+
+    <section>
+      <div class="aslot-sec-head"><div><h2>Upload Slots</h2><div class="aslot-sec-sub">Auto-scheduled clips fill these daily windows.</div></div></div>
+      <div class="aslot-slot-box">
+        <div class="aslot-slot-add">
+          <input type="time" id="aslot_new_time" value="20:00" aria-label="New slot time">
+          <select id="aslot_new_plat" aria-label="Platform">${aslotPlatOptions("all", slots)}</select>
+          <button type="button" class="btn sm primary" data-act="aslot-add">${ic("plus")}Add slot</button>
+        </div>
+        ${slotRows || `<div style="padding:22px 16px;text-align:center;color:var(--dim);font-size:12.5px">No slots configured — add one above or pick a preset.</div>`}
+      </div>
+    </section>
+
+    <section>
+      <div class="aslot-sec-head"><div><h2>Random Schedule</h2><div class="aslot-sec-sub">Natural posting variation for your upload windows.</div></div></div>
+      <div class="aslot-rules-box">
+        <div class="aslot-rule-row">
+          <div class="aslot-rule-l"><b>Vary publishing slots</b><span>Randomly shift scheduled times instead of posting at exact minutes.</span></div>
+          <label class="aslot-sw"><input type="checkbox" id="aslot_random_toggle"${randOn ? " checked" : ""}></label>
+        </div>
+        <div class="aslot-range-block">
+          <div class="aslot-range-head"><span>Variation range</span><span>${randOn ? `±${randRange} slot${randRange === 1 ? "" : "s"}` : "Off"}</span></div>
+          <div class="aslot-range-pills">${rangeButtons}</div>
+          <p class="aslot-range-helper">PeakExe shifts each slot timing randomly within this window for natural posting.</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="aslot-sec-head">
+        <div><h2>Preferences</h2><div class="aslot-sec-sub">Spacing guardrails &amp; fallback behavior.</div></div>
+        <button type="button" class="btn xs ghost" data-act="aslot-defaults">Reset to defaults</button>
+      </div>
+      <div class="aslot-rules-box">
+        <div class="aslot-rule-row">
+          <div class="aslot-rule-l"><b>Minimum gap between uploads</b><span>Prevents back-to-back uploads on the same channel.</span></div>
+          <select id="aslot_gap_sel" aria-label="Minimum gap between uploads">
+            <option value="30"${minGap === "30" ? " selected" : ""}>30m</option>
+            <option value="60"${minGap === "60" ? " selected" : ""}>1h</option>
+            <option value="120"${minGap === "120" ? " selected" : ""}>2h</option>
+            <option value="180"${minGap === "180" ? " selected" : ""}>3h</option>
+          </select>
+        </div>
+        <div class="aslot-rule-row">
+          <div class="aslot-rule-l"><b>Auto-fill missed slots</b><span>If a clip finishes late, queue into the next open slot.</span></div>
+          <label class="aslot-sw"><input type="checkbox" id="aslot_missed_toggle"${autoFill ? " checked" : ""}></label>
+        </div>
+      </div>
+    </section>
+
+    <div class="aslot-info-note">
+      ${ic("info")}
+      <span>Random schedule lives here only — removed from all other pages.</span>
+    </div>
+  </div>`;
+}
+function openAutoSlotEditModal(id) {
+  const st = autoSlotsState();
+  const sl = st.slots.find(s => s.id === id);
+  const fd = $("#formdlg");
+  if (!sl || !fd) return;
+  let draftDays = normSlotDays(sl.days);
+  const renderDays = () => ASLOT_ALL_DAYS.map(i =>
+    `<button type="button" class="aslot-day-chip${draftDays.includes(i) ? " on" : ""}" data-asday="${i}">${ASLOT_DAYS[i]}</button>`
+  ).join("");
+  fd.innerHTML = `<form method="dialog" class="dlg" style="max-width:380px;display:flex;flex-direction:column;gap:12px">
+    <h2 style="margin:0;font-size:17px">Edit Auto Upload Slot</h2>
+    <label class="aslot-fld">Time<input type="time" id="aslot_ed_time" value="${esc(sl.time)}" required></label>
+    <label class="aslot-fld">Label (optional)<input type="text" id="aslot_ed_label" value="${esc(sl.label || "")}" placeholder="e.g. Evening Peak"></label>
+    <div class="aslot-fld"><span>Repeat days</span><div class="aslot-days-row" id="aslot_ed_days">${renderDays()}</div></div>
+    <div class="aslot-cb-grid">
+      <label class="aslot-fld">Platform<select id="aslot_ed_plat">${aslotPlatOptions(sl.platform, st.slots)}</select></label>
+      <label class="aslot-fld">Default visibility<select id="aslot_ed_vis">
+        <option value="public"${sl.visibility === "public" ? " selected" : ""}>Public</option>
+        <option value="unlisted"${sl.visibility === "unlisted" ? " selected" : ""}>Unlisted</option>
+        <option value="private"${sl.visibility === "private" ? " selected" : ""}>Private</option>
+      </select></label>
+    </div>
+    <div class="dlg-foot" style="margin-top:4px">
+      <button type="button" class="btn sm" onclick="this.closest('dialog').close('cancel')">Cancel</button>
+      <button type="submit" class="btn sm primary" value="ok">Save slot</button>
+    </div>
+  </form>`;
+  const daysBox = $("#aslot_ed_days", fd);
+  if (daysBox) {
+    daysBox.onclick = e => {
+      const b = e.target.closest("[data-asday]");
+      if (!b) return;
+      const d = Number(b.dataset.asday);
+      if (draftDays.includes(d)) {
+        if (draftDays.length === 1) return toast("Keep at least 1 repeat day", "warn");
+        draftDays = draftDays.filter(x => x !== d);
+      } else {
+        draftDays = ASLOT_ALL_DAYS.filter(x => draftDays.includes(x) || x === d);
+      }
+      daysBox.innerHTML = renderDays();
+    };
+  }
+  fd.onclose = async () => {
+    if (fd.returnValue !== "ok") return;
+    const nt = $("#aslot_ed_time", fd)?.value;
+    if (!nt) return;
+    const payload = {
+      time: nt,
+      label: $("#aslot_ed_label", fd)?.value?.trim() || "",
+      days: draftDays,
+      platform: $("#aslot_ed_plat", fd)?.value || "all",
+      visibility: $("#aslot_ed_vis", fd)?.value || "public",
+    };
+    try {
+      const res = await api(`/api/slots/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(payload)
+      });
+      autoSlotsState(res);
+      drawAutoSlots();
+      toast("Slot updated", "ok");
+    } catch (er) {
+      toast(er.message || "Could not update slot", "bad");
+    }
+  };
+  fd.returnValue = "cancel";
+  fd.showModal();
+}
+async function aslotPatchRules(patch, msg) {
+  try {
+    const res = await api("/api/slots/rules", {
+      method: "PATCH",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(patch)
+    });
+    autoSlotsState(res);
+    drawAutoSlots();
+    if (msg) toast(msg, "ok");
+  } catch (er) {
+    toast(er.message || "Could not save setting", "bad");
+    drawAutoSlots();
+  }
 }
 async function saveSettings() { const d = {}; $$("#sform [data-s]").forEach(i => d[i.dataset.s] = i.value); await send("/api/settings", d, "PUT"); }
 
@@ -12020,50 +12620,169 @@ document.addEventListener("click", async e => {
       }
       return;
     }
-    if (a === "slotadd") {
-      const slotCount = (ytSchState().overview?.slots || ytSchState().slots || []).length;
-      if (slotCount >= 12) return toast("Up to 12 daily slots.", "bad");
-      const t = $("#slot_new_time")?.value;
-      if (!t) return toast("Pick a time first.", "bad");
-      try { await send("/api/slots", {time: t}); toast(`Added daily slot ${t}`, "ok"); return loadSchedule(); }
-      catch (e) { return toast(e.message || "Could not add slot.", "bad"); }
+    if (a === "schtoggle") {
+      if (e.target.closest?.("[data-stop]")) return;
+      const st = ytSchState();
+      st.expandedId = st.expandedId === d.id ? null : d.id;
+      return drawSchedule();
     }
-    if (a === "slotedit") {
-      const fd = $("#formdlg");
-      if (!fd) return;
-      fd.innerHTML = `<form method="dialog" class="dlg" style="max-width:340px">
-        <h2 style="margin:0 0 6px;font-size:17px">Edit daily slot</h2>
-        <p class="sub" style="margin:0 0 14px">Pick when YouTube Shorts should publish each day.</p>
-        <label class="f">Time<input type="time" id="slot_edit_time" value="${esc(d.t || "09:00")}" required style="padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px"></label>
-        <div class="dlg-foot" style="margin-top:16px"><button type="button" class="btn ghost" value="cancel" onclick="this.closest('dialog').close('cancel')">Cancel</button><button type="submit" class="btn primary" value="ok">Save slot</button></div>
-      </form>`;
-      fd.onclose = async () => {
-        if (fd.returnValue !== "ok") return;
-        const nt = $("#slot_edit_time")?.value;
-        if (!nt) return;
-        try { await api(`/api/slots/${encodeURIComponent(d.id)}`, {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({time: nt})}); toast("Slot updated.", "ok"); return loadSchedule(); }
-        catch (e) { return toast(e.message || "Could not edit slot.", "bad"); }
-      };
-      fd.returnValue = "cancel";
-      fd.showModal();
+    if (a === "schpill") { ytSchState().status = d.st || "all"; return drawSchedule(); }
+    if (a === "schsorttoggle") {
+      const st = ytSchState();
+      st.sort = st.sort === "due_desc" ? "due_asc" : "due_desc";
+      return loadSchedule();
+    }
+    if (a === "schrefresh") { await loadSchedule(); return toast("Schedule synced", "ok"); }
+    if (a === "schclearone") { schClosePop(); return schClearOne(d.id); }
+    if (a === "schclearposted") { schClosePop(); return schClearPostedBulk(); }
+    if (a === "schquickadd") { const t = new Date(); t.setHours(0, 0, 0, 0); return schAddOpen(t.getTime()); }
+    if (a === "schmenu") { e.stopPropagation(); return schOpenPop(b, d.id); }
+    if (a === "aslot-preset") {
+      const st = autoSlotsState();
+      const key = ASLOT_PRESET_MAP[d.v] || d.v;
+      if (st.slots.length > 0 && st.preset !== d.v) {
+        const ok = await ask("Replace existing slots?", `Applying the ${b.textContent} preset will replace your current ${st.slots.length} slot${st.slots.length === 1 ? "" : "s"}.`, "Replace slots");
+        if (!ok) return;
+      }
+      try {
+        const res = await api("/api/slots/presets", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({preset: key})});
+        st.customBuilderOpen = false;
+        autoSlotsState(res);
+        st.preset = d.v;
+        drawAutoSlots();
+        toast(`Applied ${b.textContent} preset`, "ok");
+      } catch (er) { toast(er.message || "Could not apply preset", "bad"); }
       return;
     }
-    if (a === "slottoggle") {
-      try { await api(`/api/slots/${encodeURIComponent(d.id)}`, {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({enabled: d.en === "1"})}); return loadSchedule(); }
-      catch (e) { return toast(e.message || "Could not update slot.", "bad"); }
+    if (a === "aslot-custom") {
+      const st = autoSlotsState();
+      st.preset = "custom";
+      st.customBuilderOpen = true;
+      drawAutoSlots();
+      const cb = $("#aslotCustomBuilder");
+      if (cb) cb.scrollIntoView({behavior: "smooth", block: "nearest"});
+      return;
     }
-    if (a === "slotdel") {
-      try { await api(`/api/slots/${encodeURIComponent(d.id)}`, {method: "DELETE"}); toast("Slot deleted.", "ok"); return loadSchedule(); }
-      catch (e) { return toast(e.message || "Could not delete slot.", "bad"); }
+    if (a === "aslot-cb-close") {
+      const st = autoSlotsState();
+      st.customBuilderOpen = false;
+      return drawAutoSlots();
     }
-    if (a === "schpage") { ytSchState().page = Number(d.p) || 1; return drawSchedule(); }
-    if (a === "schpill") { ytSchState().status = d.st || "all"; ytSchState().page = 1; return drawSchedule(); }
-    if (a === "schquickadd") { const t = new Date(); t.setHours(0, 0, 0, 0); return schAddOpen(t.getTime()); }
-    if (a === "schmenu") {
-      const wrap = b.closest(".sch-menu-wrap"), menu = wrap?.querySelector(".sch-menu");
-      const open = menu && menu.hidden;
-      $$(".sch-menu:not([hidden])").forEach(m => { m.hidden = true; m.previousElementSibling?.setAttribute("aria-expanded", "false"); });
-      if (menu && open) { menu.hidden = false; b.setAttribute("aria-expanded", "true"); }
+    if (a === "aslot-cb-day") {
+      const st = autoSlotsState(), day = Number(d.day);
+      let days = st.customDraft.days || [...ASLOT_ALL_DAYS];
+      if (days.includes(day)) {
+        if (days.length === 1) return toast("Keep at least 1 repeat day", "warn");
+        days = days.filter(x => x !== day);
+      } else {
+        days = ASLOT_ALL_DAYS.filter(x => days.includes(x) || x === day);
+      }
+      st.customDraft.days = days;
+      return drawAutoSlots();
+    }
+    if (a === "aslot-cb-save") {
+      const st = autoSlotsState(), dr = st.customDraft;
+      if (st.slots.length >= ASLOT_MAX) return toast("Daily slot limit reached", "warn");
+      if (!dr.time) return toast("Pick a time first", "warn");
+      try {
+        const res = await api("/api/slots", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({time: dr.time, label: (dr.label || "").trim(), days: dr.days, platform: dr.platform || "all", visibility: dr.visibility || "public"})
+        });
+        const savedTime = aslotFmt12(dr.time);
+        dr.label = "";
+        autoSlotsState(res);
+        st.preset = "custom";
+        drawAutoSlots();
+        toast(`Saved custom slot ${savedTime}`, "ok");
+      } catch (er) {
+        const msg = /max|limit|12/i.test(er.message || "") ? "Daily slot limit reached" : (er.message || "Could not save slot");
+        toast(msg, "bad");
+      }
+      return;
+    }
+    if (a === "aslot-add") {
+      const st = autoSlotsState();
+      if (st.slots.length >= ASLOT_MAX) return toast("Daily slot limit reached", "warn");
+      const t = $("#aslot_new_time")?.value;
+      const plat = $("#aslot_new_plat")?.value || "all";
+      if (!t) return toast("Pick a time first", "warn");
+      try {
+        const res = await api("/api/slots", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({time: t, label: "", days: ASLOT_ALL_DAYS, platform: plat, visibility: "public"})
+        });
+        autoSlotsState(res);
+        drawAutoSlots();
+        toast(`Added slot ${aslotFmt12(t)}`, "ok");
+      } catch (er) {
+        const msg = /max|limit|12/i.test(er.message || "") ? "Daily slot limit reached" : (er.message || "Could not add slot");
+        toast(msg, "bad");
+      }
+      return;
+    }
+    if (a === "aslot-toggle") {
+      const st = autoSlotsState(), sl = st.slots.find(s => s.id === d.id);
+      if (!sl) return;
+      try {
+        const res = await api(`/api/slots/${encodeURIComponent(d.id)}`, {
+          method: "PATCH",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({enabled: !sl.enabled})
+        });
+        autoSlotsState(res);
+        drawAutoSlots();
+        toast(!sl.enabled ? `Resumed ${aslotFmt12(sl.time)}` : `Paused ${aslotFmt12(sl.time)}`, "ok");
+      } catch (er) { toast(er.message || "Could not update slot", "bad"); }
+      return;
+    }
+    if (a === "aslot-edit") return openAutoSlotEditModal(d.id);
+    if (a === "aslot-del") {
+      const st = autoSlotsState();
+      const idx = st.slots.findIndex(s => s.id === d.id);
+      if (idx === -1) return;
+      const snapSlots = st.slots.slice();
+      const prevPreset = st.preset;
+      st.pendingDeleteIds.add(d.id);
+      st.slots.splice(idx, 1);
+      st.preset = "custom";
+      drawAutoSlots();
+      showUndoBar(
+        "Slot removed",
+        () => {
+          st.pendingDeleteIds.delete(d.id);
+          st.slots = snapSlots;
+          st.preset = prevPreset;
+          drawAutoSlots();
+        },
+        () => {
+          fetch(`/api/slots/${encodeURIComponent(d.id)}`, {method: "DELETE", keepalive: true})
+            .then(r => r.ok ? r.json() : null)
+            .then(res => { st.pendingDeleteIds.delete(d.id); if (res) { autoSlotsState(res); drawAutoSlots(); } })
+            .catch(() => { st.pendingDeleteIds.delete(d.id); });
+        }
+      );
+      return;
+    }
+    if (a === "aslot-rand-off") return aslotPatchRules({random_schedule: false}, "Random schedule off");
+    if (a === "aslot-rand-range") {
+      const val = Number(d.v);
+      return aslotPatchRules({random_schedule: true, random_range: val}, `Random schedule set to ±${val} slot${val === 1 ? "" : "s"}`);
+    }
+    if (a === "aslot-defaults") {
+      try {
+        await api("/api/slots/reset", {method: "POST"});
+        const res = await api("/api/slots/rules", {
+          method: "PATCH",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({auto_slots_paused: false, auto_slot_gap_min: 60, auto_slot_autofill: false, random_schedule: false, random_range: 3})
+        });
+        autoSlotsState(res);
+        drawAutoSlots();
+        toast("Reset to default settings", "ok");
+      } catch (er) { toast(er.message || "Could not reset defaults", "bad"); }
       return;
     }
     if (a === "pmove") {
@@ -12467,13 +13186,35 @@ $("#main").addEventListener("scroll", () => {
   setTimeout(() => maybeAutoCheckUpdate(false), 1800);
   setInterval(async () => { if (document.hidden || S.updDownloading || _uiBusy()) return; try { S.status = await api("/api/status"); drawShell(); if (S.view === "overview") drawOverview(); } catch {} }, 15000);
   document.addEventListener("click", e => {
-    if (!e.target.closest?.(".sch-menu-wrap")) {
-      $$(".sch-menu:not([hidden])").forEach(m => { m.hidden = true; m.previousElementSibling?.setAttribute("aria-expanded", "false"); });
-    }
+    if (!e.target.closest?.("#schPopMenu") && !e.target.closest?.('[data-act="schmenu"]')) schClosePop();
+    else if (e.target.closest?.("#schPopMenu [data-act], #schPopMenu a")) schClosePop();
+  });
+  document.addEventListener("input", e => {
+    if (!S.autoSlots) return;
+    if (e.target.id === "aslot_cb_time") S.autoSlots.customDraft.time = e.target.value;
+    if (e.target.id === "aslot_cb_label") S.autoSlots.customDraft.label = e.target.value;
   });
   document.addEventListener("change", e => {
-    if (e.target.id === "sch_filter") { ytSchState().status = e.target.value; ytSchState().page = 1; loadSchedule(); }
-    if (e.target.id === "sch_sort") { ytSchState().sort = e.target.value; ytSchState().page = 1; loadSchedule(); }
+    if (e.target.id === "sch_plat_filter") { ytSchState().plat = e.target.value; drawSchedule(); }
+    if (e.target.id === "aslot_cb_plat" && S.autoSlots) S.autoSlots.customDraft.platform = e.target.value;
+    if (e.target.id === "aslot_cb_vis" && S.autoSlots) S.autoSlots.customDraft.visibility = e.target.value;
+    if (e.target.id === "aslot_global_toggle") {
+      const paused = !e.target.checked;
+      aslotPatchRules({auto_slots_paused: paused}, paused ? "Auto-schedule paused globally" : "Auto-schedule active");
+    }
+    if (e.target.id === "aslot_random_toggle") {
+      const on = e.target.checked;
+      const rng = Number(S.autoSlots?.rules?.random_range || 3) || 3;
+      aslotPatchRules({random_schedule: on, random_range: rng}, on ? `Random schedule on (±${rng} slot${rng === 1 ? "" : "s"})` : "Random schedule off");
+    }
+    if (e.target.id === "aslot_gap_sel") {
+      const label = e.target.options[e.target.selectedIndex]?.text || "";
+      aslotPatchRules({auto_slot_gap_min: Number(e.target.value)}, `Minimum gap set to ${label}`);
+    }
+    if (e.target.id === "aslot_missed_toggle") {
+      const on = e.target.checked;
+      aslotPatchRules({auto_slot_autofill: on}, on ? "Auto-fill missed slots on" : "Auto-fill missed slots off");
+    }
   });
   window.__peakexeOAuthDone = async qs => {
     const q2 = new URLSearchParams(qs || "");

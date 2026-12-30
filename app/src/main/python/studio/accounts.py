@@ -46,6 +46,9 @@ PLATFORM_NAMES = {
 ZERNIO_NAMES = {**PLATFORM_NAMES}
 
 MAX_DAILY_SLOTS = 12
+SLOT_FULL_MSG = "Your schedule is full right now. Remove or pause a slot before adding another."
+AUTO_SLOT_GAP_CHOICES = (30, 60, 120, 180)
+RANDOM_RANGE_CHOICES = (0, 1, 2, 3, 5)
 DEFAULT_SLOTS = [
     {"id": "slot_0900", "time": "09:00", "enabled": True},
 ]
@@ -80,6 +83,11 @@ SETTING_DEFAULTS = {
     "rated": False,
     "day_limit": 5,
     "custom_slots": list(DEFAULT_SLOTS),
+    "auto_slots_paused": False,
+    "auto_slot_gap_min": 60,
+    "auto_slot_autofill": False,
+    "random_schedule": False,
+    "random_range": 3,
 }
 
 
@@ -1382,7 +1390,7 @@ def settings() -> dict:
 def save_settings(patch: dict) -> dict:
     with _lock:
         s = settings()
-        for k in ("tour_done", "paused", "rated", "os_seen"):
+        for k in ("tour_done", "paused", "rated", "os_seen", "auto_slots_paused", "auto_slot_autofill", "random_schedule"):
             if k in patch:
                 s[k] = bool(patch[k])
         for k in ("discord_webhook", "telegram_token", "telegram_chat", "last_digest"):
@@ -1398,11 +1406,27 @@ def save_settings(patch: dict) -> dict:
                 s["day_limit"] = max(1, min(20, int(patch["day_limit"])))
             except (TypeError, ValueError):
                 pass
+        if "auto_slot_gap_min" in patch:
+            try:
+                gap = int(patch["auto_slot_gap_min"])
+            except (TypeError, ValueError):
+                raise ValueError("Gap between uploads must be 30, 60, 120, or 180 minutes.")
+            if isinstance(patch["auto_slot_gap_min"], bool) or gap not in AUTO_SLOT_GAP_CHOICES:
+                raise ValueError("Gap between uploads must be 30, 60, 120, or 180 minutes.")
+            s["auto_slot_gap_min"] = gap
+        if "random_range" in patch:
+            try:
+                rng = int(patch["random_range"])
+            except (TypeError, ValueError):
+                raise ValueError("Random schedule range must be 0, 1, 2, 3, or 5 days.")
+            if isinstance(patch["random_range"], bool) or rng not in RANDOM_RANGE_CHOICES:
+                raise ValueError("Random schedule range must be 0, 1, 2, 3, or 5 days.")
+            s["random_range"] = rng
         if "custom_slots" in patch and isinstance(patch["custom_slots"], list):
             new_slots = patch["custom_slots"]
             existing_len = len(s.get("custom_slots") or [])
             if len(new_slots) > MAX_DAILY_SLOTS and len(new_slots) > existing_len:
-                raise ValueError(f"You can add up to {MAX_DAILY_SLOTS} daily slots.")
+                raise ValueError(SLOT_FULL_MSG)
             s["custom_slots"] = new_slots
         _write("account_settings.json", s)
         return s

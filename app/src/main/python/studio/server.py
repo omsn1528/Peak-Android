@@ -3169,18 +3169,79 @@ def get_posts_route(status: str = "", sort: str = "due_asc", page: int = 0, limi
     return items
 
 
-@app.get("/api/slots")
-def get_custom_slots_route():
+def _slots_response(platform: str = "", include_presets: bool = False):
     from . import scheduler
-    return {"slots": scheduler.get_slots(), "overview": scheduler.get_daily_slots_overview("", posting.list_mine(), platform="youtube")}
+    plat = platform or "youtube"
+    out = {
+        "slots": scheduler.get_slots(platform=platform or None),
+        "overview": scheduler.get_daily_slots_overview("", posting.list_mine(), platform=plat),
+        "rules": scheduler.get_rules(),
+    }
+    if include_presets:
+        out["presets"] = scheduler.list_presets()
+    return out
+
+
+@app.get("/api/slots")
+def get_custom_slots_route(platform: str = ""):
+    return _slots_response(platform=platform, include_presets=True)
 
 
 @app.post("/api/slots")
 def add_custom_slot_route(body: dict = Body(...)):
     from . import scheduler
+    data = body or {}
     try:
-        slots = scheduler.add_slot((body or {}).get("time"))
-        return {"slots": slots, "overview": scheduler.get_daily_slots_overview("", posting.list_mine(), platform="youtube")}
+        scheduler.add_slot(
+            data.get("time"),
+            label=data.get("label", ""),
+            days=data.get("days"),
+            platform=data.get("platform", "all"),
+            visibility=data.get("visibility", "public"),
+            enabled=data.get("enabled", True),
+        )
+        return _slots_response()
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.patch("/api/slots/rules")
+def update_slot_rules_route(body: dict = Body(...)):
+    from . import scheduler
+    try:
+        scheduler.update_rules(body or {})
+        return _slots_response()
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/api/slots/presets")
+def get_slot_presets_route():
+    from . import scheduler
+    return {"presets": scheduler.list_presets()}
+
+
+@app.post("/api/slots/presets")
+def apply_slot_preset_route(body: dict = Body(...)):
+    from . import scheduler
+    data = body or {}
+    try:
+        scheduler.apply_preset(
+            data.get("preset") or data.get("id") or "",
+            platform=data.get("platform", "all"),
+            visibility=data.get("visibility", "public"),
+        )
+        return _slots_response()
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/slots/reset")
+def reset_custom_slots_route():
+    from . import scheduler
+    try:
+        scheduler.reset_slots()
+        return _slots_response()
     except ValueError as e:
         raise HTTPException(400, str(e))
 
@@ -3188,9 +3249,19 @@ def add_custom_slot_route(body: dict = Body(...)):
 @app.patch("/api/slots/{slot_id}")
 def update_custom_slot_route(slot_id: str, body: dict = Body(...)):
     from . import scheduler
+    data = body or {}
     try:
-        slots = scheduler.update_slot(slot_id, time_str=(body or {}).get("time"), enabled=(body or {}).get("enabled"), posts=posting.list_mine())
-        return {"slots": slots, "overview": scheduler.get_daily_slots_overview("", posting.list_mine(), platform="youtube")}
+        scheduler.update_slot(
+            slot_id,
+            time_str=data.get("time"),
+            enabled=data.get("enabled"),
+            posts=posting.list_mine(),
+            label=data.get("label") if "label" in data else None,
+            days=data.get("days") if "days" in data else None,
+            platform=data.get("platform") if "platform" in data else None,
+            visibility=data.get("visibility") if "visibility" in data else None,
+        )
+        return _slots_response()
     except ValueError as e:
         raise HTTPException(400, str(e))
 
@@ -3199,8 +3270,8 @@ def update_custom_slot_route(slot_id: str, body: dict = Body(...)):
 def delete_custom_slot_route(slot_id: str):
     from . import scheduler
     try:
-        slots = scheduler.delete_slot(slot_id, posts=posting.list_mine())
-        return {"slots": slots, "overview": scheduler.get_daily_slots_overview("", posting.list_mine(), platform="youtube")}
+        scheduler.delete_slot(slot_id, posts=posting.list_mine())
+        return _slots_response()
     except ValueError as e:
         raise HTTPException(400, str(e))
 
@@ -3287,6 +3358,25 @@ def update_post_route(pid: str, body: dict = Body(...)):
         return {"ok": True, "post": updated}
     except ValueError as e:
         raise HTTPException(400, str(e))
+
+
+@app.delete("/api/posts/{pid}")
+def delete_post_route(pid: str, force: bool = False):
+    """Safely remove a post entry locally (never deletes live videos on YouTube/IG/etc.)."""
+    try:
+        return posting.delete(pid, force=force)
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    except posting.PostConflict as e:
+        raise HTTPException(409, str(e))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/posts/clear-history")
+def clear_post_history_route():
+    """Bulk-clear posted/published/cancelled history only (preserves scheduled/posting/failed)."""
+    return posting.clear_history()
 
 
 @app.post("/api/posts/reorder")
