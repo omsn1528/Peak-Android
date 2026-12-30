@@ -231,7 +231,7 @@ DEFAULTS = {"max_clips": 6, "min_len": 15, "max_len": 60, "style": "bounce", "la
             "template": "", "cap_lang": "rom", "ask": "",  # ask: Tell AI. cap_lang: Hinglish default
             "auto_count": False, "auto_len": False,        # left to the AI: how many clips, and how long each is
             "min_score": 0,                                # only clips scoring this or higher are made; 0 leaves it to the AI
-            "clip_speed": 1.1,                             # playback speed multiplier (0.5x to 2.0x)
+            "clip_speed": 1.0,                             # playback speed multiplier (0.5x to 2.0x)
             "music_mode": "off", "music_track": "", "music_volume": 0.16,   # optional background music
             "auto_upload": False, "upload_mode": "scheduling", "random_range": 3, "upload_scope": "all",
             "upload_visibility": None}   # None: use the creator's privacy
@@ -325,6 +325,8 @@ def clean_options(options) -> dict:
                 raise ValueError("That setting isn't a number.")
             v = max(lo, min(hi, int(num)))
         elif k == "clip_speed":
+            if isinstance(v, bool):
+                raise ValueError("Clip speed must be a number.")
             try:
                 num = float(v)
             except (OverflowError, TypeError, ValueError):
@@ -711,28 +713,53 @@ def running_now() -> int:
     return _q.running
 
 
+def _resolve_cap_lang(tl: str, spoken: str) -> str:
+    """Auto caption rule: keep English audio in English instead of translating into Hinglish."""
+    lang = (spoken or "").split("-")[0].strip().lower()
+    if tl == "rom" and lang == "en":
+        return "en"
+    return tl
+
+
+def _user_video_defaults() -> dict:
+    """Saved Settings -> Video & Downloads defaults for Make Clips fallbacks."""
+    from . import accounts
+    s = accounts.settings()
+    return {
+        "quality": s.get("video_quality", DEFAULTS["quality"]),
+        "lang": s.get("default_lang", DEFAULTS["lang"]),
+        "clip_speed": s.get("default_clip_speed", DEFAULTS["clip_speed"]),
+        "captions": s.get("default_captions", DEFAULTS["captions"]),
+        "cap_lang": s.get("default_cap_lang", DEFAULTS["cap_lang"]),
+        "hook_text": creators.clean_hook(s.get("default_hook_text")) if s.get("default_hook_enabled") else "",
+        "description_text": creators.clean_description(s.get("default_desc_text")) if s.get("default_desc_enabled") else "",
+    }
+
+
 def create(source: dict, options: dict, enqueue=True, creator=None, kind="video") -> dict:
     jid = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:10]
     c = creators.get(creator) if creator else None
     asked = creators.campaign(c, (options or {}).get("campaign"))      # a video without a streamer can have one too
     camp = ((options or {}).get("campaign") if asked and asked.get("ready", True) else (c or {}).get("campaign_use", "")) or ""
+    user_defaults = _user_video_defaults()
     if c:
         d = creators.root(c["id"]) / ("live" if kind == "live" else "videos") / jid
         s = creators.settings_for(c, camp)          # a campaign's own result rules win over the creator's
-        base = {**DEFAULTS, **{k: s[k] for k in ("max_clips", "min_len", "max_len", "style", "layout", "captions", "lang") if k in s},
-                "hook_text": creators.clean_hook(s.get("hook_text")),
-                "description_text": creators.clean_description(s.get("description_text"))}
+        base = {**DEFAULTS, **user_defaults,
+                **{k: s[k] for k in ("max_clips", "min_len", "max_len", "style", "layout", "captions", "lang") if k in s},
+                "hook_text": creators.clean_hook(s.get("hook_text")) or user_defaults["hook_text"],
+                "description_text": creators.clean_description(s.get("description_text")) or user_defaults["description_text"]}
         if s.get("focus"):
             base["focus"] = s["focus"]
     else:
-        d, base, creator = config.user_dir(ctx.uid()) / "jobs" / jid, dict(DEFAULTS), None
+        d, base, creator = config.user_dir(ctx.uid()) / "jobs" / jid, {**DEFAULTS, **user_defaults}, None
         if camp and asked:                          # no streamer: the campaign's own result rules
             base.update({k: asked["rules"][k] for k in ("max_clips", "min_len", "max_len", "style", "layout") if k in asked["rules"]})
             if asked["rules"].get("focus"):
                 base["focus"] = asked["rules"]["focus"]
     d.mkdir(parents=True)
-    if c:                                           # the streamer's caption language, unless the video picks its own
-        base.update(cap_lang=c.get("cap_lang") or "")
+    if c and c.get("cap_lang"):                     # the streamer's caption language, unless the video picks its own
+        base.update(cap_lang=c.get("cap_lang"))
     picked = clean_options(options)
     opts = {**base, **picked}
     # the look of its clips: the template picked for this video, else the streamer's, else the account's default
@@ -749,7 +776,7 @@ def create(source: dict, options: dict, enqueue=True, creator=None, kind="video"
     if picked.get("layout") and not picked.get("template"):    # a layout chosen for this video (e.g. gameplay) wins
         opts["look"] = {**opts["look"], "layout": picked["layout"]}
     opts["layout"] = opts["look"]["layout"]
-    if "quality" not in picked:                     # worked out from the style: as sharp as what it shows needs
+    if "quality" not in picked and opts.get("quality") is None:
         need_q = render.needed_height(opts["look"], (c or {}).get("cam"))
         opts["quality"] = min(720, need_q) if android_bridge.is_android() else need_q
     if opts.get("auto_len"):
@@ -1523,8 +1550,9 @@ def _render_one(job, clip, words):
             except Exception:  # noqa: BLE001 - captions still render with the words as heard
                 pass
         who0 = creators.get(job["creator"]) if job.get("creator") else None
-        tl = ((who0 or {}).get("cap_lang") if job.get("kind") == "live" else (job.get("options") or {}).get("cap_lang")) or ""
-        spoken = ((heard or {}).get("lang") or job.get("lang") or "").split("-")[0]
+        raw_tl = ((who0 or {}).get("cap_lang") if job.get("kind") == "live" else (job.get("options") or {}).get("cap_lang")) or ""
+        spoken = ((heard or {}).get("lang") or job.get("lang") or "").split("-")[0].strip().lower()
+        tl = _resolve_cap_lang(raw_tl, spoken)
         if tl and raw and not (tl == "rom" and spoken in ("hi", "ur")) and (spoken != tl or tl in ("hi", "ur")):
             tkey = span + [tl]
             if clip.get("trans_for") == tkey and clip.get("trans_words"):

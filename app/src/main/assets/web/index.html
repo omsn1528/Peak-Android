@@ -407,6 +407,63 @@ label.ck input{accent-color:var(--brand);margin:0}
 .pc2-more[open]>summary svg{transform:rotate(180deg)}
 .pc2-more-body{padding:0 12px 12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .pc2-more-body .ob{background:var(--muted)}
+.pc2-sub-collapse{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows .24s cubic-bezier(.22,1,.36,1),opacity .2s ease}
+.pc2-sub-collapse.is-closed{grid-template-rows:0fr;opacity:0;pointer-events:none}
+.pc2-sub-inner{min-height:0;overflow:hidden}
+.spd-row{display:flex;flex-direction:column;padding:12px 0;gap:10px;border-top:1px solid var(--line)}
+.spd-top{display:flex;align-items:center;gap:12px}
+.spd-step{display:inline-flex;align-items:center;gap:2px;background:var(--muted);border:1px solid var(--line-2);border-radius:12px;padding:3px;flex:none}
+.spd-btn{width:34px;height:32px;border:0;border-radius:9px;background:#fff;color:var(--brand-ink);font-size:17px;font-weight:600;display:grid;place-items:center;cursor:pointer;touch-action:manipulation;transition:transform .1s ease,opacity .15s ease}
+.spd-btn:active{transform:scale(.95)}
+.spd-btn:disabled{opacity:.38;cursor:not-allowed}
+.spd-val{min-width:58px;height:32px;border:0;background:transparent;font:inherit;font-size:13.5px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--brand-ink);cursor:pointer;padding:0 6px;border-radius:8px}
+.spd-val:hover{background:var(--hover)}
+.spd-presets{display:flex;gap:6px;padding-left:36px;flex-wrap:wrap}
+.spd-chip{border:1px solid var(--line-2);background:var(--muted);color:var(--dim);padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;transition:border-color .14s ease,background-color .14s ease,color .14s ease}
+.spd-chip[aria-pressed="true"]{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-deep)}
+.vid-sec-lbl{display:flex;align-items:center;justify-content:space-between;margin:14px 4px 8px;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--dim)}
+.vid-sec-lbl:first-child{margin-top:0}
+.vid-sec-lbl small{font-size:11px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--faint)}
+.vid-card{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.vid-card-pad{padding:15px;display:flex;flex-direction:column;gap:12px}
+.vid-card-pad+.vid-card-pad{border-top:1px solid var(--line)}
+.vid-card-h{display:flex;flex-direction:column;gap:2px}
+.vid-card-h b{font-size:14.5px;font-weight:700;color:var(--brand-ink)}
+.vid-card-h span{font-size:12.5px;color:var(--dim)}
+.vid-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.vid-seg button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:12px 8px;border-radius:12px;border:1px solid var(--line-2);background:var(--muted);cursor:pointer;font-size:14px;font-weight:700;color:var(--brand-ink);transition:border-color .15s ease,background-color .15s ease,transform .1s ease}
+.vid-seg button:active{transform:scale(.98)}
+.vid-seg button small{font-size:11.5px;font-weight:500;color:var(--dim)}
+.vid-seg button[aria-pressed="true"]{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-deep)}
+.vid-seg button[aria-pressed="true"] small{color:var(--brand-deep);font-weight:600}
+.vid-lang-list{display:flex;flex-direction:column;gap:8px}
+.vid-lang-opt{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 13px;border-radius:12px;border:1px solid var(--line-2);background:var(--muted);text-align:left;cursor:pointer;transition:border-color .15s ease,background-color .15s ease}
+.vid-lang-opt:hover{background:var(--hover)}
+.vid-lang-tx{display:flex;flex-direction:column;gap:1px;min-width:0}
+.vid-lang-tx b{font-size:13.5px;font-weight:600;color:var(--brand-ink)}
+.vid-lang-tx span{font-size:12px;color:var(--dim)}
+.vid-lang-radio{width:20px;height:20px;border-radius:50%;border:2px solid var(--line-2);display:grid;place-items:center;flex:none;transition:border-color .15s ease,background-color .15s ease}
+.vid-lang-radio::after{content:"";width:8px;height:8px;border-radius:50%;background:#fff;transform:scale(0);transition:transform .15s ease}
+.vid-lang-opt[aria-pressed="true"]{background:var(--brand-soft);border-color:var(--brand)}
+.vid-lang-opt[aria-pressed="true"] .vid-lang-tx b{color:var(--brand-deep)}
+.vid-lang-opt[aria-pressed="true"] .vid-lang-radio{border-color:var(--brand);background:var(--brand)}
+.vid-lang-opt[aria-pressed="true"] .vid-lang-radio::after{transform:scale(1)}
+.vid-card .pc2-trow,.vid-card .spd-row{padding:14px 15px}
+.vid-card .spd-row{border-top:0}
+.vid-card .spd-presets{padding-left:36px}
+.vid-card .pc2-sub{padding:0 15px 15px 51px}
+.vid-sub-full{padding:0 15px 15px;display:flex;flex-direction:column;gap:8px}
+.vid-field-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.vid-char-count{font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--faint)}
+.vid-char-count.is-near{color:var(--brand-deep)}
+.vid-input,.vid-textarea{width:100%;border-radius:11px;border:1px solid var(--line-2);background:var(--muted);padding:10px 12px;font:inherit;font-size:13.5px;line-height:1.45;color:var(--brand-ink);outline:none;transition:border-color .15s ease,background-color .15s ease}
+.vid-input:focus,.vid-textarea:focus{border-color:var(--brand);background:#fff}
+.vid-textarea{min-height:88px;resize:vertical}
+.vid-reset-wrap{margin-top:14px}
+.vid-reset-btn{width:100%;padding:13px 16px;border-radius:14px;border:1px solid rgba(201,59,43,.28);background:rgba(201,59,43,.09);color:#C93B2B;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:opacity .15s ease,transform .1s ease}
+.vid-reset-btn:active{transform:scale(.99)}
+.vid-reset-btn:disabled{opacity:.45;cursor:not-allowed}
+.vid-reset-btn svg{width:16px;height:16px}
 @media (max-width:560px){.pc2-more-body{grid-template-columns:1fr}.pc2-seg{gap:6px}.pc2-inline{font-size:12.5px;padding:4px 6px}.pc2-inline input[type="number"]{width:38px}}
 /* attachments: link preview and files */
 .att{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s ease}
@@ -1269,6 +1326,13 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 .lc-foot{display:flex;flex-direction:column;gap:10px;padding:11px 12px 12px}
 .lc-title{font-size:13px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.lc.rise{content-visibility:auto;contain-intrinsic-size:0 260px}
+.lc.rise .lc-title{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35;font-size:13.5px;font-weight:600;color:var(--text)}
+.lc-meta{display:none}
+.rise-grid .dz-sk{height:250px}
+.hl,.home-grid,.tiles{contain:layout style}
+.lc .btn{touch-action:manipulation;transition:transform .1s ease,background-color .15s ease}
+.lc .btn:active{transform:scale(.98)}
 
 /* a famous streamer, offline: a short cover, their logo, one button */
 .fc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
@@ -1290,8 +1354,20 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 .lc .btn.on,.fc .btn.on{border-color:var(--brand-line);color:var(--brand-deep);background:var(--brand-soft)}
 .btn.on .live-dot{width:8px;height:8px}
 
-@media (max-width:640px){.fc-grid{grid-template-columns:1fr 1fr;gap:10px}.fc-body{padding:0 10px 11px}.fc-av{width:44px;height:44px;margin-top:-22px}.fc .btn{font-size:13px;padding:0 6px}.lc-grid{grid-template-columns:1fr}.dz-sec,.hl{margin-bottom:26px}
-  .dz-search{max-width:none}}
+@media (max-width:640px){.fc-grid{grid-template-columns:1fr 1fr;gap:10px}.fc-body{padding:0 10px 11px}.fc-av{width:44px;height:44px;margin-top:-22px}.fc .btn{font-size:13px;padding:0 6px}.lc-grid{grid-template-columns:1fr;gap:10px}.dz-sec,.hl{margin-bottom:22px}
+  .dz-search{max-width:none}
+  .lc.rise{flex-direction:row;align-items:stretch;border-radius:12px;contain-intrinsic-size:0 104px}
+  .lc.rise .lc-media{width:136px;min-width:136px;flex:none;aspect-ratio:16/9}
+  .lc.rise .lc-tl{left:6px;top:6px;gap:4px;flex-wrap:wrap}
+  .lc.rise .sc-rise,.lc.rise .sc-vw{height:18px;font-size:10.5px;padding:0 5px}
+  .lc.rise .lc-over{display:none}
+  .lc.rise .lc-foot{flex:1;min-width:0;padding:8px 10px;gap:5px;justify-content:space-between}
+  .lc.rise .lc-meta{display:flex;align-items:center;gap:4px;font-size:11.5px;color:var(--dim);min-width:0;overflow:hidden;white-space:nowrap}
+  .lc.rise .lc-meta b{color:var(--text);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}
+  .lc.rise .lc-meta span{flex:none}
+  .lc.rise .lc-title{font-size:13px;line-height:1.3;-webkit-line-clamp:2}
+  .lc.rise .btn{width:auto;height:30px;padding:0 10px;font-size:12.5px;border-radius:8px;align-self:flex-start}
+  .rise-grid .dz-sk{height:98px;border-radius:12px}}
 
 /* ---------- Campaigns: clipping campaigns to earn from */
 .cp-note{font-size:13.5px;color:var(--dim);margin:-10px 0 16px}
@@ -4544,9 +4620,9 @@ function drawDiscover() {
     const on = riseOn(), r = S.rise, vs = Array.isArray(r?.videos) ? r.videos.slice(0, 8) : [];
     riseSec.hidden = !on;
     if (on) {
-      put(riseBox, !r ? dzSk(4, "lc-grid") : r.err ? `<div class="dz-empty">${esc(r.err)}</div>`
+      put(riseBox, !r ? dzSk(3, "lc-grid rise-grid") : r.err ? `<div class="dz-empty">${esc(r.err)}</div>`
         : !vs.length ? `<div class="dz-empty">No new YouTube videos from your streamers in the last two weeks.</div>`
-        : `<div class="lc-grid">${vs.map(riseCard).join("")}</div>`);
+        : `<div class="lc-grid rise-grid">${vs.map(riseCard).join("")}</div>`);
     }
   }
 }
@@ -4557,6 +4633,8 @@ async function dzFollow(b, k) {    // Trending and Live now: the same as the sug
 document.addEventListener("error", e => {
   const t = e.target;
   if (!(t instanceof HTMLImageElement)) return;
+  const fb = t.getAttribute("data-fb");
+  if (fb) { t.removeAttribute("data-fb"); t.src = fb; return; }
   if (t.closest(".lc-media,.fc-cover,.fp-th")) { const n = document.createElement("span"); n.className = "sc-none"; t.replaceWith(n); }
   else if (t.closest(".cpr")) { const n = document.createElement("span"); n.className = "cpr-none"; t.replaceWith(n); }
   else if (t.matches(".lc-av,.fc-av,.fp-av")) { const n = document.createElement("span"); n.className = t.className; n.textContent = (t.closest("article,.fp-bar")?.querySelector("b")?.textContent || "?")[0].toUpperCase(); t.replaceWith(n); }
@@ -4876,14 +4954,18 @@ function saveUserPrefs(patch) {
 }
 function defaultCapLang(pf) {
   const langs = Object.keys(S.status.cap_langs || {});
-  if (pf.cap_lang && (!langs.length || langs.includes(pf.cap_lang))) return pf.cap_lang;
+  const candidate = pf.cap_lang || S.appSettings?.default_cap_lang;
+  if (candidate && (!langs.length || langs.includes(candidate))) return candidate;
   if (langs.includes("rom")) return "rom";
   return langs[0] || "rom";
 }
 function capLangOptions(sel) {
   const entries = Object.entries(S.status.cap_langs || {});
   const list = entries.length ? entries : [["rom", "Hinglish (Roman Urdu / Hindi)"], ["en", "English"]];
-  return list.map(([k, l]) => `<option value="${esc(k)}" ${String(k) === String(sel) ? "selected" : ""}>${esc(l)}</option>`).join("");
+  return list.map(([k, l]) => {
+    const label = k === "rom" ? "Auto (Hinglish · English if video is English)" : l;
+    return `<option value="${esc(k)}" ${String(k) === String(sel) ? "selected" : ""}>${esc(label)}</option>`;
+  }).join("");
 }
 function tplStripHtml(defTpl) {
   const all = tplAll();
@@ -4918,7 +5000,7 @@ function syncComposerChoices() {
   $("#o_sc_min")?.classList.toggle("on", sc);
 }
 function saveAllComposerPrefs() {
-  const trOn = $("#o_translate") ? $("#o_translate").checked : true;
+  const autoCap = $("#o_autocap") ? $("#o_autocap").checked : true;
   const ud = uploadDefaults();
   const speedEl = $("#o_speed");
   const spd = speedEl ? clampClipSpeed(speedEl.value) : ud.clip_speed;
@@ -4959,17 +5041,13 @@ function saveAllComposerPrefs() {
     score_on: scoreOn,
     min_score: safeScore,
     tpl: $("#o_tpl")?.value || prev.tpl || "auto",
-    translate_on: trOn,
-    translate_captions: trOn,
-    cap_lang: $("#o_caplang")?.value || prev.cap_lang || "rom",
-    lang: $("#o_lang")?.value || prev.lang || "auto",
-    quality: $("#o_quality")?.value ? String($("#o_quality").value) : String(prev.quality || "720"),
-    captions: $("#o_captions") ? $("#o_captions").checked : (prev.captions !== false),
+    translate_on: autoCap,
+    translate_captions: autoCap,
+    cap_lang: $("#o_caplang")?.value || prev.cap_lang || S.appSettings?.default_cap_lang || "rom",
+    captions: autoCap,
     clip_speed: spd,
     always_on: alwaysOn,
     upload_mode: upMode,
-    hook_text: $("#o_hook") ? $("#o_hook").value : (prev.hook_text || ""),
-    description_text: $("#o_desc") ? $("#o_desc").value : (prev.description_text || ""),
     music_mode: $("#o_music_mode")?.value || prev.music_mode,
   });
 }
@@ -4977,8 +5055,6 @@ function drawAdd(variant) {
   const c = creator(), cr = c ? campRules(c, camps(c).find(e => e.key === c.campaign_use)) : null;
   const pf = loadUserPrefs();
   const defTpl = pf.tpl === "auto" ? "auto" : (pf.tpl && tplOf(pf.tpl)) ? pf.tpl : (S.tpl.default || "auto");
-  const defLang = pf.lang || c?.lang || "auto";
-  const defQ = String(pf.quality || "720");
   const defAutoCount = pf.auto_count !== false;
   const defMax = Math.min(50, Math.max(1, Number(pf.max_clips ?? cr?.max_clips ?? 5)));
   const defAutoLen = pf.auto_len !== false;
@@ -4986,13 +5062,10 @@ function drawAdd(variant) {
   const defMaxLen = Math.min(180, Math.max(10, Number(pf.max_len ?? cr?.max_len ?? 60)));
   const defScoreOn = pf.score_on === true;
   const defMinScore = Math.min(100, Math.max(0, Number(pf.min_score ?? 80)));
-  const defCaps = pf.captions !== false;
-  const defTranslate = pf.translate_on !== undefined ? pf.translate_on !== false : pf.translate_captions !== false;
+  const defAutoCap = pf.captions !== undefined ? pf.captions !== false : (S.appSettings?.default_captions !== false);
   const defCapLang = defaultCapLang(pf);
-  const defHook = pf.hook_text ?? c?.hook_text ?? "";
-  const defDesc = pf.description_text ?? c?.description_text ?? "";
   const ud = uploadDefaults();
-  const defSpeed = ud.clip_speed;
+  const defSpeed = clampClipSpeed(pf.clip_speed !== undefined ? pf.clip_speed : ud.clip_speed);
   $("#add").innerHTML = `<form class="composer ${variant === "hero" ? "big" : "compact"}" id="addform">
     <div class="composer-input">${ic("link")}<input id="url" placeholder="Paste a YouTube, Twitch or Kick video link" autocomplete="off" aria-label="Video link"></div>
     <div class="att" id="att"><div><div class="att-in" id="attIn"></div></div></div>
@@ -5037,39 +5110,38 @@ function drawAdd(variant) {
         <div class="pc2-tgroup">
           <label class="pc2-trow">
             <span class="pc2-tic">${ic("chat")}</span>
-            <span class="pc2-ttx"><b>Translate captions</b><span>Into another language</span></span>
-            <span class="pc2-sw"><input type="checkbox" id="o_translate" ${defTranslate ? "checked" : ""}><i></i></span>
+            <span class="pc2-ttx"><b>Auto caption</b><span>Smart captions on every clip</span></span>
+            <span class="pc2-sw"><input type="checkbox" id="o_autocap" ${defAutoCap ? "checked" : ""}><i></i></span>
           </label>
-          <div class="pc2-sub" id="o_caplang_wrap" ${defTranslate ? "" : "hidden"}>
-            <label class="pc2-sub-lbl" for="o_caplang">Language</label>
-            <div class="pc2-sel-wrap">
-              <select id="o_caplang" aria-label="Caption language">${capLangOptions(defCapLang)}</select>
-              ${ic("caret")}
+          <div class="pc2-sub-collapse${defAutoCap ? "" : " is-closed"}" id="o_caplang_wrap" aria-hidden="${!defAutoCap}">
+            <div class="pc2-sub-inner">
+              <div class="pc2-sub">
+                <label class="pc2-sub-lbl" for="o_caplang">Language</label>
+                <div class="pc2-sel-wrap">
+                  <select id="o_caplang" aria-label="Caption language"${defAutoCap ? "" : " disabled"}>${capLangOptions(defCapLang)}</select>
+                  ${ic("caret")}
+                </div>
+              </div>
             </div>
           </div>
         </div>
         ${autoUploadSeg()}
-      </div>
-
-      <details class="pc2-more">
-        <summary>More options (Language, Quality, Speed &amp; Text)${ic("caret")}</summary>
-        <div class="pc2-more-body">
-          ${langSeg(defLang)}
-          <div class="ob"><div class="ot">Video quality <span style="font-weight:400">(saves data)</span></div><input type="hidden" id="o_quality" value="${esc(defQ)}"><div class="seg" role="group" aria-label="Video quality">
-            <button type="button" data-seg="o_quality" data-v="480" aria-pressed="${defQ === "480"}">480p<small>Data saver</small></button>
-            <button type="button" data-seg="o_quality" data-v="720" aria-pressed="${defQ === "720"}">720p<small>Balanced</small></button>
-            <button type="button" data-seg="o_quality" data-v="1080" aria-pressed="${defQ === "1080"}">1080p<small>HD</small></button>
-          </div></div>
-          <div class="ob"><div class="ot cap-head"><span>Captions</span>
-            <label><input type="checkbox" id="o_captions" data-caption-toggle ${defCaps ? "checked" : ""}>Generate captions</label></div></div>
-          <div class="ob"><div class="ot">Clip speed</div>
-            ${stepper("o_speed", "Playback speed", defSpeed.toFixed(1), 0.5, 2.0, 0.1, "x")}</div>
-          <div class="ob wide"><label class="f"><span class="ot" style="margin:0">Big text on every clip <span style="font-weight:400">(optional)</span></span>
-            <input id="o_hook" maxlength="60" autocomplete="off" value="${esc(defHook)}" placeholder="Left empty, the AI writes a different one for each clip" aria-label="Big text on every clip"></label></div>
-          <div class="ob wide"><label class="f"><span class="ot" style="margin:0">Description for every clip <span style="font-weight:400">(optional)</span></span>
-            <textarea id="o_desc" rows="3" maxlength="2000" placeholder="Left empty, the AI writes a different one for each clip. Write it once here and it is the description of every clip, exactly as typed." aria-label="Description for every clip">${esc(defDesc)}</textarea></label></div>
+        <div class="spd-row">
+          <input type="hidden" id="o_speed" value="${defSpeed.toFixed(2)}">
+          <div class="spd-top">
+            <span class="pc2-tic">${ic("clock")}</span>
+            <span class="pc2-ttx"><b>Playback speed</b></span>
+            <div class="spd-step" role="group" aria-label="Playback speed">
+              <button type="button" class="spd-btn" id="o_spd_minus" data-clip-spd="-0.05" aria-label="Decrease speed by 0.05"${defSpeed <= 0.50 ? " disabled" : ""}>−</button>
+              <button type="button" class="spd-val" id="o_spd_val" data-clip-spd="reset" title="Tap to reset to 1.00×">${defSpeed.toFixed(2)}×</button>
+              <button type="button" class="spd-btn" id="o_spd_plus" data-clip-spd="0.05" aria-label="Increase speed by 0.05"${defSpeed >= 2.00 ? " disabled" : ""}>+</button>
+            </div>
+          </div>
+          <div class="spd-presets" role="group" aria-label="Speed presets">
+            ${[0.75, 1.00, 1.25, 1.50].map(v => `<button type="button" class="spd-chip" data-clip-spd-chip="${v.toFixed(2)}" aria-pressed="${Math.abs(defSpeed - v) < 0.001}">${v.toFixed(2)}×</button>`).join("")}
+          </div>
         </div>
-      </details>
+      </div>
     </div></div>`}</form>`;
   drawAtt(); hqNote();
 }
@@ -5082,18 +5154,19 @@ const langName = k => { const m = speechLangs()[k]; return m ? m.label + (LANG_N
 const UPLOAD_DEFAULTS_KEY = "peakcut_upload_defaults";
 function clampClipSpeed(v) {
   const n = Number(v);
-  if (!Number.isFinite(n) || v === "" || v === null || v === undefined) return 1.1;
-  return Math.min(2.0, Math.max(0.5, Math.round(n * 10) / 10));
+  if (!Number.isFinite(n) || v === "" || v === null || v === undefined) return 1.0;
+  return Math.min(2.0, Math.max(0.5, Number((Math.round(n * 20) / 20).toFixed(2))));
 }
 function uploadDefaults() {
+  const fallbackSpeed = S.appSettings?.default_clip_speed !== undefined ? clampClipSpeed(S.appSettings.default_clip_speed) : 1.0;
   try {
     const o = JSON.parse(localStorage.getItem(UPLOAD_DEFAULTS_KEY) || "{}");
     return {
       mode: ["scheduling", "public"].includes(o.mode) ? o.mode : "scheduling",
       always_on: o.always_on === true,
-      clip_speed: clampClipSpeed(o.clip_speed),
+      clip_speed: o.clip_speed !== undefined ? clampClipSpeed(o.clip_speed) : fallbackSpeed,
     };
-  } catch { return {mode: "scheduling", always_on: false, clip_speed: 1.1}; }
+  } catch { return {mode: "scheduling", always_on: false, clip_speed: fallbackSpeed}; }
 }
 function saveUploadDefaults(mode, _unused, always_on, clip_speed) {
   try {
@@ -5104,6 +5177,18 @@ function saveUploadDefaults(mode, _unused, always_on, clip_speed) {
       clip_speed: clampClipSpeed(clip_speed !== undefined ? clip_speed : prev.clip_speed),
     }));
   } catch {}
+}
+function syncClipSpeedUI(spd) {
+  const s = clampClipSpeed(spd);
+  const inp = $("#o_speed");
+  if (inp) inp.value = s.toFixed(2);
+  const valBtn = $("#o_spd_val");
+  if (valBtn) valBtn.textContent = s.toFixed(2) + "×";
+  const minus = $("#o_spd_minus");
+  if (minus) minus.disabled = s <= 0.50;
+  const plus = $("#o_spd_plus");
+  if (plus) plus.disabled = s >= 2.00;
+  $$("[data-clip-spd-chip]").forEach(b => b.setAttribute("aria-pressed", String(Math.abs(Number(b.dataset.clipSpdChip) - s) < 0.001)));
 }
 function syncAutoUploadUI() {
   const on = $("#o_autoupload")?.checked;
@@ -5121,19 +5206,17 @@ document.addEventListener("change", e => {
     syncAutoUploadUI();
     saveAllComposerPrefs();
   }
-  if (e.target.id === "o_speed") {
-    const inp = $("#o_speed");
-    const spd = clampClipSpeed(inp ? inp.value : 1.1);
-    if (inp) inp.value = spd.toFixed(1);
-    saveAllComposerPrefs();
-  }
-  if (e.target.id === "o_translate" || e.target.id === "o_caplang") {
-    const trOn = $("#o_translate") ? $("#o_translate").checked : true;
+  if (e.target.id === "o_autocap" || e.target.id === "o_caplang") {
+    const capOn = $("#o_autocap") ? $("#o_autocap").checked : true;
     const wrap = $("#o_caplang_wrap");
-    if (wrap) wrap.hidden = !trOn;
+    if (wrap) {
+      wrap.classList.toggle("is-closed", !capOn);
+      wrap.setAttribute("aria-hidden", String(!capOn));
+    }
+    if ($("#o_caplang")) $("#o_caplang").disabled = !capOn;
     saveAllComposerPrefs();
   }
-  if (["o_lang", "o_quality", "o_max", "o_min", "o_maxlen", "o_min_score", "o_auto_count", "o_auto_len", "o_score_on", "o_captions", "o_tpl", "o_music_mode", "o_hook", "o_desc"].includes(e.target.id)) {
+  if (["o_max", "o_min", "o_maxlen", "o_min_score", "o_auto_count", "o_auto_len", "o_score_on", "o_tpl", "o_music_mode"].includes(e.target.id)) {
     if (e.target.id === "o_max") {
       const r = String(e.target.value ?? "").trim(), v = Number(r);
       e.target.value = String(r !== "" && Number.isFinite(v) && v > 0 ? Math.min(50, Math.max(1, Math.round(v))) : 5);
@@ -5152,7 +5235,7 @@ document.addEventListener("change", e => {
   }
 });
 document.addEventListener("input", e => {
-  if (["o_max", "o_min", "o_maxlen", "o_min_score", "o_hook", "o_desc"].includes(e.target.id)) {
+  if (["o_max", "o_min", "o_maxlen", "o_min_score"].includes(e.target.id)) {
     if (e.target.id === "o_max" && $("#o_auto_count")) { $("#o_auto_count").value = "0"; syncComposerChoices(); }
     if ((e.target.id === "o_min" || e.target.id === "o_maxlen") && $("#o_auto_len")) { $("#o_auto_len").value = "0"; syncComposerChoices(); }
     if (e.target.id === "o_min_score" && $("#o_score_on")) { $("#o_score_on").value = "1"; syncComposerChoices(); }
@@ -5160,6 +5243,21 @@ document.addEventListener("input", e => {
   }
 });
 document.addEventListener("click", e => {
+  const cs = e.target.closest?.("[data-clip-spd]");
+  if (cs) {
+    const act = cs.dataset.clipSpd;
+    const cur = clampClipSpeed($("#o_speed")?.value);
+    const next = act === "reset" ? 1.0 : clampClipSpeed(cur + Number(act));
+    syncClipSpeedUI(next);
+    saveAllComposerPrefs();
+    return;
+  }
+  const csc = e.target.closest?.("[data-clip-spd-chip]");
+  if (csc) {
+    syncClipSpeedUI(Number(csc.dataset.clipSpdChip));
+    saveAllComposerPrefs();
+    return;
+  }
   const p2 = e.target.closest?.("[data-pc2]");
   if (p2) {
     const k = p2.dataset.pc2, v = p2.dataset.v;
@@ -5224,16 +5322,6 @@ function autoUploadSeg() {
     </div>
   </div>`;
 }
-function langSeg(val) {
-  const L = speechLangs(); if (!L[val]) val = L.auto ? "auto" : "en";
-  return `<div class="ob"><div class="ot">Spoken language</div><input type="hidden" id="o_lang" value="${esc(val)}"><div class="seg" role="group" aria-label="Spoken language">${Object.entries(L).map(([k, m]) =>
-    `<button type="button" data-seg="o_lang" data-v="${esc(k)}" aria-pressed="${k === val}">${esc(langName(k))}<small>${k === "auto" ? "Recommended" : m.state === "ready" ? "Ready" : m.state === "downloading" ? "Downloading" : `Adds ${esc(m.size_mb)} MB once`}</small></button>`).join("")}</div></div>`;
-}
-function setLang(v) {   // when the creator is changed in the add bar, their language comes with them
-  const i = $("#o_lang"); if (!i || !speechLangs()[v]) return;
-  i.value = v; i.parentElement.querySelectorAll("[data-seg]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
-}
-document.addEventListener("change", e => { if (e.target.id === "o_creator") setLang(S.creators.find(x => x.id === e.target.value)?.lang || "en"); });
 document.addEventListener("change", e => { if (e.target.id === "o_music_mode" || e.target.id === "o_music_track") syncMusicPickers(); });
 document.addEventListener("input", e => { if (e.target.id === "o_music_vol") { const l = $("#o_music_vol_lbl"); if (l) l.textContent = e.target.value + "%"; } });
 const CAP_LOOK = {bounce:{font:"'Archivo Black'", hl:"#FFFF00", up:true}, hype:{font:"Anton", hl:"#FF3C3C", up:true}, clean:{font:"Poppins", hl:"#6BD7FF", up:false, w:800}};
@@ -5371,16 +5459,17 @@ function jobOptions() {
     max_len: autoLen ? null : safeMaxL,
     min_score: scoreOn ? safeScore : 0,
   };
-  if ($("#o_quality")?.value) o.quality = Number($("#o_quality").value);
+  const appS = S.appSettings || {};
+  o.quality = Number(appS.video_quality || 720);
   if ($("#o_tpl")?.value) o.template = $("#o_tpl").value;
   if ($("#o_camp")?.value) o.campaign = $("#o_camp").value;
-  if ($("#o_hook")) { o.hook_text = $("#o_hook").value.trim(); o.description_text = $("#o_desc").value.trim(); }
-  const capt = $("#o_captions");
-  if (capt && (!capt.checked || capt.dataset.overridden)) o.captions = capt.checked;
-  if ($("#o_lang")?.value) o.lang = $("#o_lang").value;
-  const trOn = $("#o_translate") ? $("#o_translate").checked : true;
-  o.translate_on = trOn;
-  o.cap_lang = trOn ? ($("#o_caplang")?.value || "rom") : "";
+  if (appS.default_hook_enabled && String(appS.default_hook_text || "").trim()) o.hook_text = String(appS.default_hook_text).trim();
+  if (appS.default_desc_enabled && String(appS.default_desc_text || "").trim()) o.description_text = String(appS.default_desc_text).trim();
+  const autoCap = $("#o_autocap") ? $("#o_autocap").checked : (appS.default_captions !== false);
+  o.captions = autoCap;
+  o.lang = appS.default_lang || "auto";
+  o.translate_on = autoCap;
+  o.cap_lang = autoCap ? ($("#o_caplang")?.value || appS.default_cap_lang || "rom") : "";
   if ($("#o_music_mode")) {
     o.music_mode = $("#o_music_mode").value || "off";
     o.music_track = $("#o_music_track")?.value || "";
@@ -5761,7 +5850,7 @@ async function makeClipsRun() {
     $("#url")?.focus();
     return;
   }
-  const lang = $("#o_lang")?.value || "auto", sp = speechLangs()[lang];
+  const lang = S.appSettings?.default_lang || "auto", sp = speechLangs()[lang];
   if (sp && sp.state === "missing" && A.langOk !== lang) return langNote(A, lang);
   $("#langnote")?.remove();
   A.busy = true; drawAtt();
@@ -7055,22 +7144,26 @@ async function loadRising() {
   drawRising();
 }
 function riseCard(v) {
+  const m = String(v.url || "").match(/[?&]v=([^&#]+)|youtu\.be\/([^?&#/]+)|\/(?:shorts|live)\/([^?&#/]+)/);
+  const vid = v.video_id || (m && (m[1] || m[2] || m[3])) || "";
+  const thumb = v.thumb || (vid ? `https://i.ytimg.com/vi/${vid}/mqdefault.jpg` : "");
+  const fb = vid ? `https://i.ytimg.com/vi/${vid}/${thumb.includes("hqdefault") ? "mqdefault" : "hqdefault"}.jpg` : "";
   const btn = v.clipped ? `<button class="btn on" data-act="go" data-v="c:${esc(v.creator)}" data-t="clips">${ic("check")}Clipped · see clips</button>`
     : v.started ? `<button class="btn on" data-act="go" data-v="c:${esc(v.creator)}" data-t="clips">${ic("check")}Clipping · see progress</button>`
     : `<button class="btn primary" data-act="riseclip" data-u="${esc(v.url)}" data-c="${esc(v.creator)}">${ic("scissors")}Clip this</button>`;
-  return `<article class="lc">
-    <a class="lc-media" href="${esc(v.url)}" target="_blank" rel="noopener" title="Open on YouTube">${v.thumb ? `<img src="${esc(v.thumb)}" alt="" loading="lazy">` : `<span class="sc-none"></span>`}
+  return `<article class="lc rise">
+    <a class="lc-media" href="${esc(v.url)}" target="_blank" rel="noopener" title="Open on YouTube">${thumb ? `<img src="${esc(thumb)}"${fb ? ` data-fb="${esc(fb)}"` : ""} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : `<span class="sc-none"></span>`}
       <span class="lc-tl">${v.rising ? `<span class="sc-rise">${ic("bulb")}${v.pace}× usual</span>` : ""}<span class="sc-vw">${fmtK(v.views)} views</span></span>
       <div class="lc-over"><div><b title="${esc(v.name)}">${esc(v.name)}</b><span>${fmtK(Math.round(v.per_hour))} views an hour · ${ago(v.published)}</span></div></div></a>
-    <div class="lc-foot"><span class="lc-title" title="${esc(v.title)}">${esc(v.title)}</span>${btn}</div></article>`;
+    <div class="lc-foot"><div class="lc-meta"><b>${esc(v.name)}</b><span>· ${fmtK(Math.round(v.per_hour))}/hr · ${ago(v.published)}</span></div><span class="lc-title" title="${esc(v.title)}">${esc(v.title)}</span>${btn}</div></article>`;
 }
 function drawRising() {
   const box = $("#homeRise"); if (!box) return;
   if (!riseOn()) return put(box, "");
   const r = S.rise, vs = Array.isArray(r?.videos) ? r.videos.slice(0, 8) : [];
   put(box, `<section class="hl"><div class="dz-head"><div><h3>Rising now</h3><p>Your streamers' newest videos, fastest-growing first.</p></div></div>
-    ${!r ? `<div class="lc-grid"></div>` : r.err ? `<div class="dz-empty">${esc(r.err)}</div>`
-      : !vs.length ? `<div class="dz-empty">No new videos from your streamers in the last two weeks.</div>` : `<div class="lc-grid">${vs.map(riseCard).join("")}</div>`}</section>`);
+    ${!r ? dzSk(3, "lc-grid rise-grid") : r.err ? `<div class="dz-empty">${esc(r.err)}</div>`
+      : !vs.length ? `<div class="dz-empty">No new videos from your streamers in the last two weeks.</div>` : `<div class="lc-grid rise-grid">${vs.map(riseCard).join("")}</div>`}</section>`);
 }
 function drawOverview() {
   const o = S.overview, box = $("#ov"); if (!o || !box) return;
@@ -8490,9 +8583,11 @@ const setTabs = () => {
       ["apps", "Connected Apps", "plug", "YouTube, Instagram, TikTok & more", connCnt ? `${connCnt} Connected` : "", connCnt ? "ok" : ""],
       ["autoslots", "Auto Upload Slots", "clock", "Daily publishing windows & random schedule"],
       ["autostyle", "Auto Style", "palette", "Set your preferred style & smart enhancements"],
+      ["video", "Video & Downloads", "film", "Video quality, language, speed & text overrides"],
       ["storage", "Storage", "folder", "Manage files and cache"]
     ] : [
-      ["autoslots", "Auto Upload Slots", "clock", "Daily publishing windows & random schedule"]
+      ["autoslots", "Auto Upload Slots", "clock", "Daily publishing windows & random schedule"],
+      ["video", "Video & Downloads", "film", "Video quality, language, speed & text overrides"]
     ]),
     ...(S.status.user?.is_admin ? [["logs", "Logs & Diagnostics", "list", "View logs and troubleshoot"]] : []),
     ["dataflow", "Track Data Usage", "signal", "Discover DataFlow — smart mobile data tracking", "Companion App", "acc"],
@@ -9107,6 +9202,12 @@ async function drawSettings(opts) {
       const st = autoSlotsState(data);
       drawAutoSlots(body, st);
     }
+    if (tab === "video") {
+      const raw = await api("/api/settings").catch(() => S.appSettings || {});
+      if (seq !== S._setSeq) return;
+      S.appSettings = raw && typeof raw === "object" ? raw : {};
+      drawVideoSettings(body);
+    }
   } catch (e) {
     if (seq !== S._setSeq) return;
     body.innerHTML = `<div class="set-load">${esc(e.message)}</div>`;
@@ -9533,6 +9634,301 @@ async function aslotPatchRules(patch, msg) {
   }
 }
 async function saveSettings() { const d = {}; $$("#sform [data-s]").forEach(i => d[i.dataset.s] = i.value); await send("/api/settings", d, "PUT"); }
+const VID_DEFAULTS = {
+  video_quality: "720",
+  default_lang: "auto",
+  default_clip_speed: 1.00,
+  default_captions: true,
+  default_cap_lang: "rom",
+  default_hook_enabled: false,
+  default_hook_text: "",
+  default_desc_enabled: false,
+  default_desc_text: "",
+};
+function vidState() {
+  const s = S.appSettings || {};
+  const q = String(s.video_quality ?? VID_DEFAULTS.video_quality);
+  const lang = ["auto", "en", "hi"].includes(s.default_lang) ? s.default_lang : VID_DEFAULTS.default_lang;
+  const spd = s.default_clip_speed !== undefined ? clampClipSpeed(s.default_clip_speed) : VID_DEFAULTS.default_clip_speed;
+  const caps = s.default_captions !== undefined ? Boolean(s.default_captions) : VID_DEFAULTS.default_captions;
+  const capLang = s.default_cap_lang || VID_DEFAULTS.default_cap_lang;
+  const hookOn = s.default_hook_enabled === true;
+  const hookTxt = String(s.default_hook_text || "").slice(0, 60);
+  const descOn = s.default_desc_enabled === true;
+  const descTxt = String(s.default_desc_text || "").slice(0, 2000);
+  const hasAutoClean = Object.prototype.hasOwnProperty.call(s, "auto_clean_source_cache");
+  const autoClean = Boolean(s.auto_clean_source_cache);
+  return {
+    video_quality: ["480", "720", "1080"].includes(q) ? q : "720",
+    default_lang: lang,
+    default_clip_speed: spd,
+    default_captions: caps,
+    default_cap_lang: capLang,
+    default_hook_enabled: hookOn,
+    default_hook_text: hookTxt,
+    default_desc_enabled: descOn,
+    default_desc_text: descTxt,
+    hasAutoClean,
+    auto_clean_source_cache: autoClean,
+  };
+}
+function vidIsDefault(st) {
+  return st.video_quality === VID_DEFAULTS.video_quality
+    && st.default_lang === VID_DEFAULTS.default_lang
+    && Math.abs(st.default_clip_speed - VID_DEFAULTS.default_clip_speed) < 0.001
+    && st.default_captions === VID_DEFAULTS.default_captions
+    && st.default_cap_lang === VID_DEFAULTS.default_cap_lang
+    && st.default_hook_enabled === VID_DEFAULTS.default_hook_enabled
+    && st.default_hook_text === VID_DEFAULTS.default_hook_text
+    && st.default_desc_enabled === VID_DEFAULTS.default_desc_enabled
+    && st.default_desc_text === VID_DEFAULTS.default_desc_text
+    && (!st.hasAutoClean || st.auto_clean_source_cache === false);
+}
+function drawVideoSettings(body) {
+  const st = vidState();
+  const isDef = vidIsDefault(st);
+  const hookLen = st.default_hook_text.length;
+  const descLen = st.default_desc_text.length;
+  const langs = [
+    ["auto", "Auto-detect (English / Hindi / Hinglish)", "Recommended · detects automatically per video"],
+    ["en", "English (Cloud STT)", "Best for pure English podcasts & talks"],
+    ["hi", "Hindi / Hinglish (Cloud STT)", "Best for Hindi or mixed Hinglish speech"],
+  ];
+  body.innerHTML = `
+    <div class="vid-sec-lbl"><span>Video &amp; Language</span><small>Global defaults</small></div>
+    <div class="vid-card">
+      <div class="vid-card-pad">
+        <div class="vid-card-h"><b>Video quality (saves data)</b><span>Applied to downloaded clips &amp; renders</span></div>
+        <div class="vid-seg" role="group" aria-label="Video quality">
+          <button type="button" data-vid-q="480" aria-pressed="${st.video_quality === "480"}">480p<small>Data saver</small></button>
+          <button type="button" data-vid-q="720" aria-pressed="${st.video_quality === "720"}">720p<small>Balanced</small></button>
+          <button type="button" data-vid-q="1080" aria-pressed="${st.video_quality === "1080"}">1080p<small>HD</small></button>
+        </div>
+      </div>
+      <div class="vid-card-pad">
+        <div class="vid-card-h"><b>Spoken language default</b><span>Speech recognition model for source videos</span></div>
+        <div class="vid-lang-list" role="group" aria-label="Spoken language default">
+          ${langs.map(([k, title, sub]) => `<button type="button" class="vid-lang-opt" data-vid-lang="${k}" aria-pressed="${st.default_lang === k}">
+            <span class="vid-lang-tx"><b>${esc(title)}</b><span>${esc(sub)}</span></span>
+            <span class="vid-lang-radio" aria-hidden="true"></span>
+          </button>`).join("")}
+        </div>
+      </div>
+    </div>
+
+    <div class="vid-sec-lbl"><span>Clip Defaults</span><small>Pre-filled in Make clips</small></div>
+    <div class="vid-card">
+      <div class="spd-row">
+        <div class="spd-top">
+          <span class="pc2-tic">${ic("clock")}</span>
+          <span class="pc2-ttx"><b>Default Playback speed</b></span>
+          <div class="spd-step" role="group" aria-label="Default playback speed">
+            <button type="button" class="spd-btn" id="vid_spd_minus" data-vid-spd="-0.05" aria-label="Decrease speed by 0.05"${st.default_clip_speed <= 0.50 ? " disabled" : ""}>−</button>
+            <button type="button" class="spd-val" id="vid_spd_val" data-vid-spd="reset" title="Tap to reset to 1.00×">${st.default_clip_speed.toFixed(2)}×</button>
+            <button type="button" class="spd-btn" id="vid_spd_plus" data-vid-spd="0.05" aria-label="Increase speed by 0.05"${st.default_clip_speed >= 2.00 ? " disabled" : ""}>+</button>
+          </div>
+        </div>
+        <div class="spd-presets" role="group" aria-label="Speed quick chips">
+          ${[0.75, 1.00, 1.25, 1.50].map(v => `<button type="button" class="spd-chip" data-vid-spd-chip="${v.toFixed(2)}" aria-pressed="${Math.abs(st.default_clip_speed - v) < 0.001}">${v.toFixed(2)}×</button>`).join("")}
+        </div>
+      </div>
+
+      <div class="pc2-tgroup">
+        <label class="pc2-trow">
+          <span class="pc2-tic">${ic("chat")}</span>
+          <span class="pc2-ttx"><b>Default Auto caption</b><span>Smart captions on every new clip</span></span>
+          <span class="pc2-sw"><input type="checkbox" id="vid_autocap" ${st.default_captions ? "checked" : ""}><i></i></span>
+        </label>
+        <div class="pc2-sub-collapse${st.default_captions ? "" : " is-closed"}" id="vid_caplang_wrap" aria-hidden="${!st.default_captions}">
+          <div class="pc2-sub-inner">
+            <div class="pc2-sub">
+              <label class="pc2-sub-lbl" for="vid_caplang">Caption language</label>
+              <div class="pc2-sel-wrap">
+                <select id="vid_caplang" aria-label="Default caption language"${st.default_captions ? "" : " disabled"}>${capLangOptions(st.default_cap_lang)}</select>
+                ${ic("caret")}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="vid-sec-lbl"><span>Custom Text Overrides</span><small>Optional · Off by default</small></div>
+    <div class="vid-card">
+      <div class="pc2-tgroup">
+        <label class="pc2-trow">
+          <span class="pc2-tic">${ic("bolt")}</span>
+          <span class="pc2-ttx"><b>Big text on every clip</b><span>Burn a fixed headline across clips</span></span>
+          <span class="pc2-sw"><input type="checkbox" id="vid_hook_on" ${st.default_hook_enabled ? "checked" : ""}><i></i></span>
+        </label>
+        <div class="pc2-sub-collapse${st.default_hook_enabled ? "" : " is-closed"}" id="vid_hook_wrap" aria-hidden="${!st.default_hook_enabled}">
+          <div class="pc2-sub-inner">
+            <div class="vid-sub-full">
+              <div class="vid-field-head">
+                <label class="pc2-sub-lbl" for="vid_hook_text">Headline text</label>
+                <span class="vid-char-count${hookLen >= 50 ? " is-near" : ""}" id="vid_hook_count">${hookLen} / 60</span>
+              </div>
+              <input type="text" class="vid-input" id="vid_hook_text" maxlength="60" value="${esc(st.default_hook_text)}" placeholder="e.g. Wait for the ending…"${st.default_hook_enabled ? "" : " disabled"}>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pc2-tgroup">
+        <label class="pc2-trow">
+          <span class="pc2-tic">${ic("list")}</span>
+          <span class="pc2-ttx"><b>Description on every clip</b><span>Attach a default caption/description</span></span>
+          <span class="pc2-sw"><input type="checkbox" id="vid_desc_on" ${st.default_desc_enabled ? "checked" : ""}><i></i></span>
+        </label>
+        <div class="pc2-sub-collapse${st.default_desc_enabled ? "" : " is-closed"}" id="vid_desc_wrap" aria-hidden="${!st.default_desc_enabled}">
+          <div class="pc2-sub-inner">
+            <div class="vid-sub-full">
+              <div class="vid-field-head">
+                <label class="pc2-sub-lbl" for="vid_desc_text">Default description</label>
+                <span class="vid-char-count${descLen >= 1800 ? " is-near" : ""}" id="vid_desc_count">${descLen} / 2000</span>
+              </div>
+              <textarea class="vid-textarea" id="vid_desc_text" maxlength="2000" placeholder="Add hashtags, links, or CTA to include on every clip…"${st.default_desc_enabled ? "" : " disabled"}>${esc(st.default_desc_text)}</textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    ${st.hasAutoClean ? `
+    <div class="vid-sec-lbl"><span>Downloads &amp; Storage</span><small>Optional</small></div>
+    <div class="vid-card">
+      <label class="pc2-trow">
+        <span class="pc2-tic">${ic("trash")}</span>
+        <span class="pc2-ttx"><b>Auto-clean source cache after upload</b><span>Free device storage once clips finish uploading</span></span>
+        <span class="pc2-sw"><input type="checkbox" id="vid_autoclean" ${st.auto_clean_source_cache ? "checked" : ""}><i></i></span>
+      </label>
+    </div>` : ""}
+
+    <div class="vid-reset-wrap">
+      <button type="button" class="vid-reset-btn" id="vid_reset_btn"${isDef ? " disabled" : ""}>
+        ${ic("refresh")}<span>Reset Video &amp; Downloads to defaults</span>
+      </button>
+    </div>`;
+}
+let _vidTextTimer = null;
+function syncVidResetBtn() {
+  const btn = $("#vid_reset_btn");
+  if (btn) btn.disabled = vidIsDefault(vidState());
+}
+async function patchVideoSettings(patch, silent = false) {
+  S.appSettings = {...(S.appSettings || {}), ...patch};
+  if ("default_clip_speed" in patch) saveUploadDefaults(undefined, undefined, undefined, patch.default_clip_speed);
+  if ("default_captions" in patch) saveUserPrefs({captions: patch.default_captions, translate_on: patch.default_captions, translate_captions: patch.default_captions});
+  if ("default_cap_lang" in patch) saveUserPrefs({cap_lang: patch.default_cap_lang});
+  syncVidResetBtn();
+  try {
+    const res = await send("/api/settings", patch, "PUT");
+    if (res && typeof res === "object") S.appSettings = {...S.appSettings, ...res};
+    if (!silent) toast("Saved", "ok");
+  } catch (er) {
+    toast(er.message || "Could not save settings", "bad");
+  }
+}
+document.addEventListener("click", e => {
+  if (S.view !== "settings" || S.stab !== "video") return;
+  const qBtn = e.target.closest?.("[data-vid-q]");
+  if (qBtn) {
+    const q = qBtn.dataset.vidQ;
+    $$("[data-vid-q]").forEach(b => b.setAttribute("aria-pressed", String(b === qBtn)));
+    patchVideoSettings({video_quality: q});
+    return;
+  }
+  const lBtn = e.target.closest?.("[data-vid-lang]");
+  if (lBtn) {
+    const lang = lBtn.dataset.vidLang;
+    $$("[data-vid-lang]").forEach(b => b.setAttribute("aria-pressed", String(b === lBtn)));
+    patchVideoSettings({default_lang: lang});
+    return;
+  }
+  const sBtn = e.target.closest?.("[data-vid-spd]");
+  if (sBtn) {
+    const act = sBtn.dataset.vidSpd;
+    const cur = vidState().default_clip_speed;
+    const next = act === "reset" ? 1.00 : clampClipSpeed(cur + Number(act));
+    const valEl = $("#vid_spd_val"); if (valEl) valEl.textContent = next.toFixed(2) + "×";
+    const mEl = $("#vid_spd_minus"); if (mEl) mEl.disabled = next <= 0.50;
+    const pEl = $("#vid_spd_plus"); if (pEl) pEl.disabled = next >= 2.00;
+    $$("[data-vid-spd-chip]").forEach(b => b.setAttribute("aria-pressed", String(Math.abs(Number(b.dataset.vidSpdChip) - next) < 0.001)));
+    patchVideoSettings({default_clip_speed: next});
+    return;
+  }
+  const scBtn = e.target.closest?.("[data-vid-spd-chip]");
+  if (scBtn) {
+    const next = clampClipSpeed(Number(scBtn.dataset.vidSpdChip));
+    const valEl = $("#vid_spd_val"); if (valEl) valEl.textContent = next.toFixed(2) + "×";
+    const mEl = $("#vid_spd_minus"); if (mEl) mEl.disabled = next <= 0.50;
+    const pEl = $("#vid_spd_plus"); if (pEl) pEl.disabled = next >= 2.00;
+    $$("[data-vid-spd-chip]").forEach(b => b.setAttribute("aria-pressed", String(b === scBtn)));
+    patchVideoSettings({default_clip_speed: next});
+    return;
+  }
+  if (e.target.closest?.("#vid_reset_btn")) {
+    const resetPatch = {...VID_DEFAULTS};
+    if (vidState().hasAutoClean) resetPatch.auto_clean_source_cache = false;
+    S.appSettings = {...(S.appSettings || {}), ...resetPatch};
+    saveUploadDefaults(undefined, undefined, undefined, VID_DEFAULTS.default_clip_speed);
+    saveUserPrefs({captions: VID_DEFAULTS.default_captions, translate_on: VID_DEFAULTS.default_captions, translate_captions: VID_DEFAULTS.default_captions, cap_lang: VID_DEFAULTS.default_cap_lang, clip_speed: VID_DEFAULTS.default_clip_speed});
+    const body = $("#setbody");
+    if (body) drawVideoSettings(body);
+    send("/api/settings", resetPatch, "PUT").then(res => {
+      if (res && typeof res === "object") S.appSettings = {...S.appSettings, ...res};
+      toast("Reset Video & Downloads to defaults", "ok");
+    }).catch(er => toast(er.message || "Could not reset settings", "bad"));
+  }
+});
+document.addEventListener("change", e => {
+  if (S.view !== "settings" || S.stab !== "video") return;
+  const t = e.target;
+  if (t.id === "vid_autocap") {
+    const on = t.checked;
+    const wrap = $("#vid_caplang_wrap");
+    if (wrap) { wrap.classList.toggle("is-closed", !on); wrap.setAttribute("aria-hidden", String(!on)); }
+    if ($("#vid_caplang")) $("#vid_caplang").disabled = !on;
+    patchVideoSettings({default_captions: on});
+  } else if (t.id === "vid_caplang") {
+    patchVideoSettings({default_cap_lang: t.value});
+  } else if (t.id === "vid_hook_on") {
+    const on = t.checked;
+    const wrap = $("#vid_hook_wrap");
+    if (wrap) { wrap.classList.toggle("is-closed", !on); wrap.setAttribute("aria-hidden", String(!on)); }
+    const inp = $("#vid_hook_text");
+    if (inp) { inp.disabled = !on; if (on) setTimeout(() => inp.focus(), 180); }
+    patchVideoSettings({default_hook_enabled: on});
+  } else if (t.id === "vid_desc_on") {
+    const on = t.checked;
+    const wrap = $("#vid_desc_wrap");
+    if (wrap) { wrap.classList.toggle("is-closed", !on); wrap.setAttribute("aria-hidden", String(!on)); }
+    const inp = $("#vid_desc_text");
+    if (inp) { inp.disabled = !on; if (on) setTimeout(() => inp.focus(), 180); }
+    patchVideoSettings({default_desc_enabled: on});
+  } else if (t.id === "vid_autoclean") {
+    patchVideoSettings({auto_clean_source_cache: t.checked});
+  }
+});
+document.addEventListener("input", e => {
+  if (S.view !== "settings" || S.stab !== "video") return;
+  const t = e.target;
+  if (t.id === "vid_hook_text" || t.id === "vid_desc_text") {
+    const isHook = t.id === "vid_hook_text";
+    const max = isHook ? 60 : 2000;
+    const val = t.value.slice(0, max);
+    const cnt = $(isHook ? "#vid_hook_count" : "#vid_desc_count");
+    if (cnt) {
+      cnt.textContent = `${val.length} / ${max}`;
+      cnt.classList.toggle("is-near", val.length >= (isHook ? 50 : 1800));
+    }
+    const key = isHook ? "default_hook_text" : "default_desc_text";
+    S.appSettings = {...(S.appSettings || {}), [key]: val};
+    syncVidResetBtn();
+    clearTimeout(_vidTextTimer);
+    _vidTextTimer = setTimeout(() => patchVideoSettings({[key]: val}, true), 450);
+  }
+});
 
 /* ============================================================ clip editor */
 function openClip(jid, cid) { D.jid = jid; D.cid = cid; D.sig = ""; D.subtab = "post"; D.stu = null; drawClipDlg(true); $("#clipdlg").showModal(); }
@@ -11858,16 +12254,7 @@ function syncCaptionStyle(toggle) {
 }
 document.addEventListener("change", async e => {
   const t = e.target;
-  if (t.id === "o_creator") {
-    const toggle = $("#o_captions"), c = S.creators.find(c => c.id === t.value);
-    if (toggle && !toggle.dataset.overridden) { toggle.checked = c?.captions !== false; syncCaptionStyle(toggle); }
-    const hk = $("#o_hook"); if (hk && !hk.dataset.typed) hk.value = c?.hook_text || "";      // the creator's own text, unless one was typed here
-    const ds = $("#o_desc"); if (ds && !ds.dataset.typed) ds.value = c?.description_text || "";
-    return;
-  }
-  if (t.id === "o_hook" || t.id === "o_desc") t.dataset.typed = "1";
   if (t.hasAttribute("data-caption-toggle")) {
-    if (t.id === "o_captions") t.dataset.overridden = "true";
     syncCaptionStyle(t);
   }
   if (t.id === "ai_provider") { if (S.ai && t.value !== S.ai.provider) { $("#ai_model").value = ""; $("#ai_base").value = ""; } return aiHints(); }
@@ -13162,6 +13549,7 @@ $("#main").addEventListener("scroll", () => {
 }, {passive: true});
 (async () => {
   try { S.status = await api("/api/status"); } catch {}
+  api("/api/settings").then(s => { if (s && typeof s === "object") S.appSettings = s; }).catch(() => {});
   const q = new URLSearchParams(location.search);
   if (q.get("connected") || q.get("connect_error")) {
     const ok = q.get("connected"), err = q.get("connect_error"), nm = q.get("name");

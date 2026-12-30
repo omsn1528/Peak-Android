@@ -714,8 +714,8 @@ def remove(pid: str):
 def delete(pid: str, force: bool = False) -> dict:
     """Safely delete a post entry locally (never deletes live videos on YouTube/IG/etc.).
 
-    - posted / published / cancelled / failed: allowed directly.
-    - scheduled / uploaded_*: raises PostConflict (409) unless force=True.
+    - posted / published / cancelled / uploaded_private / uploaded_unlisted / failed: allowed directly.
+    - scheduled / uploaded_scheduled: raises PostConflict (409) unless force=True.
     - posting / processing: always raises PostConflict (409).
     """
     _ensure_loaded()
@@ -726,7 +726,7 @@ def delete(pid: str, force: bool = False) -> dict:
         st = str(p.get("status") or "")
         if st in ("posting", "processing"):
             raise PostConflict("This post is currently uploading or processing. Wait until it finishes before removing it.")
-        if st == "scheduled" or st.startswith("uploaded_"):
+        if st in ("scheduled", "uploaded_scheduled"):
             if not force:
                 label = st.replace("_", " ")
                 raise PostConflict(
@@ -753,7 +753,7 @@ def delete(pid: str, force: bool = False) -> dict:
 
 
 def clear_history() -> dict:
-    """Bulk-clear posted/published/cancelled history only (preserves scheduled/posting/failed/uploaded_*)."""
+    """Bulk-clear posted/published/cancelled/uploaded_private/uploaded_unlisted history only (preserves scheduled/posting/processing/failed/uploaded_scheduled)."""
     _ensure_loaded()
     removed = []
     with _lock:

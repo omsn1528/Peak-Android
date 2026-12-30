@@ -3,6 +3,7 @@ import base64
 import hashlib
 import hmac
 import json
+import math
 import os
 import re
 import secrets
@@ -49,6 +50,8 @@ MAX_DAILY_SLOTS = 12
 SLOT_FULL_MSG = "Your schedule is full right now. Remove or pause a slot before adding another."
 AUTO_SLOT_GAP_CHOICES = (30, 60, 120, 180)
 RANDOM_RANGE_CHOICES = (0, 1, 2, 3, 5)
+VIDEO_QUALITY_CHOICES = (480, 720, 1080)
+DEFAULT_LANG_CHOICES = ("auto", "en", "hi")
 DEFAULT_SLOTS = [
     {"id": "slot_0900", "time": "09:00", "enabled": True},
 ]
@@ -88,6 +91,15 @@ SETTING_DEFAULTS = {
     "auto_slot_autofill": False,
     "random_schedule": False,
     "random_range": 3,
+    "video_quality": 720,
+    "default_lang": "auto",
+    "default_clip_speed": 1.0,
+    "default_captions": True,
+    "default_cap_lang": "rom",
+    "default_hook_enabled": False,
+    "default_hook_text": "",
+    "default_desc_enabled": False,
+    "default_desc_text": "",
 }
 
 
@@ -1390,12 +1402,54 @@ def settings() -> dict:
 def save_settings(patch: dict) -> dict:
     with _lock:
         s = settings()
-        for k in ("tour_done", "paused", "rated", "os_seen", "auto_slots_paused", "auto_slot_autofill", "random_schedule"):
+        for k in ("tour_done", "paused", "rated", "os_seen", "auto_slots_paused", "auto_slot_autofill", "random_schedule",
+                  "default_captions", "default_hook_enabled", "default_desc_enabled"):
             if k in patch:
                 s[k] = bool(patch[k])
         for k in ("discord_webhook", "telegram_token", "telegram_chat", "last_digest"):
             if k in patch and isinstance(patch[k], str):
                 s[k] = patch[k].strip()[:300]
+        if "video_quality" in patch:
+            if isinstance(patch["video_quality"], bool):
+                raise ValueError("Video quality must be 480, 720, or 1080.")
+            try:
+                vq = int(patch["video_quality"])
+            except (TypeError, ValueError):
+                raise ValueError("Video quality must be 480, 720, or 1080.")
+            if vq not in VIDEO_QUALITY_CHOICES:
+                raise ValueError("Video quality must be 480, 720, or 1080.")
+            s["video_quality"] = vq
+        if "default_lang" in patch:
+            raw_lang = patch["default_lang"]
+            if not isinstance(raw_lang, str):
+                raise ValueError("Default language must be auto, en, or hi.")
+            dl = raw_lang.strip().lower()
+            if dl not in DEFAULT_LANG_CHOICES:
+                raise ValueError("Default language must be auto, en, or hi.")
+            s["default_lang"] = dl
+        if "default_clip_speed" in patch:
+            raw_spd = patch["default_clip_speed"]
+            if isinstance(raw_spd, bool):
+                raise ValueError("Default clip speed must be a number.")
+            try:
+                spd = float(raw_spd)
+            except (OverflowError, TypeError, ValueError):
+                raise ValueError("Default clip speed must be a number.")
+            if not math.isfinite(spd):
+                raise ValueError("Default clip speed must be a number.")
+            s["default_clip_speed"] = round(max(0.5, min(2.0, spd)), 2)
+        if "default_cap_lang" in patch:
+            from . import brain
+            raw_cl = patch["default_cap_lang"]
+            if not isinstance(raw_cl, str) or raw_cl.strip() not in brain.CAP_LANGS:
+                raise ValueError("Unsupported default caption language.")
+            s["default_cap_lang"] = raw_cl.strip()
+        if "default_hook_text" in patch:
+            from . import creators
+            s["default_hook_text"] = creators.clean_hook(patch["default_hook_text"])
+        if "default_desc_text" in patch:
+            from . import creators
+            s["default_desc_text"] = creators.clean_description(patch["default_desc_text"])
         if "digest_hour" in patch:
             try:
                 s["digest_hour"] = max(0, min(23, int(patch["digest_hour"])))

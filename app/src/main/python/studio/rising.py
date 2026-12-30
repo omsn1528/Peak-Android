@@ -79,8 +79,9 @@ def mine(clipped=()) -> dict:
             if now - v["published"] > DAYS * 86400:
                 continue
             pace = round(v["per_hour"] / usual, 1) if usual else 0
-            videos.append({**v, "creator": c["id"], "name": c["name"], "pace": pace, "rising": pace >= HOT,
-                           "clipped": v["id"] in clipped, "thumb": discover.pic(f"https://i.ytimg.com/vi/{v['id']}/mqdefault.jpg", 640)})
+            thumb_url = f"https://i.ytimg.com/vi/{v['id']}/mqdefault.jpg"
+            videos.append({**v, "video_id": v["id"], "creator": c["id"], "name": c["name"], "pace": pace, "rising": pace >= HOT,
+                           "clipped": v["id"] in clipped, "thumb": discover.pic(thumb_url, 640) or thumb_url})
     videos.sort(key=lambda v: -v["per_hour"])
     return {"videos": videos, "channels": len(cs), "failed": failed,
             "without": [c["name"] for c in creators.all_creators() if not (c.get("channels") or {}).get("youtube")]}
