@@ -1651,7 +1651,7 @@ dialog[open]{animation:fadein .16s ease}
 .sch-filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .sch-filters select{width:auto;height:38px;border-radius:var(--r-sm);border:1px solid var(--line-2);background:#fff;color:var(--dim);font-size:13px;font-weight:500;padding:0 10px;cursor:pointer;transition:border-color .15s ease,color .15s ease}
 .sch-filters select:hover{border-color:#D4CAC3;color:var(--text)}
-.sch-seg{background:var(--muted)}.sch-seg button{flex-direction:row;padding:6px 14px}
+.sch-seg{background:var(--muted)}.sch-seg > button:not(.sch-seg-btn){flex-direction:row;padding:6px 14px}
 .sch-note{display:flex;align-items:center;gap:10px;background:var(--brand-soft);color:var(--brand-deep);border-radius:var(--r-sm);padding:10px 14px;font-size:13px;font-weight:500;margin-bottom:14px}
 .sch-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
 .sch-day{background:var(--muted);border-radius:var(--r);padding:8px;min-height:260px;display:flex;flex-direction:column;gap:8px;border:2px solid transparent;transition:border-color .15s ease,background-color .15s ease}
@@ -3066,31 +3066,53 @@ textarea.cpg-in{height:auto;padding:8px 12px;resize:vertical}.cpg-in:focus{borde
 .job.job-offscreen{contain:strict;overflow:hidden}
 .clip{contain:layout style paint}
 @media (prefers-reduced-motion:reduce){.making{animation:none}}
-.sch-pills{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.sch-pill{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--dim);font-size:12.5px;font-weight:600;cursor:pointer;transition:background-color .15s ease,border-color .15s ease,color .15s ease}
-.sch-pill:hover{border-color:var(--line-2);color:var(--brand-ink)}
-.sch-pill.on{background:var(--brand-ink);border-color:var(--brand-ink);color:#fff}
-.sch-pill .cnt{font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--muted);color:var(--dim)}
-.sch-pill.on .cnt{background:rgba(255,255,255,.18);color:#fff}
-.sch-card{position:relative;padding:12px 12px 10px 14px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-left:4px solid var(--line);border-radius:12px;background:#fff}
-.sch-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
-.sch-card-id{display:flex;align-items:flex-start;gap:9px;min-width:0;flex:1}
-.sch-card-titles{min-width:0;flex:1}
-.sch-card-titles b{font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--brand-ink)}
-.sch-card-sub{margin-top:2px;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sch-card-banner{padding:6px 10px;border-radius:8px;font-size:12px;display:flex;flex-direction:column;gap:3px}
-.sch-card-banner-row{display:flex;align-items:center;gap:6px;font-weight:600}
-.sch-card-err{color:var(--bad);word-break:break-word;font-weight:400;font-size:11.5px}
-.sch-card-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:2px}
-.sch-card-meta{font-size:11px;color:var(--dim);opacity:.85;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
-.sch-card-acts{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.sch-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.sch-head-titles{min-width:0}
+.sch-head-titles h2{margin:0;font-size:17px;font-weight:700;letter-spacing:-.015em;color:var(--brand-ink)}
+.sch-head-sub{margin:3px 0 0;font-size:12px;color:var(--dim);font-weight:500}
+.sch-head-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sch-sort{height:32px!important;width:auto!important;padding:0 10px!important;border-radius:999px!important;border:1px solid var(--line-2)!important;background:var(--bg)!important;color:var(--text);font-size:12.5px;font-weight:600;cursor:pointer}
+.sch-seg{display:inline-flex;align-items:center;gap:3px;padding:3px;border-radius:11px;background:var(--muted);border:1px solid var(--line);margin-bottom:14px;flex-wrap:wrap;max-width:100%}
+.sch-seg-btn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:8px;border:0;background:transparent;color:var(--dim);font-size:12.5px;font-weight:600;cursor:pointer;transition:background-color .15s ease,color .15s ease,box-shadow .15s ease}
+.sch-seg-btn:hover{color:var(--brand-ink)}
+.sch-seg-btn.on{background:var(--bg);color:var(--brand-ink);box-shadow:0 1px 3px rgba(33,24,19,.08)}
+.sch-seg-btn .cnt{font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(33,24,19,.07);color:var(--dim)}
+.sch-seg-btn.on .cnt{background:var(--brand-soft);color:var(--brand-deep)}
+.sch-list{display:flex;flex-direction:column;gap:10px}
+.sch-post{position:relative;padding:14px 16px;display:flex;flex-direction:column;align-items:stretch;gap:10px;border:1px solid var(--line);border-left:4px solid var(--line);border-radius:14px;background:var(--bg);cursor:default;transition:border-color .15s ease,box-shadow .15s ease}
+.sch-post:hover{border-color:var(--line-2);background:var(--bg);box-shadow:0 4px 14px rgba(33,24,19,.05)}
+.sch-post-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sch-post-who{display:flex;align-items:center;gap:9px;min-width:0;flex:1}
+.sch-post-meta-top{min-width:0;display:flex;flex-direction:column;gap:1px}
+.sch-post-acc{font-size:12.5px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sch-post-when{font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sch-post-right{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.sch-post-body{display:flex;flex-direction:column;gap:6px;min-width:0}
+.sch-post-title{font-size:14.5px;font-weight:600;line-height:1.35;letter-spacing:-.01em;color:var(--brand-ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sch-post-note{display:flex;align-items:center;gap:7px;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:500;line-height:1.35;background:var(--muted);color:var(--dim)}
+.sch-post-note.ok{background:var(--good-soft);color:var(--good)}
+.sch-post-note.bad{background:var(--bad-soft);color:var(--bad)}
+.sch-post-note.run{background:rgba(217,119,6,.10);color:#b45309}
+.sch-post-note.wait{background:rgba(37,99,235,.08);color:#1d4ed8}
+.sch-post-err{font-size:11.5px;color:var(--bad);word-break:break-word;padding-left:2px}
+.sch-post-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--line)}
+.sch-meta-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0;flex:1}
+.sch-chip{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;background:var(--muted);border:1px solid var(--line);font-size:11px;font-weight:600;color:var(--dim);white-space:nowrap}
+.sch-chip.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:500;font-size:10.5px;color:var(--faint)}
+.sch-open-btn{border-radius:999px!important;height:30px!important;padding:0 12px!important;font-size:12px!important}
 .sch-menu-wrap{position:relative}
-.sch-menu{position:absolute;right:0;top:calc(100% + 4px);min-width:168px;background:#fff;border:1px solid var(--line-2);border-radius:10px;padding:4px;box-shadow:0 10px 28px rgba(0,0,0,.12);z-index:30;display:flex;flex-direction:column;gap:2px}
+.sch-menu{position:absolute;right:0;top:calc(100% + 4px);min-width:172px;background:var(--bg);border:1px solid var(--line-2);border-radius:11px;padding:4px;box-shadow:0 10px 28px rgba(0,0,0,.14);z-index:30;display:flex;flex-direction:column;gap:2px}
 .sch-menu[hidden]{display:none}
 .sch-menu-item{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;border:0;border-radius:7px;background:none;color:var(--brand-ink);font-size:12.5px;font-weight:600;text-align:left;cursor:pointer;text-decoration:none}
 .sch-menu-item:hover{background:var(--muted)}
 .sch-menu-item.danger{color:var(--bad)}
 .sch-menu-item svg{width:14px;height:14px;flex:none}
+.stor-restart-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:var(--good-soft);color:var(--good);font-size:12.5px;font-weight:600}
+@media (max-width:560px){
+  .sch-post{padding:12px 13px}
+  .sch-head{gap:10px}
+  .sch-head-acts{width:100%;justify-content:space-between}
+}
 </style>
 </head>
 <body>
@@ -3219,6 +3241,7 @@ function put(el, html) { if (el && cache.get(el) !== html) { cache.set(el, html)
 function ask(title, text, okLabel = "Confirm", danger = false) {
   return new Promise(res => {
     const d = $("#formdlg");
+    if (d.open) d.close();
     d.innerHTML = `<form method="dialog" class="dlg"><h2>${esc(title)}</h2><p class="help">${esc(text)}</p>
       <div class="dlg-foot"><button class="btn" value="no">Cancel</button><button class="btn ${danger ? "danger" : "primary"}" value="yes" autofocus>${esc(okLabel)}</button></div></form>`;
     d.onclose = () => res(d.returnValue === "yes"); d.returnValue = "no"; d.showModal();
@@ -3230,6 +3253,7 @@ function ask(title, text, okLabel = "Confirm", danger = false) {
 function askOpts(title, text, {ok = "Confirm", danger = false, checks = [], radios = null, warn = ""} = {}) {
   return new Promise(res => {
     const d = $("#formdlg");
+    if (d.open) d.close();
     d.innerHTML = `<form method="dialog" class="dlg ao"><h2>${esc(title)}</h2>${text ? `<p class="help">${esc(text)}</p>` : ""}
       ${radios ? `<div class="ao-opts">${radios.items.map(x => `<label class="ao-opt"><input type="radio" name="ao_r" value="${esc(x.v)}"${x.v === radios.value ? " checked" : ""}><span><b>${esc(x.label)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span></label>`).join("")}</div>` : ""}
       ${checks.length ? `<div class="ao-opts">${checks.map(x => `<label class="ao-opt ao-ck"><input type="checkbox" data-ao="${esc(x.k)}"${x.checked ? " checked" : ""}><span><b>${esc(x.label)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span></label>`).join("")}</div>` : ""}
@@ -7058,16 +7082,17 @@ function drawSchedule() {
     const isBad = p.status === "failed";
     const isOff = p.status === "cancelled";
     const stCls = isOk ? "ok" : isBad ? "bad" : isOff ? "" : "warn";
-    const accent = isOk ? "#16a34a" : isBad ? "#dc2626" : isOff ? "var(--line)" : isRun ? "#d97706" : "#2563eb";
+    const accent = isOk ? "#16a34a" : isBad ? "#dc2626" : isOff ? "var(--line-2)" : isRun ? "#d97706" : "#2563eb";
     const stLabel = ({posting: "Posting…", processing: "Processing…", scheduled: "Scheduled", uploaded_scheduled: "Uploaded · Scheduled", uploaded_private: "Uploaded · Private", uploaded_unlisted: "Uploaded · Unlisted", posted: "Posted", published: "Published", failed: "Failed", cancelled: "Cancelled"})[p.status] || p.status;
     const viaLabel = p.via === "zernio" ? "Zernio" : "Direct";
     const platLabel = ({youtube: "YouTube", instagram: "Instagram", tiktok: "TikTok", twitter: "X", linkedin: "LinkedIn", threads: "Threads"})[p.platform] || (p.platform || "YouTube");
+    const visLabel = p.visibility ? p.visibility.charAt(0).toUpperCase() + p.visibility.slice(1) : "";
     const tries = Number(p.tries || 0);
     const fmtT = ts => ts ? new Date(ts * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}) : "";
     const evTime = fmtT(p.last_event_at);
     const overdue = p.status === "scheduled" && p.due_at && (Date.now() / 1000 - p.due_at > 30);
-    const bannerBg = isOk ? "rgba(22,163,74,.10)" : isBad ? "rgba(220,38,38,.10)" : isOff ? "rgba(128,128,128,.08)" : isRun ? "rgba(217,119,6,.10)" : "rgba(37,99,235,.08)";
-    const bannerText = p.last_event
+    const noteCls = isOk ? "ok" : isBad ? "bad" : isOff ? "" : isRun ? "run" : "wait";
+    const noteText = p.last_event
       ? p.last_event
       : isOk ? `Upload succeeded${p.posted_at ? ` at ${fmtT(p.posted_at)}` : ""}`
       : isBad ? "Upload failed"
@@ -7075,16 +7100,20 @@ function drawSchedule() {
       : isRun ? "Uploading in background…"
       : overdue ? "Due now — waiting for uploader"
       : `Scheduled for ${when}`;
-    const meta = [
-      `${platLabel} · ${viaLabel}`,
-      p.visibility ? p.visibility : "",
-      `Tries: ${tries}/3`,
-      evTime ? `Updated ${evTime}` : "",
-    ].filter(Boolean).join(" · ");
+    const chips = [
+      `<span class="sch-chip">${esc(platLabel)}</span>`,
+      `<span class="sch-chip">${esc(viaLabel)}</span>`,
+      visLabel ? `<span class="sch-chip">${esc(visLabel)}</span>` : "",
+      `<span class="sch-chip">Tries ${tries}/3</span>`,
+      evTime ? `<span class="sch-chip">Updated ${esc(evTime)}</span>` : "",
+      p.id ? `<span class="sch-chip mono" title="${esc(p.id)}">ID: ${esc(String(p.id).slice(0, 8))}</span>` : "",
+    ].filter(Boolean).join("");
     const hasLocalClip = !!(p.job && p.clip && jobOf(p.job)?.clips?.some(c => c.id === p.clip));
-    const openBtn = hasLocalClip
-      ? `<button type="button" class="btn sm ghost" data-act="openclip" data-j="${esc(p.job)}" data-c="${esc(p.clip)}">${ic("play")}Open</button>`
-      : p.url ? `<a class="btn sm ghost" href="${esc(p.url)}" target="_blank" rel="noopener">${ic("upright")}Open</a>` : "";
+    const openBtn = p.url
+      ? `<a class="btn sm primary sch-open-btn" href="${esc(p.url)}" target="_blank" rel="noopener">${ic("upright")}Open Short</a>`
+      : hasLocalClip
+        ? `<button type="button" class="btn sm primary sch-open-btn" data-act="openclip" data-j="${esc(p.job)}" data-c="${esc(p.clip)}">${ic("play")}Open</button>`
+        : "";
     const menuItems = [
       p.status === "scheduled" ? `<button type="button" class="sch-menu-item" data-act="pnow" data-id="${esc(p.id)}">${ic("send")}Post now</button>` : "",
       p.status === "scheduled" ? `<button type="button" class="sch-menu-item" data-act="pmove" data-id="${esc(p.id)}">${ic("clock")}Change time</button>` : "",
@@ -7093,29 +7122,30 @@ function drawSchedule() {
       p.url ? `<a class="sch-menu-item" href="${esc(p.url)}" target="_blank" rel="noopener">${ic("upright")}Open on ${esc(platLabel)}</a>` : "",
       hasLocalClip ? `<button type="button" class="sch-menu-item" data-act="openclip" data-j="${esc(p.job)}" data-c="${esc(p.clip)}">${ic("film")}View clip</button>` : "",
     ].filter(Boolean).join("");
-    return `<article class="sch-card" style="border-left-color:${accent}">
-      <div class="sch-card-head">
-        <div class="sch-card-id">
-          ${schPlat(p.platform)}
-          <div class="sch-card-titles">
-            <b>${esc(p.title || "Untitled Short")}</b>
-            <div class="sch-card-sub">${esc(p.account_name || platLabel)} · ${esc(when)}</div>
+    return `<article class="sch-post" style="border-left-color:${accent}">
+      <div class="sch-post-top">
+        <div class="sch-post-who">
+          ${schPlat(p.platform, true)}
+          <div class="sch-post-meta-top">
+            <span class="sch-post-acc">${esc(p.account_name || platLabel)}</span>
+            <span class="sch-post-when">${esc(when)}</span>
           </div>
         </div>
-        <span class="pill ${stCls}" style="font-size:11px;flex-shrink:0">${isRun ? `<i class="cw-spin" style="margin-right:4px"></i>` : ""}${esc(stLabel)}</span>
-      </div>
-      <div class="sch-card-banner" style="background:${bannerBg}">
-        <div class="sch-card-banner-row" style="color:${isBad ? "var(--bad)" : isOk ? "#15803d" : "inherit"}">
-          ${isRun ? `<i class="cw-spin"></i>` : ""}<span>${esc(bannerText)}</span>
-        </div>
-        ${p.error ? `<div class="sch-card-err">${esc(p.error)}</div>` : ""}
-      </div>
-      <div class="sch-card-foot">
-        <span class="sch-card-meta" title="${esc(meta)}">${esc(meta)}</span>
-        <div class="sch-card-acts">
-          ${openBtn}
+        <div class="sch-post-right">
+          <span class="pill ${stCls}" style="font-size:11px">${isRun ? `<i class="cw-spin" style="margin-right:4px"></i>` : ""}${esc(stLabel)}</span>
           ${menuItems ? `<div class="sch-menu-wrap"><button type="button" class="btn sm icon ghost" data-act="schmenu" aria-label="More actions" aria-expanded="false">${kebabSvg}</button><div class="sch-menu" hidden>${menuItems}</div></div>` : ""}
         </div>
+      </div>
+      <div class="sch-post-body">
+        <div class="sch-post-title">${esc(p.title || "Untitled Short")}</div>
+        <div class="sch-post-note ${noteCls}">
+          ${isRun ? `<i class="cw-spin"></i>` : ""}<span>${esc(noteText)}</span>
+        </div>
+        ${p.error ? `<div class="sch-post-err">${esc(p.error)}</div>` : ""}
+      </div>
+      <div class="sch-post-foot">
+        <div class="sch-meta-row">${chips}</div>
+        ${openBtn}
       </div>
     </article>`;
   }).join("");
@@ -7123,15 +7153,22 @@ function drawSchedule() {
   if (hasActive || all.some(p => p.status === "scheduled" && p.due_at && (Date.now() / 1000 - p.due_at > -15))) {
     S.schFast = setTimeout(() => S.view === "schedule" && !document.hidden && loadSchedule(), 4000);
   }
+  const subParts = [`${cntAll} ${cntAll === 1 ? "post" : "posts"}`];
+  if (cntSched) subParts.push(`${cntSched} scheduled`);
+  if (cntPosted) subParts.push(`${cntPosted} posted`);
+  if (cntFail) subParts.push(`${cntFail} failed`);
 
   put(box, `<div class="sch-wrap" style="display:flex;flex-direction:column;gap:16px">
     ${ytAcc ? "" : `<div class="note" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><span><b>YouTube not connected yet.</b> Connect your channel to auto-upload into slots.</span><button type="button" class="btn sm primary" data-act="go" data-v="settings" data-t="apps">${ic("plug")}Connect YouTube</button></div>`}
-    <section class="card" style="padding:16px">
-      <div class="sch-toolbar" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
-        <h2 style="margin:0;font-size:16px">Platform Schedule</h2>
-        <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+    <section class="card" style="padding:18px">
+      <div class="sch-head">
+        <div class="sch-head-titles">
+          <h2>Platform Schedule</h2>
+          <p class="sch-head-sub">${esc(subParts.join(" · "))}</p>
+        </div>
+        <div class="sch-head-acts">
           ${hasUnscheduled ? `<button type="button" class="btn sm primary" data-act="schquickadd">${ic("plus")}Schedule</button>` : ""}
-          <select id="sch_sort" aria-label="Sort by">
+          <select id="sch_sort" class="sch-sort" aria-label="Sort by">
             <option value="due_asc" ${st.sort === "due_asc" ? "selected" : ""}>Slot time ↑</option>
             <option value="due_desc" ${st.sort === "due_desc" ? "selected" : ""}>Slot time ↓</option>
             <option value="created_desc" ${st.sort === "created_desc" ? "selected" : ""}>Newest added</option>
@@ -7139,13 +7176,13 @@ function drawSchedule() {
           </select>
         </div>
       </div>
-      <div class="sch-pills" style="margin-bottom:12px" role="tablist" aria-label="Schedule status filter">
-        <button type="button" class="sch-pill${st.status === "all" ? " on" : ""}" data-act="schpill" data-st="all">All <span class="cnt">${cntAll}</span></button>
-        <button type="button" class="sch-pill${st.status === "scheduled" ? " on" : ""}" data-act="schpill" data-st="scheduled">Scheduled <span class="cnt">${cntSched}</span></button>
-        <button type="button" class="sch-pill${st.status === "posted" ? " on" : ""}" data-act="schpill" data-st="posted">Posted <span class="cnt">${cntPosted}</span></button>
-        ${cntFail > 0 ? `<button type="button" class="sch-pill${st.status === "failed" ? " on" : ""}" data-act="schpill" data-st="failed">Failed <span class="cnt">${cntFail}</span></button>` : ""}
+      <div class="sch-seg" role="tablist" aria-label="Schedule status filter">
+        <button type="button" class="sch-seg-btn${st.status === "all" ? " on" : ""}" data-act="schpill" data-st="all">All <span class="cnt">${cntAll}</span></button>
+        <button type="button" class="sch-seg-btn${st.status === "scheduled" ? " on" : ""}" data-act="schpill" data-st="scheduled">Scheduled <span class="cnt">${cntSched}</span></button>
+        <button type="button" class="sch-seg-btn${st.status === "posted" ? " on" : ""}" data-act="schpill" data-st="posted">Posted <span class="cnt">${cntPosted}</span></button>
+        ${cntFail > 0 ? `<button type="button" class="sch-seg-btn${st.status === "failed" ? " on" : ""}" data-act="schpill" data-st="failed">Failed <span class="cnt">${cntFail}</span></button>` : ""}
       </div>
-      ${postRows || `<div class="empty"><b>${st.status === "all" ? "No scheduled Shorts yet" : `No ${esc(st.status)} posts`}</b>${hasUnscheduled ? `Tap <b>+ Schedule</b> above to queue a clip, or turn on <b>Auto-schedule</b> when making clips.` : `Turn on <b>Auto-schedule</b> when making clips, or open any clip and tap YouTube.`}</div>`}
+      ${postRows ? `<div class="sch-list">${postRows}</div>` : `<div class="empty"><b>${st.status === "all" ? "No scheduled Shorts yet" : `No ${esc(st.status)} posts`}</b>${hasUnscheduled ? `Tap <b>+ Schedule</b> above to queue a clip, or turn on <b>Auto-schedule</b> when making clips.` : `Turn on <b>Auto-schedule</b> when making clips, or open any clip and tap YouTube.`}</div>`}
       ${pages > 1 ? `<div class="row" style="justify-content:space-between;align-items:center;margin-top:12px">
         <button type="button" class="btn sm ghost" data-act="schpage" data-p="${Math.max(1, page - 1)}" ${page <= 1 ? "disabled" : ""}>Prev</button>
         <span class="sub">Page ${page} of ${pages}</span>
@@ -8315,7 +8352,7 @@ async function drawSettings(opts) {
           </div>
           <div class="ai-state" style="margin-top:14px;margin-bottom:0">${k.ready ? `<span class="pill ok">${ic("check")}AI is ready to use!</span><span class="sub">${esc(k.label)} · ${esc(k.models[0] || "")}</span>` : `<span class="pill warn">Not set up</span><span class="sub">Choose a provider, paste your key, and tap Save.</span>`}</div>
         </section>
-        <section class="set-sec"><h2>Caption Key (Groq Whisper)</h2>
+        <section class="set-sec"><h2>Caption Key (Groq Whisper) — Recommended for caption accuracy</h2>
           <p class="help">Optional free key from <b>console.groq.com</b> for true word-level acoustic timestamps (~30–80 ms accuracy, 1–2s per clip) while keeping Gemini as your main AI. Falls back to Gemini automatically if rate-limited.</p>
           <ol class="help" style="margin:6px 0 12px;padding-left:18px;display:grid;gap:4px">
             <li>Tap <b>Get Free Groq Key</b> below and sign in at <code>console.groq.com</code>.</li>
@@ -8394,6 +8431,7 @@ async function drawSettings(opts) {
           <p class="sub" style="margin-top:10px">${s.keep_hours ? "Each video's timeline shows how long its full video has left." : "Nothing is deleted unless you choose a time."}</p></section>
         <section class="set-sec"><h2>Backup &amp; Restore</h2><p class="help">Export a portable <code>.zip</code> backup of your creators, settings, accounts, and workspace data — or restore one later.</p>
           <div class="stor-backup-card">
+            ${S.storRestored ? `<div class="stor-restart-bar"><span>${esc(S.storRestored)}</span><button type="button" class="btn sm primary" data-act="storrestart">${window.PeakExeAndroid?.restartApp ? "Restart PeakExe" : "Reload now"}</button></div>` : ""}
             <div class="stor-backup-acts">
               <button type="button" class="btn primary" id="stor_backup_btn" data-act="storbackup">${ic("down")}Export Backup (.zip)</button>
               <button type="button" class="btn" id="stor_restore_btn" data-act="storrestore">${ic("up")}Restore Backup (.zip)</button>
@@ -9043,8 +9081,11 @@ document.addEventListener("change", async e => {
       if (r.status === 401) { location.href = "/login"; return; }
       const out = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(out.detail || out.error || r.statusText || "Restore failed.");
+      if (btn) { btn.disabled = false; btn.removeAttribute("aria-busy"); btn.innerHTML = prevHtml; }
+      if (expBtn) expBtn.disabled = false;
       const canRestart = !!window.PeakExeAndroid?.restartApp;
       const msg = out.message || "Backup restored successfully.";
+      S.storRestored = msg;
       if (await ask(
         "Backup restored",
         canRestart ? `${msg} Restart PeakExe now so all restored settings take effect?` : `${msg} Reload the page now so all restored settings take effect?`,
@@ -9056,13 +9097,13 @@ document.addEventListener("change", async e => {
         return;
       }
       await tick().catch(() => {});
-      toast("Backup restored. Restart PeakExe to reload all cached settings.", "ok");
+      toast("Backup restored. Tap Restart PeakExe to apply all settings.", "ok");
       await drawSettings();
     } catch (er) {
       toast(er.message || "Could not restore backup.", "bad");
     } finally {
-      if (btn) { btn.disabled = false; btn.removeAttribute("aria-busy"); btn.innerHTML = prevHtml; }
-      if (expBtn) expBtn.disabled = false;
+      if (btn && btn.isConnected) { btn.disabled = false; btn.removeAttribute("aria-busy"); btn.innerHTML = prevHtml; }
+      if (expBtn && expBtn.isConnected) expBtn.disabled = false;
     }
     return;
   }
@@ -11873,6 +11914,11 @@ document.addEventListener("click", async e => {
       return;
     }
     if (a === "storrestore") { const inp = $("#stor_restore_inp"); if (inp && !b.disabled) inp.click(); return; }
+    if (a === "storrestart") {
+      if (window.PeakExeAndroid?.restartApp) window.PeakExeAndroid.restartApp();
+      else location.reload();
+      return;
+    }
     if (a === "appsetup") { S.setupOpen = d.p && S.setupOpen !== d.p ? d.p : ""; return drawSettings(); }
     if (a === "copytext") {
       if (window.PeakExeAndroid?.copyText) window.PeakExeAndroid.copyText(d.t);

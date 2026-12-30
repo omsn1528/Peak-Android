@@ -9,12 +9,14 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
 from . import config, load
 
 _used = {"at": 0.0, "bytes": 0}
+_restore_lock = threading.Lock()
 
 
 def _size(folder: Path) -> int:
@@ -217,12 +219,14 @@ def _is_safe_rel(rel: str) -> bool:
 
 def _validate_sqlite_file(path: Path) -> bool:
     import sqlite3
+    from urllib.parse import quote
     try:
         with path.open("rb") as f:
             header = f.read(16)
         if header != b"SQLite format 3\x00":
             return False
-        conn = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
+        uri = f"file:{quote(path.as_posix(), safe='/')}?mode=ro"
+        conn = sqlite3.connect(uri, uri=True, timeout=10)
         try:
             row = conn.execute("PRAGMA integrity_check").fetchone()
             return bool(row and str(row[0]).lower() == "ok")
@@ -230,6 +234,23 @@ def _validate_sqlite_file(path: Path) -> bool:
             conn.close()
     except Exception:
         return False
+
+
+def _snapshot_sqlite_to_file(src: Path, dst: Path) -> None:
+    """Take a consistent online SQLite snapshot (includes WAL pages) into dst."""
+    import sqlite3
+    from urllib.parse import quote
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    uri = f"file:{quote(src.as_posix(), safe='/')}?mode=ro"
+    sconn = sqlite3.connect(uri, uri=True, timeout=15)
+    try:
+        dconn = sqlite3.connect(str(dst), timeout=15)
+        try:
+            sconn.backup(dconn)
+        finally:
+            dconn.close()
+    finally:
+        sconn.close()
 
 
 def _is_temp_name(name: str) -> bool:
@@ -260,71 +281,93 @@ def _read_zip_member_to_file(zf, info, dest: Path, remaining: int) -> int:
 def make_backup_zip() -> tuple[bytes, str]:
     """Create an in-memory ZIP backup of config, DB, accounts, posts, creators, and profiles."""
     import io
+    import shutil
+    import tempfile
     import zipfile
     data_dir = config.DATA_DIR.resolve()
     buf = io.BytesIO()
     included: list[str] = []
     skipped_large: list[str] = []
     total_raw = 0
-    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        if data_dir.is_dir():
-            for p in sorted(data_dir.iterdir()):
-                try:
-                    if not p.is_file() or p.is_symlink() or _is_temp_name(p.name):
-                        continue
-                    rel = p.name
-                    if not _is_safe_rel(rel):
-                        continue
-                    sz = p.stat().st_size
-                    if sz > _MAX_BACKUP_BYTES or total_raw + sz > _MAX_BACKUP_BYTES:
-                        skipped_large.append(rel)
-                        continue
-                    zf.writestr(rel, p.read_bytes())
-                    included.append(rel)
-                    total_raw += sz
-                except OSError:
-                    continue
-        users_dir = data_dir / "users"
-        if users_dir.is_dir() and not users_dir.is_symlink():
-            for root, dirs, files in os.walk(users_dir):
-                dirs[:] = sorted(d for d in dirs if d not in _SKIP_DIRS and not d.startswith("."))
-                for fn in sorted(files):
-                    if _is_temp_name(fn):
-                        continue
-                    fp = Path(root) / fn
+    snap_dir: Path | None = None
+    try:
+        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            if data_dir.is_dir():
+                for p in sorted(data_dir.iterdir()):
                     try:
-                        if not fp.is_file() or fp.is_symlink():
+                        if not p.is_file() or p.is_symlink() or _is_temp_name(p.name):
                             continue
-                        rel = fp.resolve().relative_to(data_dir).as_posix()
+                        rel = p.name
                         if not _is_safe_rel(rel):
                             continue
-                        sz = fp.stat().st_size
+                        sz = p.stat().st_size
                         if sz > _MAX_BACKUP_BYTES or total_raw + sz > _MAX_BACKUP_BYTES:
                             skipped_large.append(rel)
                             continue
-                        zf.writestr(rel, fp.read_bytes())
+                        if p.suffix.lower() in _BACKUP_DB_EXTS:
+                            if snap_dir is None:
+                                snap_dir = Path(tempfile.mkdtemp(prefix="peakexe-bk-")).resolve()
+                            snap = snap_dir / p.name
+                            try:
+                                _snapshot_sqlite_to_file(p, snap)
+                                src_for_zip = snap
+                                sz = snap.stat().st_size
+                            except Exception:
+                                src_for_zip = p
+                            if sz > _MAX_BACKUP_BYTES or total_raw + sz > _MAX_BACKUP_BYTES:
+                                skipped_large.append(rel)
+                                continue
+                            zf.write(src_for_zip, arcname=rel)
+                        else:
+                            zf.write(p, arcname=rel)
                         included.append(rel)
                         total_raw += sz
-                    except (OSError, ValueError):
+                    except OSError:
                         continue
-        manifest = {
-            "app": "PeakExe",
-            "format": 1,
-            "version": str(getattr(config, "RELEASE", "") or ""),
-            "created_at": time.time(),
-            "file_count": len(included),
-            "files": included,
-        }
-        if skipped_large:
-            manifest["skipped_large"] = skipped_large
-        zf.writestr("_manifest.json", json.dumps(manifest, indent=1))
+            users_dir = data_dir / "users"
+            if users_dir.is_dir() and not users_dir.is_symlink():
+                for root, dirs, files in os.walk(users_dir):
+                    dirs[:] = sorted(d for d in dirs if d not in _SKIP_DIRS and not d.startswith("."))
+                    for fn in sorted(files):
+                        if _is_temp_name(fn):
+                            continue
+                        fp = Path(root) / fn
+                        try:
+                            if not fp.is_file() or fp.is_symlink():
+                                continue
+                            rel = fp.resolve().relative_to(data_dir).as_posix()
+                            if not _is_safe_rel(rel):
+                                continue
+                            sz = fp.stat().st_size
+                            if sz > _MAX_BACKUP_BYTES or total_raw + sz > _MAX_BACKUP_BYTES:
+                                skipped_large.append(rel)
+                                continue
+                            zf.write(fp, arcname=rel)
+                            included.append(rel)
+                            total_raw += sz
+                        except (OSError, ValueError):
+                            continue
+            manifest = {
+                "app": "PeakExe",
+                "format": 1,
+                "version": str(getattr(config, "RELEASE", "") or ""),
+                "created_at": time.time(),
+                "file_count": len(included),
+                "files": included,
+            }
+            if skipped_large:
+                manifest["skipped_large"] = skipped_large
+            zf.writestr("_manifest.json", json.dumps(manifest, indent=1))
+    finally:
+        if snap_dir is not None:
+            shutil.rmtree(snap_dir, ignore_errors=True)
     ts = time.strftime("%Y%m%d-%H%M%S", time.localtime())
     return buf.getvalue(), f"peakexe-backup-{ts}.zip"
 
 
 def _copy_file_atomic(src: Path, dst: Path) -> None:
     dst.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dst.with_name(dst.name + ".tmp")
+    tmp = dst.with_name(f"{dst.name}.{os.getpid()}.{threading.get_ident()}.tmp")
     try:
         with src.open("rb") as fsrc, tmp.open("wb") as fdst:
             while True:
@@ -332,6 +375,11 @@ def _copy_file_atomic(src: Path, dst: Path) -> None:
                 if not chunk:
                     break
                 fdst.write(chunk)
+            fdst.flush()
+            try:
+                os.fsync(fdst.fileno())
+            except OSError:
+                pass
         try:
             os.chmod(tmp, 0o600)
         except OSError:
@@ -489,70 +537,76 @@ def restore_backup_zip(raw_bytes: bytes) -> dict:
             backup_records.append((rel, target, bk_path, sidecar_backups))
 
         # Phase 3: Swap staged files into live location with automatic rollback on any failure.
-        db_files = [rel for rel, _ in staged if Path(rel).suffix.lower() in _BACKUP_DB_EXTS]
-        if db_files:
-            try:
-                from . import db as _db
-                _db.engine.dispose()
-            except Exception:
-                pass
-
-        applied: list[tuple[Path, Path | None, list[tuple[Path, Path]]]] = []
-        restored: list[str] = []
+        if not _restore_lock.acquire(timeout=10):
+            raise RuntimeError("Another restore is already in progress. Please wait a moment and try again.")
         try:
-            for (rel, staged_path), (_b_rel, target, bk_path, sidecar_backups) in zip(staged, backup_records):
-                applied.append((target, bk_path, sidecar_backups))
-                for sc_path, _bk_sc in sidecar_backups:
-                    sc_path.unlink(missing_ok=True)
-                _copy_file_atomic(staged_path, target)
-                restored.append(rel)
-        except Exception as swap_err:
-            # Roll back every touched file to its pre-restore state.
-            for target, bk_path, sidecar_backups in reversed(applied):
-                try:
-                    if bk_path is not None and bk_path.is_file():
-                        _copy_file_atomic(bk_path, target)
-                    else:
-                        target.unlink(missing_ok=True)
-                    for sc_path, bk_sc in sidecar_backups:
-                        if bk_sc.is_file():
-                            _copy_file_atomic(bk_sc, sc_path)
-                except OSError:
-                    pass
+            db_files = [rel for rel, _ in staged if Path(rel).suffix.lower() in _BACKUP_DB_EXTS]
             if db_files:
                 try:
                     from . import db as _db
                     _db.engine.dispose()
                 except Exception:
                     pass
-            raise RuntimeError(
-                f"Restore failed and previous data was rolled back: {swap_err}"
-            ) from swap_err
 
-        # Invalidate in-memory caches and re-run forward-safe DB schema init on restored SQLite files.
-        try:
-            config._kept.clear()
-        except Exception:
-            pass
-        try:
-            from . import creators as _creators
-            _creators._mem.clear()
-        except Exception:
-            pass
-        try:
-            from . import posting as _posting
-            with _posting._lock:
-                _posting._posts = []
-                _posting._loaded = False
-        except Exception:
-            pass
-        if db_files:
+            applied: list[tuple[Path, Path | None, list[tuple[Path, Path]]]] = []
+            restored: list[str] = []
             try:
-                from . import db as _db
-                _db.engine.dispose()
-                _db.init()
+                for (rel, staged_path), (_b_rel, target, bk_path, sidecar_backups) in zip(staged, backup_records):
+                    applied.append((target, bk_path, sidecar_backups))
+                    if target.suffix.lower() in _BACKUP_DB_EXTS:
+                        for sidecar in ("-wal", "-shm", "-journal"):
+                            target.with_name(target.name + sidecar).unlink(missing_ok=True)
+                    _copy_file_atomic(staged_path, target)
+                    restored.append(rel)
+            except Exception as swap_err:
+                # Roll back every touched file to its pre-restore state.
+                for target, bk_path, sidecar_backups in reversed(applied):
+                    try:
+                        if bk_path is not None and bk_path.is_file():
+                            _copy_file_atomic(bk_path, target)
+                        else:
+                            target.unlink(missing_ok=True)
+                        for sc_path, bk_sc in sidecar_backups:
+                            if bk_sc.is_file():
+                                _copy_file_atomic(bk_sc, sc_path)
+                    except OSError:
+                        pass
+                if db_files:
+                    try:
+                        from . import db as _db
+                        _db.engine.dispose()
+                    except Exception:
+                        pass
+                raise RuntimeError(
+                    f"Restore failed and previous data was rolled back: {swap_err}"
+                ) from swap_err
+
+            # Invalidate in-memory caches and re-run forward-safe DB schema init on restored SQLite files.
+            try:
+                config._kept.clear()
             except Exception:
                 pass
+            try:
+                from . import creators as _creators
+                _creators._mem.clear()
+            except Exception:
+                pass
+            try:
+                from . import posting as _posting
+                with _posting._lock:
+                    _posting._posts = []
+                    _posting._loaded = False
+            except Exception:
+                pass
+            if db_files:
+                try:
+                    from . import db as _db
+                    _db.engine.dispose()
+                    _db.init()
+                except Exception:
+                    pass
+        finally:
+            _restore_lock.release()
 
         return {
             "ok": True,

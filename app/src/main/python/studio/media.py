@@ -292,8 +292,13 @@ def clear_refusal():
 def site_allowed(url: str) -> bool:
     """Links are fetched by the server, so only known video sites are accepted (never arbitrary addresses)."""
     from urllib.parse import urlparse
+    if not isinstance(url, str):
+        return False
+    raw = url.strip()
+    if not raw:
+        return False
     try:
-        u = urlparse(url.strip())
+        u = urlparse(raw)
     except ValueError:
         return False
     host = (u.hostname or "").lower()

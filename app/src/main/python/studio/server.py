@@ -2014,15 +2014,20 @@ def my_photo(request: Request):
 
 @app.get("/api/channel-preview")
 def channel_preview(request: Request, url: str = ""):
-    url = url.strip()[:300]
-    if not url or not media.site_allowed(live.normalize(url)):
+    url = str(url or "").strip()[:300]
+    norm = ""
+    try:
+        norm = live.normalize(url) or ""
+    except Exception:
+        norm = url
+    if not url or not media.site_allowed(norm):
         raise HTTPException(400, "Paste a YouTube, Twitch or Kick channel link.")
     try:
         auth.throttle(f"chanprev:{_me(request).id}", 12, 60)
     except auth.AuthError:
         raise HTTPException(429, "Too many lookups at once. Wait a moment.")
     try:
-        return _lookup(profiles.preview, url)
+        return _lookup(profiles.preview, norm)
     except ValueError as e:
         raise HTTPException(422, str(e))
     except HTTPException:
@@ -3077,7 +3082,7 @@ async def storage_restore(request: Request):
     if len(raw) > storage._MAX_BACKUP_BYTES:
         raise HTTPException(413, "That backup file is too big. The limit is 50 MB.")
     try:
-        return storage.restore_backup_zip(raw)
+        return await run_in_threadpool(storage.restore_backup_zip, raw)
     except storage.BackupTooLargeError as e:
         raise HTTPException(413, str(e))
     except ValueError as e:
