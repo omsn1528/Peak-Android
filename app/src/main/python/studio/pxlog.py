@@ -10,6 +10,7 @@ Guarantees:
 """
 from __future__ import annotations
 
+import collections
 import datetime
 import io
 import json
@@ -66,8 +67,10 @@ _SENSITIVE_KEYS = ("key", "token", "secret", "password", "passwd", "cookie", "au
 
 _q: queue.Queue = queue.Queue(maxsize=MAX_QUEUE)
 _lock = threading.Lock()
+_db_lock = threading.Lock()
 _started = False
 _dedup: dict[tuple, float] = {}
+_mem_events: collections.deque = collections.deque(maxlen=500)
 _stats = {
     "enqueued": 0,
     "written": 0,
@@ -160,9 +163,96 @@ def _cleanup_conn(conn: sqlite3.Connection):
         pass
 
 
+def _open_conn(p: Path, timeout: float = 10.0) -> sqlite3.Connection:
+    conn = sqlite3.connect(str(p), timeout=timeout, check_same_thread=False)
+    conn.execute("PRAGMA busy_timeout=5000")
+    try:
+        conn.execute("PRAGMA journal_mode=WAL")
+    except Exception:
+        try:
+            conn.execute("PRAGMA journal_mode=DELETE")
+        except Exception:
+            pass
+    try:
+        conn.execute("PRAGMA synchronous=NORMAL")
+    except Exception:
+        pass
+    _ensure_schema(conn)
+    return conn
+
+
+def _row_to_event(row: tuple) -> dict:
+    try:
+        ctx = json.loads(row[14]) if row[14] else {}
+    except Exception:
+        ctx = {}
+    return {
+        "id": row[0],
+        "ts": row[1],
+        "level": row[2],
+        "feature": row[3],
+        "operation": row[4],
+        "status": row[5],
+        "correlation_id": row[6],
+        "job_id": row[7],
+        "stage": row[8],
+        "error_code": row[9],
+        "error_msg": row[10],
+        "duration_ms": row[11],
+        "api_provider": row[12],
+        "http_status": row[13],
+        "context": ctx,
+        "stack_trace": row[15],
+    }
+
+
+def _write_batch(batch: list[tuple]) -> bool:
+    if not batch:
+        return True
+    t0 = time.monotonic()
+    with _db_lock:
+        conn = None
+        try:
+            p = _db_path()
+            p.parent.mkdir(parents=True, exist_ok=True)
+            conn = _open_conn(p, timeout=10.0)
+            conn.executemany(
+                """INSERT OR REPLACE INTO events
+                   (id, ts, level, feature, operation, status, correlation_id, job_id,
+                    stage, error_code, error_msg, duration_ms, api_provider, http_status,
+                    context_json, stack_trace)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                batch,
+            )
+            conn.commit()
+            _stats["written"] += len(batch)
+            return True
+        except Exception:
+            _stats["write_failures"] += 1
+            return False
+        finally:
+            try:
+                if conn is not None:
+                    conn.close()
+            except Exception:
+                pass
+            _stats["last_flush_ms"] = round((time.monotonic() - t0) * 1000.0, 2)
+
+
+def flush(max_items: int = 200) -> int:
+    """Drain queued events to SQLite right away (safe to call from read/report paths)."""
+    batch = []
+    while len(batch) < max_items:
+        try:
+            batch.append(_q.get_nowait())
+        except queue.Empty:
+            break
+    if batch:
+        _write_batch(batch)
+    return len(batch)
+
+
 def _writer_loop():
-    config.DATA_DIR.mkdir(parents=True, exist_ok=True)
-    conn = None
     writes_since_clean = 0
     while True:
         try:
@@ -176,38 +266,23 @@ def _writer_loop():
                 batch.append(_q.get_nowait())
             except queue.Empty:
                 break
-        t0 = time.monotonic()
-        try:
-            if conn is None:
-                conn = sqlite3.connect(str(_db_path()), timeout=10.0, check_same_thread=False)
-                conn.execute("PRAGMA journal_mode=WAL")
-                conn.execute("PRAGMA synchronous=NORMAL")
-                _ensure_schema(conn)
-                _cleanup_conn(conn)
-            conn.executemany(
-                """INSERT OR REPLACE INTO events
-                   (id, ts, level, feature, operation, status, correlation_id, job_id,
-                    stage, error_code, error_msg, duration_ms, api_provider, http_status,
-                    context_json, stack_trace)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-                batch,
-            )
-            conn.commit()
-            _stats["written"] += len(batch)
+        if _write_batch(batch):
             writes_since_clean += len(batch)
             if writes_since_clean >= 250:
                 writes_since_clean = 0
-                _cleanup_conn(conn)
-        except Exception:
-            _stats["write_failures"] += 1
-            try:
-                if conn is not None:
-                    conn.close()
-            except Exception:
-                pass
-            conn = None
-        finally:
-            _stats["last_flush_ms"] = round((time.monotonic() - t0) * 1000.0, 2)
+                with _db_lock:
+                    conn = None
+                    try:
+                        conn = _open_conn(_db_path(), timeout=10.0)
+                        _cleanup_conn(conn)
+                    except Exception:
+                        pass
+                    finally:
+                        try:
+                            if conn is not None:
+                                conn.close()
+                        except Exception:
+                            pass
 
 
 def start():
@@ -304,6 +379,7 @@ def log(
             ctx_str,
             st_str,
         )
+        _mem_events.appendleft(_row_to_event(row))
         _q.put_nowait(row)
         _stats["enqueued"] += 1
     except queue.Full:
@@ -350,8 +426,39 @@ def _query_conn() -> sqlite3.Connection | None:
         return None
     conn = sqlite3.connect(str(p), timeout=5.0)
     conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("PRAGMA busy_timeout=5000")
+    except Exception:
+        pass
     _ensure_schema(conn)
     return conn
+
+
+def _filter_mem_events(
+    limit: int = 120,
+    error_only: bool = False,
+    since_ts: float | None = None,
+    until_ts: float | None = None,
+    feature: str = "",
+    job_id: str = "",
+) -> list[dict]:
+    out = []
+    for ev in list(_mem_events):
+        if error_only and ev.get("level") not in ("warn", "error", "critical"):
+            continue
+        ts = float(ev.get("ts") or 0)
+        if since_ts is not None and ts < float(since_ts):
+            continue
+        if until_ts is not None and ts > float(until_ts):
+            continue
+        if feature and ev.get("feature") != feature:
+            continue
+        if job_id and ev.get("job_id") != job_id:
+            continue
+        out.append(dict(ev))
+        if len(out) >= max(1, min(2000, int(limit))):
+            break
+    return out
 
 
 def get_logs(
@@ -363,46 +470,51 @@ def get_logs(
     job_id: str = "",
 ) -> list[dict]:
     try:
-        conn = _query_conn()
-        if conn is None:
-            return []
-        try:
-            where = []
-            args: list = []
-            if error_only:
-                where.append("level IN ('warn','error','critical')")
-            if since_ts is not None:
-                where.append("ts >= ?")
-                args.append(float(since_ts))
-            if until_ts is not None:
-                where.append("ts <= ?")
-                args.append(float(until_ts))
-            if feature:
-                where.append("feature = ?")
-                args.append(feature)
-            if job_id:
-                where.append("job_id = ?")
-                args.append(job_id)
-            sql = "SELECT * FROM events"
-            if where:
-                sql += " WHERE " + " AND ".join(where)
-            sql += " ORDER BY ts DESC LIMIT ?"
-            args.append(max(1, min(2000, int(limit))))
-            rows = conn.execute(sql, args).fetchall()
-            out = []
-            for r in rows:
-                d = dict(r)
-                try:
-                    d["context"] = json.loads(d["context_json"]) if d.get("context_json") else {}
-                except Exception:
-                    d["context"] = {}
-                d.pop("context_json", None)
-                out.append(d)
-            return out
-        finally:
-            conn.close()
+        if not _q.empty():
+            flush()
+        with _db_lock:
+            conn = _query_conn()
+            if conn is None:
+                return _filter_mem_events(limit, error_only, since_ts, until_ts, feature, job_id)
+            try:
+                where = []
+                args: list = []
+                if error_only:
+                    where.append("level IN ('warn','error','critical')")
+                if since_ts is not None:
+                    where.append("ts >= ?")
+                    args.append(float(since_ts))
+                if until_ts is not None:
+                    where.append("ts <= ?")
+                    args.append(float(until_ts))
+                if feature:
+                    where.append("feature = ?")
+                    args.append(feature)
+                if job_id:
+                    where.append("job_id = ?")
+                    args.append(job_id)
+                sql = "SELECT * FROM events"
+                if where:
+                    sql += " WHERE " + " AND ".join(where)
+                sql += " ORDER BY ts DESC LIMIT ?"
+                args.append(max(1, min(2000, int(limit))))
+                rows = conn.execute(sql, args).fetchall()
+                out = []
+                for r in rows:
+                    d = dict(r)
+                    try:
+                        d["context"] = json.loads(d["context_json"]) if d.get("context_json") else {}
+                    except Exception:
+                        d["context"] = {}
+                    d.pop("context_json", None)
+                    out.append(d)
+                if out:
+                    return out
+            finally:
+                conn.close()
     except Exception:
-        return []
+        pass
+    return _filter_mem_events(limit, error_only, since_ts, until_ts, feature, job_id)
 
 
 def get_stats() -> dict:
@@ -410,24 +522,34 @@ def get_stats() -> dict:
     total = 0
     errors = 0
     try:
+        if not _q.empty():
+            flush()
         p = _db_path()
         if p.is_file():
             db_bytes = p.stat().st_size
-            conn = _query_conn()
-            if conn:
-                try:
-                    total = conn.execute("SELECT COUNT(*) FROM events").fetchone()[0]
-                    errors = conn.execute("SELECT COUNT(*) FROM events WHERE level IN ('error','critical')").fetchone()[0]
-                finally:
-                    conn.close()
+            with _db_lock:
+                conn = _query_conn()
+                if conn:
+                    try:
+                        total = conn.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+                        errors = conn.execute("SELECT COUNT(*) FROM events WHERE level IN ('error','critical')").fetchone()[0]
+                    finally:
+                        conn.close()
     except Exception:
         pass
+    mem_total = len(_mem_events)
+    if total == 0 and mem_total > 0:
+        total = mem_total
+        errors = sum(1 for e in list(_mem_events) if e.get("level") in ("error", "critical"))
     return {
         "total_events": total,
         "error_events": errors,
         "db_bytes": db_bytes,
         "retention_days": RETENTION_DAYS,
         "queue_size": _q.qsize(),
+        "enqueued": _stats["enqueued"],
+        "written": _stats["written"],
+        "mem_events": mem_total,
         "dropped": _stats["dropped"],
         "deduped": _stats["deduped"],
         "write_failures": _stats["write_failures"],
@@ -437,19 +559,21 @@ def get_stats() -> dict:
 
 def clear():
     try:
+        _mem_events.clear()
         while not _q.empty():
             try:
                 _q.get_nowait()
             except queue.Empty:
                 break
-        conn = _query_conn()
-        if conn:
-            try:
-                conn.execute("DELETE FROM events")
-                conn.commit()
-                conn.execute("VACUUM")
-            finally:
-                conn.close()
+        with _db_lock:
+            conn = _query_conn()
+            if conn:
+                try:
+                    conn.execute("DELETE FROM events")
+                    conn.commit()
+                    conn.execute("VACUUM")
+                finally:
+                    conn.close()
         log("info", "diagnostics", "clear_logs", "ok", context={"retention_days": RETENTION_DAYS})
     except Exception:
         pass
@@ -571,7 +695,12 @@ def bug_report(job_id: str = "", error_id: str = "", fallback_msg: str = "", sta
             f"{e.get('level','?')}:{e.get('feature','')}/{e.get('operation','')}({e.get('stage','')})={e.get('error_code') or e.get('error_msg','')[:60]}"
             for e in recent_all[:3]
         )
-        tech = f"Queue stats: {get_stats().get('total_events', 0)} events recorded" + (f" ; Recent: {summary}" if summary else "")
+        st = get_stats()
+        tech = (
+            f"Queue stats: {st.get('total_events', 0)} events recorded "
+            f"(enq={st.get('enqueued', 0)}, wr={st.get('written', 0)}, fail={st.get('write_failures', 0)}, drop={st.get('dropped', 0)})"
+            + (f" ; Recent: {summary}" if summary else "")
+        )
 
     report = (
         "PEAKEXE – BUG REPORT\n\n"

@@ -22,6 +22,9 @@ import androidx.core.content.ContextCompat
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
 /**
@@ -36,6 +39,12 @@ class PeakCutService : Service() {
         const val ACTION_EXIT = "com.peakcut.app.ACTION_EXIT"
         const val NOTIF_ID = 101
         private const val WAKELOCK_TIMEOUT_MS = 30 * 60 * 1000L
+        private const val SERVER_HOST = "127.0.0.1"
+        private const val SERVER_PORT = 8765
+        private const val HEALTH_URL = "http://$SERVER_HOST:$SERVER_PORT/healthz"
+        private val serverBooting = AtomicBoolean(false)
+        @Volatile
+        private var serverThread: Thread? = null
         @Volatile
         var instance: PeakCutService? = null
     }
@@ -297,12 +306,47 @@ class PeakCutService : Service() {
         return "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) \u00B7 ${Build.MANUFACTURER} ${Build.MODEL}"
     }
 
+    private fun isLocalServerHealthy(timeoutMs: Int = 800): Boolean {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(HEALTH_URL).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = timeoutMs
+                readTimeout = timeoutMs
+                useCaches = false
+            }
+            conn.responseCode == 200
+        } catch (_: Exception) {
+            false
+        } finally {
+            try { conn?.disconnect() } catch (_: Exception) {}
+        }
+    }
+
     private fun bootPythonServer() {
-        if (started) return
+        val existing = serverThread
+        if (existing != null && existing.isAlive) {
+            started = true
+            Log.i("PeakCutService", "PeakExeServer thread already running; skipping duplicate boot")
+            return
+        }
+        if (!serverBooting.compareAndSet(false, true)) {
+            started = true
+            Log.i("PeakCutService", "Server boot already in progress; skipping duplicate boot")
+            return
+        }
         started = true
-        File(filesDir, "boot_error.txt").delete()
-        thread(name = "PeakExeServer", isDaemon = true) {
+        val worker = thread(name = "PeakExeServer", isDaemon = true) {
             try {
+                // On rapid open/close/open, the previous in-process server may already be healthy.
+                if (isLocalServerHealthy()) {
+                    Log.i("PeakCutService", "Local server already healthy on port $SERVER_PORT; reusing")
+                    updateStatus("PeakExe is ready")
+                    return@thread
+                }
+
+                File(filesDir, "boot_error.txt").delete()
+
                 val verStamp = File(filesDir, ".assets_ver")
                 val pkgInfo = packageManager.getPackageInfo(packageName, 0)
                 val targetVer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -342,12 +386,20 @@ class PeakCutService : Service() {
                     cacheDir.absolutePath
                 )
             } catch (t: Throwable) {
-                File(filesDir, "boot_error.txt").writeText(t.stackTraceToString())
-                updateStatus("PeakExe startup error: ${t.message ?: t.javaClass.simpleName}")
+                if (isLocalServerHealthy()) {
+                    Log.w("PeakCutService", "Ignoring transient boot error because local server is healthy: ${t.message}")
+                    updateStatus("PeakExe is ready")
+                } else {
+                    File(filesDir, "boot_error.txt").writeText(t.stackTraceToString())
+                    updateStatus("PeakExe startup error: ${t.message ?: t.javaClass.simpleName}")
+                }
             } finally {
+                serverThread = null
+                serverBooting.set(false)
                 started = false
             }
         }
+        serverThread = worker
     }
 
     private val pendingOtaLogs = mutableListOf<Triple<String, String, String>>()

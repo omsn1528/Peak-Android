@@ -2496,7 +2496,13 @@ textarea.cpg-in{height:auto;padding:8px 12px;resize:vertical}.cpg-in:focus{borde
   .tpl-card{padding:8px}
   .tpl-acts{flex-wrap:wrap;gap:4px}
   .tpl-top{flex-wrap:wrap;gap:8px}
-  .sch-toolbar,.slot-add-row{flex-direction:column;align-items:stretch}
+  .sch-toolbar{flex-direction:column;align-items:stretch;gap:8px}
+  .sch-segs{max-width:100%;overflow-x:auto;scrollbar-width:none}
+  .sch-segs::-webkit-scrollbar{display:none}
+  .sch-tb-spacer{display:none}
+  .sch-tb-acts{display:flex;align-items:center;gap:6px;width:100%}
+  .sch-tb-acts>.sch-tb-sel,.sch-tb-acts>.sch-tb-ctl{flex:1 1 0;min-width:0;justify-content:center}
+  .slot-add-row{flex-direction:column;align-items:stretch}
 }
 .rr-opt{cursor:pointer;display:inline-flex}
 .rr-opt input{display:none}
@@ -3159,11 +3165,12 @@ textarea.cpg-in{height:auto;padding:8px 12px;resize:vertical}.cpg-in:focus{borde
 .sch-seg-cnt{font-size:10.5px;font-weight:700;color:var(--faint)}
 .sch-seg-btn.on .sch-seg-cnt{color:var(--brand-deep)}
 .sch-tb-spacer{flex:1;min-width:4px}
-.sch-tb-ctl{height:28px;padding:0 8px;border-radius:8px;border:1px solid var(--line-2);background:var(--bg);color:var(--dim);font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;flex:none;transition:background-color .15s ease,color .15s ease,border-color .15s ease}
+.sch-tb-acts{display:inline-flex;align-items:center;gap:6px;flex:none}
+.sch-tb-ctl{height:28px;box-sizing:border-box;margin:0;padding:0 8px;border-radius:8px;border:1px solid var(--line-2);background:var(--bg);color:var(--dim);font-family:inherit;font-size:11.5px;font-weight:600;line-height:1;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none;transition:background-color .15s ease,color .15s ease,border-color .15s ease}
 .sch-tb-ctl:hover:not(:disabled){background:var(--muted);color:var(--text)}
 .sch-tb-ctl:disabled{opacity:.42;cursor:not-allowed}
 .sch-tb-ctl.danger:hover:not(:disabled){border-color:var(--bad);color:var(--bad);background:var(--bad-soft)}
-.sch-tb-sel{height:28px!important;width:auto!important;padding:0 8px!important;border-radius:8px!important;border:1px solid var(--line-2)!important;background:var(--bg)!important;color:var(--dim);font-size:11.5px;font-weight:600;cursor:pointer;flex:none}
+.sch-tb-sel{height:28px!important;box-sizing:border-box;margin:0;width:auto;padding:0 8px!important;border-radius:8px!important;border:1px solid var(--line-2)!important;background:var(--bg)!important;color:var(--dim);font-family:inherit;font-size:11.5px;font-weight:600;line-height:1;cursor:pointer;flex:none}
 .sch-list{display:flex;flex-direction:column}
 .sch-row{position:relative;border-top:1px solid var(--line);border-left:3px solid var(--brand);background:var(--bg);transition:background-color .15s ease}
 .sch-row:first-child{border-top:0}
@@ -6266,7 +6273,7 @@ function liveHtml(j) {
         <h3>${esc(j.title || j.source.name)}</h3><p class="sub">${esc(j.uploader)}${j.uploader ? " · " : ""}${esc(j.stage)}</p></div>
       <div class="lc-acts"><button class="btn primary" data-act="clipnow" data-j="${j.id}" data-s="30">${ic("scissors")}Clip last 30s</button>
         <button class="btn" data-act="clipnow" data-j="${j.id}" data-s="60">Last 60s</button>
-        <button class="btn" data-act="pauseai" data-j="${j.id}" data-on="${L.ai_paused ? 0 : 1}">${L.ai_paused ? "Resume AI" : "Pause AI"}</button>
+        <button class="btn" data-act="pauseai" data-j="${j.id}" data-on="${L.ai_paused ? 0 : 1}" hidden>${L.ai_paused ? "Resume AI" : "Pause AI"}</button>
         <button class="btn danger" data-act="stoplive" data-j="${j.id}">${ic("stop")}Stop</button></div></div>
     ${L.ai_paused ? `<p class="sub lc-paused">AI checks are paused. Stream still records and you can clip manually.</p>` : ""}
     <div class="ltl" data-ltl="${esc(j.id)}">
@@ -6275,7 +6282,7 @@ function liveHtml(j) {
       <div class="ltl-bar" data-l="tl"><div class="ltl-wave"></div><div class="ltl-sel"><i class="ltl-h a" data-h="a"></i><i class="ltl-h b" data-h="b"></i></div></div>
       <div class="ltl-foot"><input class="ltl-hook" maxlength="80" placeholder="Heading (optional: AI writes one)" aria-label="Heading for this clip">
         <button type="button" class="btn sm" data-act="ltllive" data-j="${esc(j.id)}">Follow live</button>
-        <button type="button" class="btn sm primary" data-act="ltlclip" data-j="${esc(j.id)}">${ic("scissors")}Clip this</button></div></div>
+        <button type="button" class="btn sm primary" data-act="ltlclip" data-j="${esc(j.id)}" hidden>${ic("scissors")}Clip this</button></div></div>
     <form class="lc-ask" data-ask="${esc(j.id)}"><label>${ic("bulb")}<span>Tell AI</span></label><input name="ask" maxlength="120" value="${esc(j.options?.ask || "")}" placeholder="What should AI clip? e.g. clutch plays" aria-label="Tell AI what to clip on this stream">
       <button class="btn sm" type="submit">Save</button></form>
     <div class="stats"><div class="stat"><b data-l="el" data-lel="${esc(j.id)}">${fmt(L.elapsed)}</b><span>Recorded</span></div><div class="stat"><b data-l="buf"></b><span>Kept in buffer</span></div>
@@ -7537,9 +7544,11 @@ function drawSchedule() {
           ${cntFail > 0 ? `<button type="button" class="sch-seg-btn${st.status === "failed" ? " on" : ""}" data-act="schpill" data-st="failed">Failed <span class="sch-seg-cnt">${cntFail}</span></button>` : ""}
         </div>
         <div class="sch-tb-spacer"></div>
-        ${platFilterHtml}
-        <button type="button" class="sch-tb-ctl" data-act="schsorttoggle" title="Sort by slot time">${sortAsc ? "Slot ↑" : "Slot ↓"}</button>
-        <button type="button" class="sch-tb-ctl danger" data-act="schclearposted" ${cntPosted === 0 ? "disabled" : ""} title="Clear posted entries">${cntPosted > 0 ? `Clear (${cntPosted})` : "Clear"}</button>
+        <div class="sch-tb-acts">
+          ${platFilterHtml}
+          <button type="button" class="sch-tb-ctl" data-act="schsorttoggle" title="Sort by slot time">${sortAsc ? "Slot ↑" : "Slot ↓"}</button>
+          <button type="button" class="sch-tb-ctl danger" data-act="schclearposted" ${cntPosted === 0 ? "disabled" : ""} title="Clear posted entries">${cntPosted > 0 ? `Clear (${cntPosted})` : "Clear"}</button>
+        </div>
       </div>
       ${rowsHtml ? `<div class="sch-list">${rowsHtml}</div>` : `<div class="empty" style="padding:32px 20px"><b>${st.status === "all" ? "No scheduled posts yet" : `No ${esc(st.status)} entries`}</b>${hasUnscheduled ? `Tap <b>+ Schedule</b> above to queue a clip, or turn on <b>Auto post</b> when making clips.` : `Turn on <b>Auto post</b> when making clips, or open any clip to schedule it.`}</div>`}
     </div>
@@ -8235,8 +8244,18 @@ const LAYOUT_PRESETS = [
 const same = (a, b) => Object.keys(b).every(k => JSON.stringify(a[k] ?? null) === JSON.stringify(b[k] ?? null));
 const CAM_AT = {top: {x: 0, y: 0, w: 100, h: 40}, bottom: {x: 0, y: 60, w: 100, h: 40}, corner: {x: 4, y: 4, w: 44, h: 17}};
 const TPL_COLORS = ["FFFFFF", "FFF000", "FFE600", "FF8B33", "FF3C3C", "FF2E63", "A78BFA", "6BD7FF", "4ADE80", "0E1014"];
+const TPL_DEFAULT_LOOK = {
+  layout: "crop",
+  cam: null,
+  cam_style: {r: 0, bw: 0, bc: "FFFFFF"},
+  cap: {show: true, anim: "pop", font: "Poppins ExtraBold", color: "FFFFFF", hi: "FFF000", key: "FFFFFF", outline: 7, shadow: false, size: 128, per: 3, upper: true, pop: 112, bg: false, bgc: "000000", y: null},
+  hook: {show: false, font: "Poppins ExtraBold", color: "0E1014", bg: true, bgc: "FFFFFF", outline: 0, size: 96, upper: false, y: null},
+};
+const tplBaseLook = () => (tplOf(S.tpl?.default) || tplOf("b-bounce") || tplAll()[0])?.look || TPL_DEFAULT_LOOK;
 function tplOpen(t, copy, quiet) {
-  S.tplEdit = {id: copy ? null : t.id, name: copy ? `${t.name} copy` : t.name, look: JSON.parse(JSON.stringify(t.look)), tab: "captions", dirty: !!copy};
+  if (!t || !t.look) return toast("Could not open style", "bad");
+  const name = copy && t.id ? `${t.name} copy` : (t.name || "My style");
+  S.tplEdit = {id: copy ? null : t.id, name, look: JSON.parse(JSON.stringify(t.look)), tab: "captions", dirty: !!copy};
   S.styv = copy ? "new" : t.id;
   if (!quiet) remember("styles", S.styv);
   drawTplTab();
@@ -8261,7 +8280,7 @@ function tplRoute() {
     S.tplEdit = {id: d.id, name: d.name, look: d.look, tab: d.tab || "captions", dirty: true};
     drawTplTab(); return toast("Your unsaved changes are back.", "ok");
   }
-  if (k === "new") return tplOpen({name: "My style", look: tplOf(S.tpl.default).look}, true, true);
+  if (k === "new") return tplOpen({name: "My style", look: tplBaseLook()}, true, true);
   tplOpen(t, false, true);
 }
 function drawTplEditor(body) {
@@ -8492,9 +8511,10 @@ document.addEventListener("pointerdown", e => {
   el.addEventListener("pointermove", move); el.addEventListener("pointerup", up);
 });
 async function tplAct(a, d) {
-  if (a === "tplnew") return tplOpen({name: "My style", look: tplOf(S.tpl.default).look}, true);
-  if (a === "tplcopy") return tplOpen(tplOf(d.id), true);
-  if (a === "tpledit") return tplOpen(tplOf(d.id), false);
+  if (a === "tplfilter") { S.tplFilter = d.f || "all"; return drawTplTab(); }
+  if (a === "tplnew") return tplOpen({name: "My style", look: tplBaseLook()}, true);
+  if (a === "tplcopy") { const t = tplOf(d.id); return t ? tplOpen(t, true) : toast("Style not found", "bad"); }
+  if (a === "tpledit") { const t = tplOf(d.id); return t ? tplOpen(t, false) : toast("Style not found", "bad"); }
   if (a === "tpltab") { S.tplEdit.tab = d.k; $$(".tpe-tabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === d.k))); tplPaint(); return tplCtl(); }
   if (a === "tplauto") { tplSet(d.k, null); return tplCtl(); }
   if (a === "tplpre") {           // a preset: every option of that part at once; the captions keep their place
@@ -8519,10 +8539,12 @@ async function tplAct(a, d) {
   if (a === "tplsave") {
     const E = S.tplEdit, name = E.name.trim() || "My style";
     const out = E.id ? await send(`/api/templates/${E.id}`, {name, look: E.look}, "PUT") : await send("/api/templates", {name, look: E.look});
-    S.tpl = out; S.tplEdit = null; tplDraftClear(); S.styv = ""; remember("styles", ""); drawTplTab(); drawCampBar();
+    S.tpl = out; S.tplEdit = null; tplDraftClear(); S.styv = "";
+    if (!E.id && S.tplFilter === "builtin") S.tplFilter = "all";
+    remember("styles", ""); drawTplTab(); drawCampBar();
     return toast(E.id ? "Style saved. New clips that use it look like this." : `${name} saved. Pick it for a streamer or a video.`, "ok");
   }
-  if (a === "tpldef") { S.tpl = await send(`/api/templates/${d.id}/default`, {}); drawTplTab(); return toast(`${tplOf(d.id).name} is now your default style.`, "ok"); }
+  if (a === "tpldef") { S.tpl = await send(`/api/templates/${d.id}/default`, {}); drawTplTab(); return toast(`${tplOf(d.id)?.name || "Style"} is now your default style.`, "ok"); }
   if (a === "tpldel") {
     const t = tplOf(d.id), users = S.creators.filter(c => c.template === d.id);
     if (!await ask(`Delete ${t.name}?`, users.length ? `${plural(users.length, "streamer")} use${users.length === 1 ? "s" : ""} it and will go back to your default style. Clips already made keep their look.` : "Clips already made keep their look.", "Delete style", true)) return;
@@ -9198,7 +9220,10 @@ async function drawSettings(opts) {
       </section>${renderYtCookiesCard(yt, ytc)}`;
     }
     if (tab === "autoslots") {
-      const data = await api("/api/slots").catch(() => ({slots: [], overview: {}, rules: {}, presets: []}));
+      const data = await api("/api/slots").catch(er => {
+        toast(er?.message || "Could not load Auto Upload Slots", "bad");
+        return null;
+      });
       if (seq !== S._setSeq) return;
       const st = autoSlotsState(data);
       drawAutoSlots(body, st);
@@ -9324,8 +9349,8 @@ function autoSlotsState(data) {
     customDraft: {time: "20:30", label: "", days: [...ASLOT_ALL_DAYS], platform: "all", visibility: "public"},
     pendingDeleteIds: new Set(),
   };
-  if (data) {
-    let slots = Array.isArray(data.slots) ? data.slots : [];
+  if (data && typeof data === "object") {
+    let slots = Array.isArray(data.slots) ? data.slots : cur.slots;
     if (cur.pendingDeleteIds?.size) slots = slots.filter(s => !cur.pendingDeleteIds.has(s.id));
     cur.slots = slots.map(s => ({
       ...s,
@@ -9335,7 +9360,7 @@ function autoSlotsState(data) {
       label: String(s.label || ""),
       enabled: s.enabled !== false,
     }));
-    cur.overview = data.overview || {};
+    if (data.overview && typeof data.overview === "object") cur.overview = data.overview;
     if (data.rules && typeof data.rules === "object") {
       cur.rules = {
         auto_slots_paused: Boolean(data.rules.auto_slots_paused),
@@ -9382,6 +9407,7 @@ function aslotDaysChips(days) {
 function drawAutoSlots(bodyEl, st) {
   const box = bodyEl || $("#setbody");
   if (!box || S.stab !== "autoslots") return;
+  st = st || autoSlotsState();
   const rules = st.rules || {};
   const slots = [...(st.slots || [])].sort((a, b) => String(a.time).localeCompare(String(b.time)));
   const ovSlots = st.overview?.slots || [];
@@ -9609,9 +9635,13 @@ function openAutoSlotEditModal(id) {
         headers: {"Content-Type": "application/json"},
         body: JSON.stringify(payload)
       });
-      autoSlotsState(res);
-      drawAutoSlots();
-      toast("Slot updated", "ok");
+      if (res && typeof res === "object") {
+        autoSlotsState(res);
+        drawAutoSlots();
+        toast("Slot updated", "ok");
+      } else {
+        toast("Unexpected response from server", "bad");
+      }
     } catch (er) {
       toast(er.message || "Could not update slot", "bad");
     }
@@ -9626,7 +9656,7 @@ async function aslotPatchRules(patch, msg) {
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify(patch)
     });
-    autoSlotsState(res);
+    if (res && typeof res === "object") autoSlotsState(res);
     drawAutoSlots();
     if (msg) toast(msg, "ok");
   } catch (er) {
@@ -10691,7 +10721,13 @@ async function stuLib() {
   return S.stu.lib;
 }
 const stuSnd = id => (S.stu.lib?.sounds || []).find(x => x.id === id);
-const stuSongUrl = (j, c) => c.studio?.music_lib ? `/api/studio/lib/music/${encodeURIComponent(c.studio.music_lib)}.mp3` : c.studio?.music_file ? `/media/${j.id}/${esc(c.studio.music_file)}` : "";
+const stuSongUrl = (j, c) => {
+  if (c.studio?.music_lib) {
+    const u = (S.stu.lib?.music || []).find(x => x.id === c.studio.music_lib)?.url;
+    return u ? esc(u) : `/api/studio/lib/music/${encodeURIComponent(c.studio.music_lib)}.mp3`;
+  }
+  return c.studio?.music_file ? `/media/${j.id}/${esc(c.studio.music_file)}` : "";
+};
 // a short listen in the panels (one at a time)
 let stuHear;
 function stuListen(url, btn) {
@@ -12809,11 +12845,11 @@ document.addEventListener("click", async e => {
     if (a === "ltlzoom") { ltlSel({id: d.j}).zoom = Number(d.m); $$(`[data-act=ltlzoom][data-j="${d.j}"]`).forEach(x => x.setAttribute("aria-pressed", String(x.dataset.m === d.m))); const j = S.jobs.find(v => v.id === d.j); if (j) ltlDraw(b.closest(".livecard").parentElement, j); return; }
     if (a === "ltllive") { const x = ltlSel({id: d.j}); x.follow = true; const j = S.jobs.find(v => v.id === d.j); if (j) ltlDraw(b.closest(".livecard").parentElement, j); return; }
     if (a === "ltlclip") {
-      const x = ltlSel({id: d.j}), hook = b.closest(".ltl").querySelector(".ltl-hook");
-      await send(`/api/live/${d.j}/mark`, {start: x.a, end: x.b, hook: hook.value.trim()});
-      hook.value = ""; return toast(`Clipping ${fmt(x.a)} – ${fmt(x.b)}…`, "ok");
+      return toast("Timeline range clipping isn't supported on Android yet. Use Clip last 30s or Last 60s.", "ok");
     }
-    if (a === "pauseai") { await send(`/api/live/${d.j}/pause`, {on: d.on === "1"}); return toast(d.on === "1" ? "AI paused. The stream is still recorded." : "AI checks are back on.", "ok"); }
+    if (a === "pauseai") {
+      return toast("Pausing AI checks isn't supported on Android yet.", "ok");
+    }
     if (a === "updhow") return updateHow();
     if (a === "dfopen" && d.u) {
       if (window.PeakExeAndroid?.openExternalUrl) window.PeakExeAndroid.openExternalUrl(d.u);
@@ -13034,6 +13070,7 @@ document.addEventListener("click", async e => {
       }
       try {
         const res = await api("/api/slots/presets", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({preset: key})});
+        if (!res || typeof res !== "object") throw new Error("Unexpected response from server");
         st.customBuilderOpen = false;
         autoSlotsState(res);
         st.preset = d.v;
@@ -13078,6 +13115,7 @@ document.addEventListener("click", async e => {
           headers: {"Content-Type": "application/json"},
           body: JSON.stringify({time: dr.time, label: (dr.label || "").trim(), days: dr.days, platform: dr.platform || "all", visibility: dr.visibility || "public"})
         });
+        if (!res || typeof res !== "object") throw new Error("Unexpected response from server");
         const savedTime = aslotFmt12(dr.time);
         dr.label = "";
         autoSlotsState(res);
@@ -13102,6 +13140,7 @@ document.addEventListener("click", async e => {
           headers: {"Content-Type": "application/json"},
           body: JSON.stringify({time: t, label: "", days: ASLOT_ALL_DAYS, platform: plat, visibility: "public"})
         });
+        if (!res || typeof res !== "object") throw new Error("Unexpected response from server");
         autoSlotsState(res);
         drawAutoSlots();
         toast(`Added slot ${aslotFmt12(t)}`, "ok");
@@ -13120,6 +13159,7 @@ document.addEventListener("click", async e => {
           headers: {"Content-Type": "application/json"},
           body: JSON.stringify({enabled: !sl.enabled})
         });
+        if (!res || typeof res !== "object") throw new Error("Unexpected response from server");
         autoSlotsState(res);
         drawAutoSlots();
         toast(!sl.enabled ? `Resumed ${aslotFmt12(sl.time)}` : `Paused ${aslotFmt12(sl.time)}`, "ok");
@@ -13167,7 +13207,7 @@ document.addEventListener("click", async e => {
           headers: {"Content-Type": "application/json"},
           body: JSON.stringify({auto_slots_paused: false, auto_slot_gap_min: 60, auto_slot_autofill: false, random_schedule: false, random_range: 3})
         });
-        autoSlotsState(res);
+        if (res && typeof res === "object") autoSlotsState(res);
         drawAutoSlots();
         toast("Reset to default settings", "ok");
       } catch (er) { toast(er.message || "Could not reset defaults", "bad"); }
@@ -13621,6 +13661,32 @@ $("#main").addEventListener("scroll", () => {
     const u = $("#url");
     if (u) { u.value = url; onLink(u); u.focus(); toast("Link ready. Tap Make clips.", "ok"); }
   };
+  const _pxSent = new Map();
+  const _pxReportClient = (operation, msg, extra) => {
+    try {
+      const m = String(msg || "").slice(0, 350);
+      if (!m || /\/api\/logs\/client/.test(m)) return;
+      const now = Date.now(), key = operation + "|" + m.slice(0, 100);
+      if (_pxSent.get(key) > now - 5000) return;
+      if (_pxSent.size > 60) _pxSent.clear();
+      _pxSent.set(key, now);
+      fetch("/api/logs/client", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        keepalive: true,
+        body: JSON.stringify({level: "error", feature: "ui", operation, status: "failed", error_msg: m, context: extra || {}}),
+      }).catch(() => {});
+    } catch {}
+  };
+  window.addEventListener("error", e => {
+    const src = e.filename ? `${e.filename}:${e.lineno || 0}:${e.colno || 0}` : "";
+    _pxReportClient("js_error", e.message || (e.error && e.error.message) || "Uncaught error", {src, view: S.view || ""});
+  });
+  window.addEventListener("unhandledrejection", e => {
+    const r = e.reason;
+    const msg = r && r.message ? r.message : String(r || "Unhandled promise rejection");
+    _pxReportClient("js_rejection", msg, {view: S.view || ""});
+  });
 })();
 </script>
 </body>

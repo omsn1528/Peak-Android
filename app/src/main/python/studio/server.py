@@ -42,6 +42,19 @@ def _quiet(fn):
 
 
 app = FastAPI(title="PeakExe", docs_url=None, redoc_url=None, openapi_url=None)
+
+
+@app.exception_handler(Exception)
+async def _pxlog_unhandled_exc(request: Request, exc: Exception):
+    pxlog.log_exc(
+        "api",
+        f"{request.method} {request.url.path}"[:60],
+        exc,
+        level="error",
+        http_status=500,
+        context={"query": str(request.url.query or "")[:200]},
+    )
+    return JSONResponse({"detail": "Internal server error"}, status_code=500)
 WEB = config.WEB_DIR
 OPEN = ("/api/auth/", "/pub/", "/api/public", "/auth/google/", "/auth/verify", "/brand/", "/assets/", "/fonts/", "/webhooks/meta/", "/healthz", "/favicon.ico", "/robots.txt", "/sitemap.xml")
 PAGES = {"/": "landing.html", "/login": "auth.html", "/signup": "auth.html", "/reset": "reset.html",
@@ -1808,6 +1821,37 @@ def clip_campaign_logo(jid: str, cid: str):
     return FileResponse(f, headers={"Cache-Control": "private, max-age=600"})
 
 
+@app.get("/api/jobs/{jid}/clips/{cid}/source.jpg")
+def clip_source_jpg(jid: str, cid: str):
+    """Serve the clip's existing cover/thumbnail preview image, falling back to the job thumbnail."""
+    job, clip = _clip_or_404(jid, cid)
+    clips_dir = (Path(job["dir"]) / "clips").resolve()
+    names = []
+    if clip.get("cover"):
+        names.append(Path(str(clip["cover"])).name)
+    if clip.get("file"):
+        stem = Path(str(clip["file"])).stem
+        if stem:
+            names.append(f"{stem}.jpg")
+    if cid:
+        names.append(f"{Path(str(cid)).name}.jpg")
+    names.append("thumb.jpg")
+    seen = set()
+    for name in names:
+        if not name or name in seen or name.startswith(".") or not re.fullmatch(r"[\w.\-]+", name):
+            continue
+        seen.add(name)
+        try:
+            cand = (clips_dir / name).resolve()
+            if not cand.is_relative_to(clips_dir):
+                continue
+        except (OSError, ValueError):
+            continue
+        if cand.is_file() and cand.suffix.lower() in (".jpg", ".jpeg"):
+            return FileResponse(cand, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=300"})
+    raise HTTPException(404, "No preview image available for this clip.")
+
+
 @app.delete("/api/jobs/{jid}/clips/{cid}/studio/music")
 def studio_music_drop(jid: str, cid: str):
     job, clip = _clip_or_404(jid, cid)
@@ -2660,6 +2704,16 @@ def clip_now(jid: str, body: dict = Body(...)):
     except (ValueError, TypeError) as e:
         raise HTTPException(400, str(e))
     return {"ok": True}
+
+
+@app.post("/api/live/{jid}/mark")
+def mark_live(jid: str):
+    return JSONResponse({"error": "Live capture controls aren't available on Android."}, status_code=501)
+
+
+@app.post("/api/live/{jid}/pause")
+def pause_live(jid: str):
+    return JSONResponse({"error": "Live capture controls aren't available on Android."}, status_code=501)
 
 
 # ================================================================ AI usage
