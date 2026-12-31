@@ -1,6 +1,7 @@
 package com.peakcut.app
 
 import android.Manifest
+import android.app.ActivityManager
 import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
 import android.app.NotificationChannel
@@ -13,7 +14,9 @@ import android.content.pm.ServiceInfo
 import android.graphics.BitmapFactory
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -39,6 +42,8 @@ class PeakCutService : Service() {
         const val ACTION_EXIT = "com.peakcut.app.ACTION_EXIT"
         const val NOTIF_ID = 101
         private const val WAKELOCK_TIMEOUT_MS = 30 * 60 * 1000L
+        private const val WAKELOCK_RENEW_INTERVAL_MS = 10 * 60 * 1000L
+        private const val PREF_LAST_EXIT_TS = "last_logged_exit_ts"
         private const val SERVER_HOST = "127.0.0.1"
         private const val SERVER_PORT = 8765
         private const val HEALTH_URL = "http://$SERVER_HOST:$SERVER_PORT/healthz"
@@ -60,6 +65,15 @@ class PeakCutService : Service() {
     @Volatile
     private var isForeground = false
     private var alertSeq = 200
+    private val wakeRenewHandler = Handler(Looper.getMainLooper())
+    private val wakeRenewTask = object : Runnable {
+        override fun run() {
+            if (activeWork && !shuttingDown && isForeground) {
+                acquirePowerLocks()
+                wakeRenewHandler.postDelayed(this, WAKELOCK_RENEW_INTERVAL_MS)
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -85,6 +99,7 @@ class PeakCutService : Service() {
             }
         } catch (_: Exception) {}
         acquirePowerLocks()
+        logLatestExitInfoIfNew()
         bootPythonServer()
     }
 
@@ -94,6 +109,14 @@ class PeakCutService : Service() {
             return START_NOT_STICKY
         }
         if (shuttingDown) return START_NOT_STICKY
+        if (intent == null || (flags and START_FLAG_REDELIVERY) != 0 || (flags and START_FLAG_RETRY) != 0) {
+            logLifecycleEvent(
+                "warn",
+                "sticky_restart",
+                "restarted",
+                "START_STICKY restart (intentNull=${intent == null}, flags=$flags, startId=$startId)"
+            )
+        }
         if (!isForeground && !startForegroundSafe("Starting PeakExe engine\u2026")) {
             Log.w("PeakCutService", "Foreground promotion denied in onStartCommand; stopping without sticky restart")
             stopSelf(startId)
@@ -184,6 +207,7 @@ class PeakCutService : Service() {
 
     override fun onDestroy() {
         isForeground = false
+        stopWakeRenewLoop()
         releasePowerLocks()
         instance = null
         super.onDestroy()
@@ -192,8 +216,28 @@ class PeakCutService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun isIdleStatus(text: String): Boolean {
-        val t = text.lowercase()
-        return t.contains("is ready") || t.contains("startup error") || t.contains("stopped") || t.contains("idle")
+        val t = text.trim().lowercase()
+        if (t.contains("picking up") || t.contains("resuming") || t.contains("where it stopped")) {
+            return false
+        }
+        return t.contains("is ready") ||
+            t.contains("startup error") ||
+            t == "stopped" ||
+            t.startsWith("stopped by") ||
+            t.contains("engine stopped") ||
+            t == "idle" ||
+            t.startsWith("idle")
+    }
+
+    private fun startWakeRenewLoop() {
+        wakeRenewHandler.removeCallbacks(wakeRenewTask)
+        if (activeWork && !shuttingDown && isForeground) {
+            wakeRenewHandler.postDelayed(wakeRenewTask, WAKELOCK_RENEW_INTERVAL_MS)
+        }
+    }
+
+    private fun stopWakeRenewLoop() {
+        wakeRenewHandler.removeCallbacks(wakeRenewTask)
     }
 
     private fun acquirePowerLocks() {
@@ -202,11 +246,12 @@ class PeakCutService : Service() {
             wakeLock?.acquire(WAKELOCK_TIMEOUT_MS)
         } catch (_: Exception) {}
         try {
-            wifiLock?.acquire()
+            wifiLock?.let { if (!it.isHeld) it.acquire() }
         } catch (_: Exception) {}
     }
 
     private fun releasePowerLocks() {
+        stopWakeRenewLoop()
         try {
             wakeLock?.let { if (it.isHeld) it.release() }
         } catch (_: Exception) {}
@@ -228,9 +273,11 @@ class PeakCutService : Service() {
                     logOtaEvent("info", "boot_confirmed", "ok", "OTA v${prefs.getString("ota_version", "")} booted cleanly", flushNow = true)
                 }
                 try { flushOtaLogs(Python.getInstance()) } catch (_: Exception) {}
+                try { flushDiagLogs(Python.getInstance()) } catch (_: Exception) {}
             } catch (_: Exception) {}
         } else {
             acquirePowerLocks()
+            startWakeRenewLoop()
         }
         safeNotify(NOTIF_ID, buildBgNotification(text))
     }
@@ -378,6 +425,7 @@ class PeakCutService : Service() {
                 android.system.Os.setenv("PEAKCUT_CACHE_DIR", cacheDir.absolutePath, true)
                 android.system.Os.setenv("PEAKEXE_VERSION", "${pkgInfo.versionName}-android", true)
                 prepareOtaSysPath(py)
+                flushDiagLogs(py)
                 val entry = py.getModule("studio.android_entry")
                 entry.callAttr(
                     "start",
@@ -403,6 +451,91 @@ class PeakCutService : Service() {
     }
 
     private val pendingOtaLogs = mutableListOf<Triple<String, String, String>>()
+    private val pendingDiagLogs = mutableListOf<Triple<String, String, String>>()
+
+    private fun exitReasonName(reason: Int): String = when (reason) {
+        1 -> "EXIT_SELF"
+        2 -> "SIGNALED"
+        3 -> "LOW_MEMORY"
+        4 -> "APP_CRASH"
+        5 -> "APP_CRASH_NATIVE"
+        6 -> "ANR"
+        7 -> "INITIALIZATION_FAILURE"
+        8 -> "PERMISSION_CHANGE"
+        9 -> "EXCESSIVE_RESOURCE_USAGE"
+        10 -> "USER_REQUESTED"
+        11 -> "USER_STOPPED"
+        12 -> "DEPENDENCY_DIED"
+        13 -> "OTHER"
+        else -> "UNKNOWN($reason)"
+    }
+
+    private fun logLatestExitInfoIfNew() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        try {
+            val am = getSystemService(ActivityManager::class.java) ?: return
+            val reasons = am.getHistoricalProcessExitReasons(packageName, 0, 5)
+            val latest = reasons.maxByOrNull { it.timestamp } ?: return
+            val prefs = getSharedPreferences("peakexe_prefs", MODE_PRIVATE)
+            val lastLoggedTs = prefs.getLong(PREF_LAST_EXIT_TS, 0L)
+            if (latest.timestamp <= lastLoggedTs) return
+            prefs.edit().putLong(PREF_LAST_EXIT_TS, latest.timestamp).apply()
+            val desc = (latest.description ?: "").replace('\n', ' ').take(240)
+            val memInfo = ActivityManager.MemoryInfo()
+            am.getMemoryInfo(memInfo)
+            val totalMemGB = String.format(java.util.Locale.US, "%.1f", memInfo.totalMem / (1024.0 * 1024.0 * 1024.0))
+            val pm = getSystemService(PowerManager::class.java)
+            val ignoringBatteryOpt = try { pm?.isIgnoringBatteryOptimizations(packageName) ?: false } catch (_: Exception) { false }
+            val msg = "reason=${exitReasonName(latest.reason)}(${latest.reason}) status=${latest.status} " +
+                "importance=${latest.importance} pssKB=${latest.pss} rssKB=${latest.rss} " +
+                "device=${Build.MANUFACTURER} ${Build.MODEL} sdk=${Build.VERSION.SDK_INT} " +
+                "totalMemGB=$totalMemGB ignoringBatteryOpt=$ignoringBatteryOpt " +
+                "ts=${latest.timestamp} desc=$desc"
+            logLifecycleEvent("warn", "last_exit_info", "recorded", msg)
+        } catch (e: Exception) {
+            Log.w("PeakCutService", "Failed to read ApplicationExitInfo: ${e.message}")
+        }
+    }
+
+    fun logLifecycleEvent(level: String, op: String, status: String, msg: String = "") {
+        when (level) {
+            "error" -> Log.e("PeakCutService", "[$level] $op ($status): $msg")
+            "warn" -> Log.w("PeakCutService", "[$level] $op ($status): $msg")
+            else -> Log.i("PeakCutService", "[$level] $op ($status): $msg")
+        }
+        try {
+            if (Python.isStarted()) {
+                Python.getInstance().getModule("studio.pxlog").callAttr(
+                    "log", level, "lifecycle", op, status,
+                    com.chaquo.python.Kwarg("error_msg", msg)
+                )
+                return
+            }
+        } catch (_: Exception) {}
+        synchronized(pendingDiagLogs) {
+            if (pendingDiagLogs.size >= 20) pendingDiagLogs.removeAt(0)
+            pendingDiagLogs.add(Triple(level, op, "$status|$msg"))
+        }
+    }
+
+    private fun flushDiagLogs(py: Python) {
+        val snapshot = synchronized(pendingDiagLogs) {
+            if (pendingDiagLogs.isEmpty()) return
+            pendingDiagLogs.toList().also { pendingDiagLogs.clear() }
+        }
+        val px = try { py.getModule("studio.pxlog") } catch (_: Exception) {
+            synchronized(pendingDiagLogs) { pendingDiagLogs.addAll(0, snapshot) }
+            return
+        }
+        for ((lvl, op, sm) in snapshot) {
+            val parts = sm.split("|", limit = 2)
+            val st = parts.getOrNull(0) ?: "ok"
+            val msg = parts.getOrNull(1) ?: ""
+            try {
+                px.callAttr("log", lvl, "lifecycle", op, st, com.chaquo.python.Kwarg("error_msg", msg))
+            } catch (_: Exception) {}
+        }
+    }
 
     private fun logOtaEvent(level: String, op: String, status: String, msg: String = "", flushNow: Boolean = false) {
         android.util.Log.i("PeakExeOTA", "[$level] $op ($status): $msg")

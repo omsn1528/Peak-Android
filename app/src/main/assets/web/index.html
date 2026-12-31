@@ -8426,6 +8426,7 @@ function tplDest(kind, look, b) {
 // The part of a drawn box (shares of the box) the clip really shows: the clip fills its space without stretching, so
 // a box of another shape loses its sides (or its top and bottom).
 function tplFit(kind, look, b) {
+  if (!b || !b.w || !b.h) return {x: 0, y: 0, w: 1, h: 1};
   const [dw, dh] = tplDest(kind, look, b), want = dw / dh, have = (b.w * 16) / (b.h * 9);
   const w = Math.min(1, want / have), h = Math.min(1, have / want);
   return {x: (1 - w) / 2, y: (1 - h) / 2, w, h};
@@ -8473,18 +8474,22 @@ function boxDrag(e, el, frame, box, done, {minW = 15, minH = 8, onMove = null} =
   el.addEventListener("pointermove", move); el.addEventListener("pointerup", up);
 }
 document.addEventListener("pointerdown", e => {       // the boxes drawn on the video (Layout tab)
-  const el = e.target.closest(".tpe-src .camf-box"); if (!el || !S.tplEdit) return;
-  const k = el.dataset.src === "cam" ? "cam_src" : "game_src", b = S.tplEdit.look[k], box = {x: b.x * 100, y: b.y * 100, w: b.w * 100, h: b.h * 100};
+  const el = e.target.closest(".tpe-src .camf-box"); if (!el || !S.tplEdit?.look || el.classList.contains("ro") || !el.dataset.src) return;
+  const k = el.dataset.src === "cam" ? "cam_src" : "game_src", b = S.tplEdit.look[k];
+  if (!b) return;
+  const box = {x: b.x * 100, y: b.y * 100, w: b.w * 100, h: b.h * 100};
   const frac = v => ({x: v.x / 100, y: v.y / 100, w: v.w / 100, h: v.h / 100}), fit = el.querySelector(".fit");
-  boxDrag(e, el, el.parentElement, box, v => { S.tplEdit.look[k] = frac(v); S.tplEdit.dirty = true; tplPaint(); },
-    {minW: 4, minH: 4, onMove: v => { if (fit) fit.style.cssText = fitStyle(tplFit(el.dataset.src, S.tplEdit.look, frac(v))); }});
+  boxDrag(e, el, el.parentElement, box, v => { if (!S.tplEdit?.look) return; S.tplEdit.look[k] = frac(v); S.tplEdit.dirty = true; tplPaint(); },
+    {minW: 4, minH: 4, onMove: v => { if (fit && S.tplEdit?.look) fit.style.cssText = fitStyle(tplFit(el.dataset.src, S.tplEdit.look, frac(v))); }});
 }, true);
 document.addEventListener("pointerdown", e => {
-  const el = e.target.closest("#tpestage .tp9-cam"); if (!el || !S.tplEdit) return;
+  const el = e.target.closest("#tpestage .tp9-cam"); if (!el || !S.tplEdit?.look?.cam) return;
+  const stage = $("#tpestage .tp9"); if (!stage) return;
   if (S.tplEdit.tab !== "layout") { S.tplEdit.tab = "layout"; $$(".tpe-tabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === "layout"))); tplCtl(); }
-  boxDrag(e, el, $("#tpestage .tp9"), S.tplEdit.look.cam, () => { S.tplEdit.dirty = true; tplPaint(); tplCtl(); }, {onMove: () => {
+  if (!S.tplEdit.look.cam) return;
+  boxDrag(e, el, stage, S.tplEdit.look.cam, () => { if (!S.tplEdit) return; S.tplEdit.dirty = true; tplPaint(); tplCtl(); }, {onMove: () => {
     const cb = $(".tpe-src .camf-box.cam"), f = cb?.querySelector(".fit");
-    if (f && S.tplEdit.look.cam_src) f.style.cssText = fitStyle(tplFit("cam", S.tplEdit.look, S.tplEdit.look.cam_src)); }});
+    if (f && S.tplEdit?.look?.cam_src) f.style.cssText = fitStyle(tplFit("cam", S.tplEdit.look, S.tplEdit.look.cam_src)); }});
 }, true);
 // a click on the video in the preview: the Layout tab, at "Part of the video"
 document.addEventListener("click", e => {
@@ -8607,7 +8612,7 @@ const setTabs = () => {
       ["autoslots", "Auto Upload Slots", "clock", "Daily publishing windows & random schedule"],
       ["autostyle", "Auto Style", "palette", "Set your preferred style & smart enhancements"],
       ["video", "Video & Downloads", "film", "Video quality, language, speed & text overrides"],
-      ["storage", "Storage", "folder", "Manage files and cache"]
+      ["storage", "Storage", "folder", "Manage files and backup and restore"]
     ] : [
       ["autoslots", "Auto Upload Slots", "clock", "Daily publishing windows & random schedule"],
       ["video", "Video & Downloads", "film", "Video quality, language, speed & text overrides"]
@@ -10085,34 +10090,59 @@ document.addEventListener("change", async e => {
     } catch (er) { toast(er.message, "bad"); }
   }
   if (e.target.id === "stor_restore_inp") {
-    const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
+    const f = e.target.files?.[0]; e.target.value = "";
+    if (!f || S._storRestoring) return;
     if (!/\.zip$/i.test(f.name) && f.type && !/zip/i.test(f.type)) {
       return toast("Please select a .zip backup file.", "bad");
     }
-    const ok = await ask(
-      "Restore backup?",
-      `Restore workspace data and settings from "${f.name}"? Existing settings or matching records may be overwritten.`,
-      "Restore backup",
-      true
-    );
-    if (!ok) return;
+    S._storRestoring = true;
     const btn = $("#stor_restore_btn");
     const expBtn = $("#stor_backup_btn");
     const prevHtml = btn ? btn.innerHTML : "";
-    if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); btn.textContent = "Restoring…"; }
-    if (expBtn) expBtn.disabled = true;
     try {
+      const ok = await ask(
+        "Restore backup?",
+        `Restore workspace data and settings from "${f.name}"? Existing settings or matching records may be overwritten.`,
+        "Restore backup",
+        true
+      );
+      if (!ok) return;
+      if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); btn.textContent = "Restoring…"; }
+      if (expBtn) expBtn.disabled = true;
       const fd = new FormData();
       fd.append("file", f);
       const r = await fetch("/api/storage/restore", {method: "POST", body: fd, credentials: "same-origin"});
-      if (r.status === 401) { location.href = "/login"; return; }
       const out = await r.json().catch(() => ({}));
+      if (r.status === 401) throw new Error(out.detail || "Session expired. Please sign in again.");
       if (!r.ok) throw new Error(out.detail || out.error || r.statusText || "Restore failed.");
-      if (btn) { btn.disabled = false; btn.removeAttribute("aria-busy"); btn.innerHTML = prevHtml; }
-      if (expBtn) expBtn.disabled = false;
+      if (btn && btn.isConnected) { btn.disabled = false; btn.removeAttribute("aria-busy"); btn.innerHTML = prevHtml; }
+      if (expBtn && expBtn.isConnected) expBtn.disabled = false;
+
+      // Refresh live state without triggering 401 redirects to /login during restore
+      S._appsCache = null;
+      S.ai = null;
+      const safeJson = async url => {
+        try {
+          const res = await fetch(url, {credentials: "same-origin"});
+          return res.ok ? await res.json().catch(() => null) : null;
+        } catch { return null; }
+      };
+      const [st, ac, cfg] = await Promise.all([
+        safeJson("/api/status"),
+        safeJson("/api/accounts"),
+        safeJson("/api/settings"),
+      ]);
+      if (st && typeof st === "object") S.status = st;
+      if (Array.isArray(ac)) S.accounts = ac;
+      if (cfg && typeof cfg === "object") S.appSettings = cfg;
+      drawShell();
+
       const canRestart = !!window.PeakExeAndroid?.restartApp;
       const msg = out.message || "Backup restored successfully.";
       S.storRestored = msg;
+      if (S.view === "settings") await drawSettings().catch(() => {});
+
+      await new Promise(res => setTimeout(res, 0));
       if (await ask(
         "Backup restored",
         canRestart ? `${msg} Restart PeakExe now so all restored settings take effect?` : `${msg} Reload the page now so all restored settings take effect?`,
@@ -10123,15 +10153,15 @@ document.addEventListener("change", async e => {
         else location.reload();
         return;
       }
-      await tick().catch(() => {});
-      toast("Backup restored. Tap Restart PeakExe to apply all settings.", "ok");
-      await drawSettings();
+      toast(canRestart ? "Backup restored. Tap Restart PeakExe to apply all settings." : "Backup restored. Tap Reload now to apply all settings.", "ok");
     } catch (er) {
       toast(er.message || "Could not restore backup.", "bad");
     } finally {
+      S._storRestoring = false;
       if (btn && btn.isConnected) { btn.disabled = false; btn.removeAttribute("aria-busy"); btn.innerHTML = prevHtml; }
       if (expBtn && expBtn.isConnected) expBtn.disabled = false;
     }
+    await tick().catch(() => {});
     return;
   }
   if (["as_ai", "as_chg", "as_sw", "as_music", "as_fx", "as_sfx"].includes(e.target.id)) {
@@ -12180,6 +12210,7 @@ async function stuAct(a, d, b) {
 /* ============================================================ render + polling */
 let _scrollingUntil = 0, _pendingRender = false, _renderDeferTimer = 0;
 function _uiBusy() {
+  if (S._storRestoring) return true;
   if (Date.now() < _scrollingUntil) return true;
   if ($("#formdlg")?.open || $("#tpldlg")?.open || $("#schdlg")?.open) return true;
   const ae = document.activeElement;
@@ -12216,6 +12247,7 @@ function render(force = false) {
   requestAnimationFrame(observeVideos);
 }
 async function tick() {
+  if (S._storRestoring) return;
   try {
     const got = await api("/api/sync?v=" + encodeURIComponent(S.syncV || ""));
     const fresh = !!got.jobs, stale = Date.now() - (S.ovAt || 0) > 20000;
@@ -12895,7 +12927,7 @@ document.addEventListener("click", async e => {
     }
     if (a === "storcancel") { await send("/api/storage", {cancel: true}, "PUT"); toast("Kept the current folder", "ok"); return drawSettings(); }
     if (a === "storbackup") {
-      if (b.disabled) return;
+      if (b.disabled || S._storRestoring) return;
       if (window.PeakExeAndroid) {
         const prevHtml = b.innerHTML;
         b.disabled = true; b.setAttribute("aria-busy", "true"); b.textContent = "Starting…";
@@ -12937,7 +12969,12 @@ document.addEventListener("click", async e => {
       }
       return;
     }
-    if (a === "storrestore") { const inp = $("#stor_restore_inp"); if (inp && !b.disabled) inp.click(); return; }
+    if (a === "storrestore") {
+      if (S._storRestoring || b.disabled) return;
+      const inp = $("#stor_restore_inp");
+      if (inp) inp.click();
+      return;
+    }
     if (a === "storrestart") {
       if (window.PeakExeAndroid?.restartApp) window.PeakExeAndroid.restartApp();
       else location.reload();

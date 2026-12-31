@@ -473,6 +473,57 @@ def _write_words_chunk(d: Path, bi: int, chunk_words: list):
     _put_in_place(tmp, target)
 
 
+def _saved_chunk_count(d: Path) -> int:
+    """Count contiguous saved chunk files starting from 0000.json (recovers kills before job['done_blocks'] save)."""
+    cd = _words_chunk_dir(d)
+    if not cd.is_dir():
+        return 0
+    idxs = set()
+    for f in cd.glob("*.json"):
+        try:
+            if f.stat().st_size >= 2:
+                idxs.add(int(f.stem))
+        except (OSError, ValueError):
+            continue
+    count = 0
+    while count in idxs:
+        count += 1
+    return count
+
+
+def _load_words_chunk(d: Path, bi: int) -> list | None:
+    """Load a single saved chunk file by block index, or None if missing/corrupt."""
+    f = _words_chunk_dir(d) / f"{bi:04d}.json"
+    if not f.is_file():
+        return None
+    try:
+        data = json.loads(f.read_text(encoding="utf-8"))
+        return data if isinstance(data, list) else None
+    except (OSError, ValueError):
+        return None
+
+
+def _valid_audio_wav(wav: Path, expected_dur: float = 0.0) -> bool:
+    """Validate an existing 16kHz mono 16-bit PCM WAV before reusing it on resume."""
+    try:
+        if not wav.is_file():
+            return False
+        size = wav.stat().st_size
+        if size <= 44:
+            return False
+        data_offset, nframes = media._find_wav_data_offset(wav)
+        if nframes <= 0 or size < data_offset + nframes * 2:
+            return False
+        if expected_dur > 0:
+            dur = nframes / 16000.0
+            min_ok = min(expected_dur * 0.90, max(0.0, expected_dur - 15.0))
+            if dur < min_ok:
+                return False
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _load_words_checkpoint(d: Path, max_blocks: int | None = None) -> list:
     """Load words from incremental chunk files (preferred) or legacy words.json."""
     cd = _words_chunk_dir(d)
@@ -2226,6 +2277,8 @@ def _run_job(job):
     video = None
     audio_offset = 0.0
     audio_from_video = False
+    wav = d / "audio.wav"
+    reuse_wav = False
     if src["type"] == "url":
         meta = media.info(src["url"])
         if meta["kind"] != "video":
@@ -2249,22 +2302,31 @@ def _run_job(job):
         pieces = span > LONG_VIDEO or meta["duration"] <= 0 or int(o["quality"]) > 1080
         if not pieces:  # shorter video: fetch all of it in the background while the audio is worked on
             video = fetch.submit(media.download, src["url"], d, int(o["quality"]))
-        seen = [-1.0]
+        can_reuse_offset = (not o.get("range_start")) or ("audio_offset" in job)
+        reuse_wav = resuming and can_reuse_offset and _valid_audio_wav(wav, float(span or 0.0))
+        if reuse_wav:
+            audio_offset = float(job.get("audio_offset") or 0.0)
+            audio_file = wav
+            notes.append("Reused validated audio.wav on resume")
+        else:
+            seen = [-1.0]
 
-        def got(p):                       # the bar moves in whole percents: no need to save the file a hundred times a second
-            if p - seen[0] >= 0.01 or p >= 1:
-                seen[0] = p
-                _set(job, progress=0.03 + 0.1 * p)
+            def got(p):                       # the bar moves in whole percents: no need to save the file a hundred times a second
+                if p - seen[0] >= 0.01 or p >= 1:
+                    seen[0] = p
+                    nxt = 0.03 + 0.1 * p
+                    _set(job, progress=max(float(job.get("progress") or 0.0), nxt) if resuming else nxt)
 
-        try:
-            audio_file, audio_offset = media.download_audio_range(src["url"], d, o.get("range_start") or 0, o.get("range_end"), got)
-        except Exception as e:  # noqa: BLE001
-            if video is None:
-                raise
-            notes.append(f"Audio download failed ({str(e)[-80:]}), using video file instead")
-            audio_file = video.result()
-            audio_offset = 0.0
-            audio_from_video = True
+            try:
+                audio_file, audio_offset = media.download_audio_range(src["url"], d, o.get("range_start") or 0, o.get("range_end"), got)
+            except Exception as e:  # noqa: BLE001
+                if video is None:
+                    raise
+                notes.append(f"Audio download failed ({str(e)[-80:]}), using video file instead")
+                audio_file = video.result()
+                audio_offset = 0.0
+                audio_from_video = True
+            job["audio_offset"] = audio_offset
     else:
         pieces, audio_file = False, Path(src["path"])
         info = media.probe(audio_file)
@@ -2274,11 +2336,14 @@ def _run_job(job):
         if not job.get("thumb") and media.save_thumb(d, video=audio_file):
             _set(job, thumb=True)
         _auto_style(job, o, d, video=audio_file)
-    wav = d / "audio.wav"
-    media.extract_audio(audio_file, wav)
+        reuse_wav = resuming and _valid_audio_wav(wav, float(info["duration"] or 0.0))
+        if reuse_wav:
+            notes.append("Reused validated audio.wav on resume")
+    if not reuse_wav:
+        media.extract_audio(audio_file, wav)
     audio = media.open_audio(wav)
     try:
-        if src["type"] == "url" and not audio_from_video:
+        if src["type"] == "url" and not audio_from_video and not reuse_wav:
             audio_file.unlink(missing_ok=True)
         if not job["duration"]:
             job["duration"] = len(audio) / 16000
@@ -2354,10 +2419,14 @@ def _run_job(job):
         # is strictly serialized (reinforced by FFmpegBridge.ffmpegLock on Kotlin side).
         renders = ThreadPoolExecutor(1, thread_name_prefix="render") if is_android else ThreadPoolExecutor(max(2, min(6, cpus // 3)))
         futures = []
-        step = BLOCK * 16000 if span > PROGRESSIVE_FROM else hi - lo
+        # Android checkpoints ~5 min blocks on videos >8 min; desktop keeps 10m / 20m timing.
+        block_sec = 5 * 60 if is_android else BLOCK
+        prog_from = 8 * 60 if is_android else PROGRESSIVE_FROM
+        step = block_sec * 16000 if span > prog_from else hi - lo
         blocks = [(x, min(hi, x + step)) for x in range(lo, hi, step)] or [(lo, hi)]
         words, tokens, model = [], 0, None
         done_blocks = 0
+        saved_chunks = 0
         yt = None
         if src["type"] == "url" and config.YT_TRANSCRIPT and media.is_youtube(src["url"]) and not forcing:
             try:
@@ -2384,10 +2453,16 @@ def _run_job(job):
         elif not resuming:
             shutil.rmtree(_words_chunk_dir(d), ignore_errors=True)
         if resuming:
+            saved_chunks = min(_saved_chunk_count(d), len(blocks))
             done_blocks = min(int(job.get("done_blocks", 0)), len(blocks))
+            if saved_chunks > done_blocks:
+                # Killed after _write_words_chunk(d, bi) and before job["done_blocks"] = bi + 1 was saved:
+                # keep done_blocks for AI clip-finding replay, but reuse saved transcript chunks without re-transcribing.
+                notes.append(f"Recovered {saved_chunks} saved transcript chunk(s) (done_blocks={done_blocks})")
             words = _load_words_checkpoint(d, max_blocks=done_blocks)
             if not _has_words(d):
                 done_blocks = 0
+                saved_chunks = 0
             tokens, model = int((job.get("ai") or {}).get("tokens", 0)), (job.get("ai") or {}).get("model")
             if done_blocks < len(blocks):     # words past the last finished part are transcribed again
                 cut = (blocks[done_blocks][0] / 16000) + audio_offset
@@ -2439,9 +2514,15 @@ def _run_job(job):
             shift = (a / 16000) + audio_offset
             b_sec = shift + (b - a) / 16000
             where = f" (minute {round((a - lo) / 16000 / 60)} of {round(span / 60)})" if len(blocks) > 1 else ""
+            reused_chunk = None
+            if resuming and not forcing and bi < saved_chunks:
+                reused_chunk = _load_words_chunk(d, bi)
             if forcing:
                 _set(job, stage="Looking closely for the best moments" + where, step="moments")
                 bw = [dict(w, s=round(w["s"] - shift, 2), e=round(w["e"] - shift, 2)) for w in words if shift <= w["s"] < b_sec]
+            elif reused_chunk is not None:
+                _set(job, stage="Reading saved transcript" + where, step="words")
+                bw = [dict(w, s=round(w["s"] - shift, 2), e=round(w["e"] - shift, 2)) for w in reused_chunk]
             elif yt:
                 _set(job, stage="Reading the transcript" + where, step="words")
                 bw = [dict(w, s=round(w["s"] - shift, 2), e=round(w["e"] - shift, 2)) for w in yt[0] if shift <= w["s"] < b_sec]
@@ -2454,9 +2535,12 @@ def _run_job(job):
             _checkpoint(job)
             _set(job, progress=max(job["progress"], 0.14 + 0.78 * (b - lo) / max(1, hi - lo)))
             if not forcing:
-                shifted = [dict(w, s=round(w["s"] + shift, 2), e=round(w["e"] + shift, 2)) for w in bw]
-                words.extend(shifted)
-                _write_words_chunk(d, bi, shifted)
+                if reused_chunk is not None:
+                    words.extend(reused_chunk)
+                else:
+                    shifted = [dict(w, s=round(w["s"] + shift, 2), e=round(w["e"] + shift, 2)) for w in bw]
+                    words.extend(shifted)
+                    _write_words_chunk(d, bi, shifted)
             _set(job, stage=("Looking closely for the best moments" if forcing else "Finding the best moments") + where, step="moments", word_count=len(words))
             left = int(o["max_clips"]) - len(job["clips"])
             if left <= 0 or len(bw) < 8:

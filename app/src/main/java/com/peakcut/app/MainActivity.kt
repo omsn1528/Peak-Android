@@ -812,6 +812,18 @@ class MainActivity : AppCompatActivity() {
         fun restartApp() {
             runOnUiThread {
                 try {
+                    if (com.chaquo.python.Python.isStarted()) {
+                        com.chaquo.python.Python.getInstance()
+                            .getModule("studio.storage")
+                            .callAttr("invalidate_caches")
+                    }
+                } catch (_: Exception) {}
+                try {
+                    if (this@MainActivity::webView.isInitialized) {
+                        webView.clearCache(true)
+                    }
+                } catch (_: Exception) {}
+                try {
                     stopService(Intent(this@MainActivity, PeakCutService::class.java))
                 } catch (_: Exception) {}
                 val launch = packageManager.getLaunchIntentForPackage(packageName)?.apply {
@@ -990,6 +1002,11 @@ class MainActivity : AppCompatActivity() {
                         renderCrashCount = 1
                     }
                     lastRenderCrashAt = now
+                    val didCrash = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) detail?.didCrash() else null
+                    val prio = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) detail?.rendererPriorityAtExit() else null
+                    val diagMsg = "didCrash=$didCrash prio=$prio count=$renderCrashCount finishing=$isFinishing destroyed=$isDestroyed"
+                    android.util.Log.e("PeakExeWebView", "onRenderProcessGone: $diagMsg")
+                    logLifecycleEvent("error", "webview_render_gone", "crashed", diagMsg)
                     try {
                         val dead = view ?: if (this@MainActivity::webView.isInitialized) this@MainActivity.webView else null
                         if (dead != null) {
@@ -1008,6 +1025,7 @@ class MainActivity : AppCompatActivity() {
                                 }
                             }
                         } else {
+                            logLifecycleEvent("error", "webview_render_halted", "paused", "Stopped auto-recreate after $renderCrashCount rapid crashes")
                             runOnUiThread {
                                 Toast.makeText(
                                     this@MainActivity,
@@ -1149,20 +1167,55 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun trimLevelName(level: Int): String = when (level) {
+        ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE -> "RUNNING_MODERATE"
+        ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> "RUNNING_LOW"
+        ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> "RUNNING_CRITICAL"
+        ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> "UI_HIDDEN"
+        ComponentCallbacks2.TRIM_MEMORY_BACKGROUND -> "BACKGROUND"
+        ComponentCallbacks2.TRIM_MEMORY_MODERATE -> "MODERATE"
+        ComponentCallbacks2.TRIM_MEMORY_COMPLETE -> "COMPLETE"
+        else -> "LEVEL_$level"
+    }
+
+    private fun logLifecycleEvent(level: String, op: String, status: String, msg: String) {
+        val svc = PeakCutService.instance
+        if (svc != null) {
+            svc.logLifecycleEvent(level, op, status, msg)
+            return
+        }
+        when (level) {
+            "error" -> android.util.Log.e("PeakExeLifecycle", "[$level] $op ($status): $msg")
+            "warn" -> android.util.Log.w("PeakExeLifecycle", "[$level] $op ($status): $msg")
+            else -> android.util.Log.i("PeakExeLifecycle", "[$level] $op ($status): $msg")
+        }
+        thread(name = "PeakExeLifecycleLog", isDaemon = true) {
+            try {
+                if (com.chaquo.python.Python.isStarted()) {
+                    com.chaquo.python.Python.getInstance().getModule("studio.pxlog").callAttr(
+                        "log", level, "lifecycle", op, status,
+                        com.chaquo.python.Kwarg("error_msg", msg)
+                    )
+                }
+            } catch (_: Exception) {}
+        }
+    }
+
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
-            level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
-            level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
+        if (level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+            level >= ComponentCallbacks2.TRIM_MEMORY_COMPLETE
         ) {
-            val includeDisk = level >= ComponentCallbacks2.TRIM_MEMORY_COMPLETE ||
-                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
-            releaseNonCriticalMemory(includeDisk)
+            logLifecycleEvent("warn", "trim_memory_critical", "warn", "onTrimMemory level=$level (${trimLevelName(level)})")
+            releaseNonCriticalMemory(includeDisk = true)
+        } else if (level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            android.util.Log.i("PeakExeMem", "onTrimMemory RUNNING_LOW (level=$level) — preserving WebView cache")
         }
     }
 
     override fun onLowMemory() {
         super.onLowMemory()
+        logLifecycleEvent("warn", "low_memory", "warn", "onLowMemory triggered")
         releaseNonCriticalMemory(includeDisk = true)
     }
 

@@ -365,6 +365,145 @@ def make_backup_zip() -> tuple[bytes, str]:
     return buf.getvalue(), f"peakexe-backup-{ts}.zip"
 
 
+def invalidate_caches() -> None:
+    """Clear all in-memory caches whose backing files or DB tables may change after a restore."""
+    import sys
+
+    _used["at"] = 0.0
+    _used["bytes"] = 0
+
+    try:
+        config._kept.clear()
+    except Exception:
+        pass
+
+    pkg = __package__ or "studio"
+
+    def _mod(name: str):
+        return sys.modules.get(f"{pkg}.{name}")
+
+    _ai = _mod("ai")
+    if _ai is not None:
+        try:
+            if hasattr(_ai, "_saved"):
+                _ai._saved.update(at=None, data={})
+            if hasattr(_ai, "reset_failover_state"):
+                _ai.reset_failover_state()
+            if hasattr(_ai, "problem") and isinstance(_ai.problem, dict):
+                _ai.problem.update(at=0.0, text="")
+        except Exception:
+            pass
+
+    _usage = _mod("usage")
+    if _usage is not None:
+        try:
+            if hasattr(_usage, "forget_all"):
+                _usage.forget_all()
+            elif hasattr(_usage, "_brief"):
+                _usage._brief.clear()
+        except Exception:
+            pass
+
+    _accounts = _mod("accounts")
+    if _accounts is not None:
+        try:
+            if hasattr(_accounts, "_apps_seen"):
+                _accounts._apps_seen.update(at=None, data={})
+        except Exception:
+            pass
+
+    _creators = _mod("creators")
+    if _creators is not None:
+        try:
+            if hasattr(_creators, "_mem"):
+                _creators._mem.clear()
+            if hasattr(_creators, "_lib_mem"):
+                _creators._lib_mem.clear()
+        except Exception:
+            pass
+
+    _templates = _mod("templates")
+    if _templates is not None:
+        try:
+            if hasattr(_templates, "_mem"):
+                _templates._mem.clear()
+        except Exception:
+            pass
+
+    _posting = _mod("posting")
+    if _posting is not None:
+        try:
+            with _posting._lock:
+                _posting._posts = []
+                _posting._loaded = False
+        except Exception:
+            pass
+
+    _subtitles = _mod("subtitles")
+    if _subtitles is not None:
+        try:
+            _subtitles._cached_vocab = None
+            _subtitles._cached_mtime = 0.0
+        except Exception:
+            pass
+
+    _notices = _mod("notices")
+    if _notices is not None:
+        try:
+            if hasattr(_notices, "_unread"):
+                _notices._unread.clear()
+        except Exception:
+            pass
+
+    _admin = _mod("admin")
+    if _admin is not None:
+        try:
+            if hasattr(_admin, "_rows_cache"):
+                _admin._rows_cache.update(t=0.0, users=[])
+        except Exception:
+            pass
+
+    _zernio = _mod("zernio")
+    if _zernio is not None:
+        try:
+            if hasattr(_zernio, "_looked"):
+                _zernio._looked.clear()
+        except Exception:
+            pass
+
+    _auth = _mod("auth")
+    if _auth is not None:
+        try:
+            _auth._local = None
+            if hasattr(_auth, "_verified"):
+                _auth._verified.clear()
+            if hasattr(_auth, "_photos"):
+                _auth._photos.clear()
+            if hasattr(_auth, "_seen"):
+                _auth._seen.clear()
+        except Exception:
+            pass
+
+    _server = _mod("server")
+    if _server is not None:
+        try:
+            if hasattr(_server, "_disk"):
+                _server._disk.clear()
+        except Exception:
+            pass
+
+    _ctx = _mod("ctx")
+    if _ctx is not None:
+        try:
+            if hasattr(_ctx, "_ver"):
+                for u in list(_ctx._ver.keys()):
+                    _ctx._ver[u] += 1
+            if hasattr(_ctx, "bump"):
+                _ctx.bump()
+        except Exception:
+            pass
+
+
 def _copy_file_atomic(src: Path, dst: Path) -> None:
     dst.parent.mkdir(parents=True, exist_ok=True)
     tmp = dst.with_name(f"{dst.name}.{os.getpid()}.{threading.get_ident()}.tmp")
@@ -581,23 +720,8 @@ def restore_backup_zip(raw_bytes: bytes) -> dict:
                     f"Restore failed and previous data was rolled back: {swap_err}"
                 ) from swap_err
 
-            # Invalidate in-memory caches and re-run forward-safe DB schema init on restored SQLite files.
-            try:
-                config._kept.clear()
-            except Exception:
-                pass
-            try:
-                from . import creators as _creators
-                _creators._mem.clear()
-            except Exception:
-                pass
-            try:
-                from . import posting as _posting
-                with _posting._lock:
-                    _posting._posts = []
-                    _posting._loaded = False
-            except Exception:
-                pass
+            # Invalidate all in-memory caches and re-run forward-safe DB schema init on restored SQLite files.
+            invalidate_caches()
             if db_files:
                 try:
                     from . import db as _db
@@ -605,6 +729,7 @@ def restore_backup_zip(raw_bytes: bytes) -> dict:
                     _db.init()
                 except Exception:
                     pass
+                invalidate_caches()
         finally:
             _restore_lock.release()
 
