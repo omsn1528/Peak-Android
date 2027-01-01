@@ -246,13 +246,34 @@ def local_user():
     everything. If accounts were used here before, the oldest one becomes the owner, so nothing they made is lost."""
     global _local
     if _local is None:
+        u = None
         with db.engine.begin() as c:
-            u = c.execute(sa.select(db.users).order_by(db.users.c.created_at).limit(1)).first()
+            u = c.execute(
+                sa.select(db.users)
+                .where(sa.or_(db.users.c.id == LOCAL_ID, db.users.c.email == "you@localhost"))
+                .limit(1)
+            ).first()
             if not u:
-                c.execute(db.users.insert().values(id=LOCAL_ID, email="you@localhost", name="You", is_admin=True, created_at=time.time()))
-            elif not u.is_admin or u.disabled:
+                u = c.execute(sa.select(db.users).order_by(db.users.c.created_at).limit(1)).first()
+            if u and (not u.is_admin or u.disabled):
                 c.execute(db.users.update().where(db.users.c.id == u.id).values(is_admin=True, disabled=False))
-            uid = u.id if u else LOCAL_ID
+        if not u:
+            try:
+                with db.engine.begin() as c:
+                    c.execute(db.users.insert().values(id=LOCAL_ID, email="you@localhost", name="You", is_admin=True, created_at=time.time()))
+            except sa.exc.IntegrityError:
+                pass
+            with db.engine.begin() as c:
+                u = c.execute(
+                    sa.select(db.users)
+                    .where(sa.or_(db.users.c.id == LOCAL_ID, db.users.c.email == "you@localhost"))
+                    .limit(1)
+                ).first()
+                if not u:
+                    u = c.execute(sa.select(db.users).order_by(db.users.c.created_at).limit(1)).first()
+                if u and (not u.is_admin or u.disabled):
+                    c.execute(db.users.update().where(db.users.c.id == u.id).values(is_admin=True, disabled=False))
+        uid = u.id if u else LOCAL_ID
         config.user_dir(uid).mkdir(parents=True, exist_ok=True)
         mark_verified(uid)
         _local = get_user(uid)

@@ -62,15 +62,77 @@ def cyrillic_font(name: str, text: str) -> str:
 CAP_MAX_W = int(round(920 * _SX))
 
 
+def font_search_dirs() -> list[Path]:
+    """Candidate directories for caption TTF fonts, resolved dynamically at call time."""
+    dirs: list[Path] = []
+    seen: set[str] = set()
+
+    def _add(p):
+        if not p:
+            return
+        try:
+            sp = str(p)
+        except Exception:
+            return
+        if sp and sp not in seen:
+            seen.add(sp)
+            dirs.append(Path(sp))
+
+    _add(os.environ.get("PEAKCUT_FONTS_DIR"))
+    _add(config.FONTS_DIR)
+    _add(Path(__file__).resolve().parent / "fonts")
+    web_env = os.environ.get("PEAKCUT_WEB_DIR")
+    if web_env:
+        wp = Path(web_env)
+        _add(wp / "fonts")
+        _add(wp.parent / "fonts")
+    data_env = os.environ.get("PEAKCUT_DATA")
+    if data_env:
+        dp = Path(data_env)
+        _add(dp / "fonts")
+        _add(dp.parent / "fonts")
+    return dirs
+
+
+def find_font_path(fname: str) -> Path | None:
+    """Resolve a TTF font file across all candidate dirs, falling back to Poppins-ExtraBold.ttf or any .ttf."""
+    cands = [fname]
+    default_f = FONT_FILES.get("Poppins ExtraBold", "Poppins-ExtraBold.ttf")
+    if default_f not in cands:
+        cands.append(default_f)
+    dirs = font_search_dirs()
+    for name in cands:
+        for d in dirs:
+            p = d / name
+            if p.is_file():
+                return p
+    for d in dirs:
+        try:
+            if d.is_dir():
+                for p in d.glob("*.ttf"):
+                    if p.is_file():
+                        return p
+        except Exception:
+            continue
+    return None
+
+
 class _Font:
     _cache: dict = {}
 
     def __init__(self, name):
         import struct
         fname = FONT_FILES.get(name, FONT_FILES["Poppins ExtraBold"])
-        path = config.FONTS_DIR / fname
-        if not path.is_file():
-            path = Path(__file__).resolve().parent / "fonts" / fname
+        path = find_font_path(fname)
+        if path is None:
+            pxlog.log("warn", "render.font_missing", f"Font file not found: {fname}; using fallback metrics")
+            self.upm = 1000
+            self.asc = 1050
+            self.desc = 350
+            self.cap = 700
+            self.path = ""
+            self._pil = {}
+            return
         d = path.read_bytes()
         tables = {}
         for i in range(struct.unpack(">H", d[4:6])[0]):
@@ -193,10 +255,22 @@ GROUP_BRIDGE_GAP = 0.65  # bridge short gaps between consecutive groups so capti
 
 
 def install_fonts():
-    src = Path(__file__).resolve().parent / "fonts"
-    for f in src.glob("*.ttf"):
-        if not (config.FONTS_DIR / f.name).exists():
-            shutil.copyfile(f, config.FONTS_DIR / f.name)
+    dst_env = os.environ.get("PEAKCUT_FONTS_DIR")
+    dst_dir = Path(dst_env) if dst_env else config.FONTS_DIR
+    try:
+        dst_dir.mkdir(parents=True, exist_ok=True)
+    except Exception:
+        return
+    for src in font_search_dirs():
+        if src == dst_dir or not src.is_dir():
+            continue
+        for f in src.glob("*.ttf"):
+            target = dst_dir / f.name
+            if not target.exists():
+                try:
+                    shutil.copyfile(f, target)
+                except Exception:
+                    pass
 
 
 LAYOUTS = {

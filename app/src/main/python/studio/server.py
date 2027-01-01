@@ -2425,9 +2425,9 @@ def caption_font(name: str):
     """The caption fonts, so the template preview draws with the same letters as the clips."""
     if name not in templates.FONTS.values():
         raise HTTPException(404, "No such font")
-    f = config.FONTS_DIR / name
-    if not f.is_file():
-        f = Path(render.__file__).resolve().parent / "fonts" / name
+    f = render.find_font_path(name)
+    if f is None or not f.is_file():
+        raise HTTPException(404, "Font file unavailable")
     return FileResponse(f, media_type="font/ttf",
                         headers={"Cache-Control": "public, max-age=3600"})
 
