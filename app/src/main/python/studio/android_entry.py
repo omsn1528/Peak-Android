@@ -2,6 +2,7 @@
 import errno
 import os
 import socket
+import sys
 import threading
 import time
 import traceback
@@ -84,7 +85,15 @@ def start(context, files_dir: str, cache_dir: str):
     try:
         os.environ["PEAKCUT_ANDROID"] = "1"
         os.environ["PEAKCUT_DATA"] = str(Path(files_dir) / "data")
-        os.environ["PEAKCUT_WEB_DIR"] = str(Path(files_dir) / "web")
+        web_dir = Path(files_dir) / "web"
+        os.environ["PEAKCUT_WEB_DIR"] = str(web_dir)
+        # If studio.config / studio.server were already imported before env was set, patch their cached paths.
+        _cfg_mod = sys.modules.get("studio.config")
+        if _cfg_mod is not None:
+            _cfg_mod.WEB_DIR = web_dir
+        _srv_mod = sys.modules.get("studio.server")
+        if _srv_mod is not None:
+            _srv_mod.WEB = web_dir
         os.environ["PEAKCUT_FONTS_DIR"] = str(Path(files_dir) / "fonts")
         os.environ["PEAKCUT_LIBRARY_DIR"] = str(Path(files_dir) / "library")
         os.environ["PEAKCUT_CACHE_DIR"] = cache_dir

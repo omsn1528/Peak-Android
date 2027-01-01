@@ -479,11 +479,31 @@ def _need_verified():
 
 
 # ================================================================ pages
+def _web_dir() -> Path:
+    """Resolve the active web directory dynamically so a frozen import-time WEB can never cause a 500."""
+    candidates = []
+    env_web = os.environ.get("PEAKCUT_WEB_DIR", "").strip()
+    if env_web:
+        candidates.append(Path(env_web))
+    env_data = os.environ.get("PEAKCUT_DATA_DIR", "").strip()
+    if env_data:
+        candidates.append(Path(env_data).parent / "web")
+    candidates.append(config.WEB_DIR)
+    for cand in candidates:
+        try:
+            if (cand / "index.html").is_file():
+                return cand
+        except OSError:
+            continue
+    return WEB
+
+
 def _page(name, shared=False):
     """A page. The browser keeps its copy and asks each time whether it has changed; when it has not, the answer
     is a few bytes ("not modified") instead of the whole page again. Signed-in pages are never kept by anything
     in between (a proxy or CDN), only by the person's own browser."""
-    target = WEB / name
+    base = _web_dir()
+    target = base / name
     try:
         ota_web = os.environ.get("PEAKCUT_OTA_WEB", "").strip()
         if ota_web:
@@ -491,7 +511,7 @@ def _page(name, shared=False):
             if cand.is_file() and cand.stat().st_size > 0:
                 target = cand
     except Exception:  # noqa: BLE001 - corrupt/partial OTA web must fall back to bundled WEB
-        target = WEB / name
+        target = base / name
     return FileResponse(target, headers={"Cache-Control": ("public" if shared else "private") + ", no-cache"})
 
 
@@ -500,7 +520,7 @@ _LANDING: dict = {}
 
 @app.get("/")
 def landing():
-    f = WEB / "landing.html"
+    f = _web_dir() / "landing.html"
     m = f.stat().st_mtime
     if _LANDING.get("m") != m:
         html = f.read_text(encoding="utf-8").replace("{{SITE}}", config.PUBLIC_URL)
@@ -562,7 +582,7 @@ def legal_page(request: Request):
     name = _h.escape(config.LEGAL_NAME or "PeakCut")
     law = (f"the laws of {_h.escape(config.LEGAL_COUNTRY)}" if config.LEGAL_COUNTRY
            else "the laws of the country where PeakCut's operator is established")
-    out = (_LEGAL_HTML or (WEB / "legal.html").read_text(encoding="utf-8"))
+    out = (_LEGAL_HTML or (_web_dir() / "legal.html").read_text(encoding="utf-8"))
     for k, v in {"{{CONTACT}}": who, "{{PAGE}}": page, "{{PAGE_PATH}}": page, "{{SITE}}": _h.escape(config.PUBLIC_URL),
                  "{{NAME}}": name, "{{LAW}}": law, "{{TITLE}}": title, "{{DESC}}": desc, "{{EXPIRY}}": ""}.items():
         out = out.replace(k, v)
@@ -615,7 +635,7 @@ def _web_file(rel: str) -> Path:
         cand = Path(ota_web) / rel
         if cand.is_file():
             return cand
-    return WEB / rel
+    return _web_dir() / rel
 
 
 @app.get("/brand/{name}")
