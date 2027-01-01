@@ -226,7 +226,7 @@ def _yt(url, work):
                             pxlog.log("warn", "download", f"yt_route_{name}", "offline_dns", error_msg=str(e2)[:160])
                             raise RuntimeError(NET_OFFLINE) from e2
                         raise
-                elif po_hit or not _DATA_REFUSED.search(err_s) or _BOT_CHECK.search(err_s) or "403" in err_s:
+                elif po_hit or not _DATA_REFUSED.search(err_s) or _BOT_CHECK.search(err_s) or _RATE_LIMIT.search(err_s) or _RELOAD_OR_CHALLENGE.search(err_s) or "403" in err_s:
                     raise
                 else:
                     time.sleep(2)
@@ -250,6 +250,12 @@ def _yt(url, work):
                 _mark_route_refused(name, YT_ROUTE_PO_REFUSED_PAUSE if po_hit else max(YT_PAUSE, 120))
                 pxlog.log("warn", "download", f"yt_route_{name}", "retry_next", error_msg=_scrub_urls(msg)[:160])
                 continue
+            if _RATE_LIMIT.search(msg):
+                _clear_route_last(name)
+                _mark_route_refused(name, max(YT_PAUSE, 120))
+                _yt_refused_until = time.time() + max(YT_PAUSE, 120)
+                pxlog.log("warn", "download", f"yt_route_{name}", "rate_limited", error_msg=_scrub_urls(msg)[:160])
+                raise YouTubeBlocked(YT_RATE_LIMITED) from e
             if po_hit or _BOT_CHECK.search(msg) or _DATA_REFUSED.search(msg) or _RELOAD_OR_CHALLENGE.search(msg) or (extra.get("proxy") and _PROXY_DOWN.search(msg)):
                 _clear_route_last(name)
                 is_po_or_403 = po_hit or ("403" in msg)
@@ -273,6 +279,7 @@ def _yt(url, work):
 
 _PROXY_DOWN = re.compile(r"Unable to connect to proxy|ProxyError|Tunnel connection failed|Connection refused", re.I)
 YT_BLOCKED = ("YouTube isn't letting Peak Exe download this video right now. Try again in a moment, upload the video file, or add YouTube cookies in Settings → YouTube.")
+YT_RATE_LIMITED = ("YouTube temporarily rate-limited this connection (HTTP 429) or requested verification. Wait a few minutes, switch network/Wi-Fi, add YouTube cookies in Settings → YouTube, or upload the video file.")
 NET_OFFLINE = "Network/DNS unavailable — check your internet connection and tap Retry."
 _OFFLINE_OR_DNS = re.compile(
     r"No address associated with hostname|Errno 7|NameResolutionError|Temporary failure in name resolution"
@@ -283,8 +290,9 @@ _NO_PICTURE = re.compile(r"Requested format is not available|Only images are ava
 _PO_TOKEN_ERR = re.compile(r"gvs po token|po token|po_token", re.I)
 _DRM_PROTECTED = re.compile(r"DRM protected|drm_protected", re.I)
 _BOT_CHECK = re.compile(r"not a bot|confirm you.?re not|sign in to confirm(?! your age)", re.I)
+_RATE_LIMIT = re.compile(r"HTTP Error 429|Too Many Requests|429: Too Many", re.I)
 _RELOAD_OR_CHALLENGE = re.compile(
-    r"page needs to be reloaded|reload the page|UNPLAYABLE|Signature extraction|nsig extraction|n-sig|challenge|Unable to extract player",
+    r"page needs to be reloaded|reload the page|UNPLAYABLE|Signature extraction|nsig extraction|n-sig|challenge|Unable to extract player|No player URL available",
     re.I,
 )
 # YouTube can also hand over the page and then refuse the video itself ("unable to download video data:
@@ -323,7 +331,8 @@ def check_youtube(url: str):
 
 def note_refusal(url: str, err) -> bool:
     """Is this error YouTube refusing the server? (The routes in _yt are already tried by then.)"""
-    return bool(is_youtube(url) and (_BOT_CHECK.search(str(err)) or _DATA_REFUSED.search(str(err))))
+    s = str(err)
+    return bool(is_youtube(url) and (_BOT_CHECK.search(s) or _RATE_LIMIT.search(s) or _DATA_REFUSED.search(s) or _RELOAD_OR_CHALLENGE.search(s)))
 
 
 def clear_refusal():
