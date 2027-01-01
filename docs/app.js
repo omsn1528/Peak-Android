@@ -1,4 +1,4 @@
-/* PeakExe v1.4.4 · PeakExe Port For Peakcut — Launch Site Interactions */
+/* PeakExe v1.4.5 · PeakExe Port For Peakcut — Launch Site Interactions */
 (function () {
   "use strict";
 
@@ -10,7 +10,7 @@
     daylight: { label: "Daylight", color: "#f7f8fb" },
   };
   const FALLBACK_RELEASE_URL = "https://github.com/omsn1528/PeakExe-Android/releases/latest";
-  const FALLBACK_VERSION = "1.4.4";
+  const FALLBACK_VERSION = "1.4.5";
 
   const root = document.documentElement;
   const prefersReducedMotion =
@@ -531,7 +531,7 @@
         if (data) applyRelease(data);
       })
       .catch(() => {
-        // Keep static v1.4.4 fallback content cleanly
+        // Keep static v1.4.5 fallback content cleanly
       });
   }
 })();
