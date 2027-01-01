@@ -32,8 +32,8 @@ from . import config, pxlog
 
 # name -> (label shown on the pages, address, how it is spoken to, where to get a key, an example model id)
 GEMINI_DEFAULT_MODEL = "gemini-2.5-flash-lite"
-GEMINI_FALLBACK_MODELS = ("gemini-2.5-flash-lite", "gemini-2.5-flash")
-_RETIRED_GEMINI_MODELS: set[str] = {"gemini-2.0-flash"}
+GEMINI_FALLBACK_MODELS = ("gemini-2.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.5-flash-lite")
+_RETIRED_GEMINI_MODELS: set[str] = {"gemini-2.0-flash", "gemini-2.5-flash"}
 
 PROVIDERS = {
     "gemini": ("Gemini", "https://generativelanguage.googleapis.com/v1beta/models", "gemini", "https://aistudio.google.com/apikey", GEMINI_DEFAULT_MODEL),
@@ -49,10 +49,10 @@ ALIASES = {"google": "gemini", "grok": "xai", "claude": "anthropic", "local": "o
 NO_KEY = {"ollama", "custom"}       # a model running on your own machine needs no key
 
 # ---------------------------------------------------------------- the settings in use
-DEFAULT_CONNECT_TIMEOUT = 10.0
-DEFAULT_READ_TIMEOUT = 30.0
-DEFAULT_WRITE_TIMEOUT = 30.0
-DEFAULT_POOL_TIMEOUT = 10.0
+DEFAULT_CONNECT_TIMEOUT = 8.0
+DEFAULT_READ_TIMEOUT = 15.0
+DEFAULT_WRITE_TIMEOUT = 15.0
+DEFAULT_POOL_TIMEOUT = 8.0
 MODEL_COOLDOWN_SECONDS = 90.0
 
 _lock = threading.Lock()
@@ -62,7 +62,7 @@ _MODEL_COOLDOWN_UNTIL: dict[str, float] = {}
 
 
 def _http_timeout(timeout=None) -> httpx.Timeout:
-    """Build an httpx.Timeout with a fast 30s default read timeout."""
+    """Build an httpx.Timeout with a fast 15s default read timeout."""
     if isinstance(timeout, httpx.Timeout):
         return timeout
     read = float(timeout) if timeout is not None else DEFAULT_READ_TIMEOUT

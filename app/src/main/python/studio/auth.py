@@ -102,9 +102,13 @@ def is_verified(uid: str) -> bool:
 
 
 def mark_verified(uid: str):
-    with db.engine.begin() as c:
-        if not c.execute(sa.select(db.email_ok.c.user_id).where(db.email_ok.c.user_id == uid)).first():
-            c.execute(db.email_ok.insert().values(user_id=uid, verified_at=time.time()))
+    try:
+        with db.engine.begin() as c:
+            if not c.execute(sa.select(db.email_ok.c.user_id).where(db.email_ok.c.user_id == uid)).first():
+                c.execute(db.email_ok.insert().values(user_id=uid, verified_at=time.time()))
+    except sa.exc.IntegrityError:
+        pass
+    _verified.add(uid)
 
 
 def _make_link(uid: str, purpose: str, ttl: int) -> str:
