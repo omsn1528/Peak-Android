@@ -629,47 +629,6 @@ html[data-theme="daylight"] .theme-dot {
   background: var(--emerald);
 }
 
-.checksum-box {
-  margin-top: 12px;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  font-size: 0.76rem;
-  color: var(--ink-muted);
-  max-width: 520px;
-}
-
-.checksum-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 6px;
-}
-.checksum-row:first-child { margin-top: 0; }
-
-.checksum-val {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  color: var(--ink-secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.copy-btn {
-  flex-shrink: 0;
-  min-height: 30px;
-  padding: 0 10px;
-  border-radius: var(--radius-pill);
-  font-size: 0.72rem;
-  font-weight: 700;
-  background: var(--orange-soft);
-  color: var(--orange);
-  border: 1px solid var(--orange-border);
-}
-
 /* ── Auto-Animated 4-Screenshot Phone Showcase ──────────────────── */
 .hero-visual {
   position: relative;

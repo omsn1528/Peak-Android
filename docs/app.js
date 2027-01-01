@@ -362,36 +362,6 @@
     video.addEventListener("pause", () => updateDemoBtn(video, btn));
   });
 
-  /* ── Copy Helper for SHA-256 Checksums ────────────────────────── */
-  function copyText(text, label) {
-    if (!text) return;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(
-        () => showToast(label + " copied"),
-        () => fallbackCopy(text, label)
-      );
-    } else {
-      fallbackCopy(text, label);
-    }
-  }
-
-  function fallbackCopy(text, label) {
-    const ta = document.createElement("textarea");
-    ta.value = text;
-    ta.setAttribute("readonly", "");
-    ta.style.position = "fixed";
-    ta.style.opacity = "0";
-    document.body.appendChild(ta);
-    ta.select();
-    try {
-      document.execCommand("copy");
-      showToast(label + " copied");
-    } catch (_) {
-      showToast("Could not copy " + label);
-    }
-    document.body.removeChild(ta);
-  }
-
   /* ── Release Metadata Hydration (./release.json) ──────────────── */
   function formatDate(iso) {
     if (!iso) return "";
@@ -418,40 +388,6 @@
     const n = Number(val);
     if (!Number.isFinite(n) || n <= 0) return "";
     return (n / (1024 * 1024)).toFixed(1) + " MB";
-  }
-
-  function renderChecksums(rel) {
-    const box = document.getElementById("checksum-box");
-    if (!box) return;
-    const rows = [];
-    if (rel.arm64Sha256) rows.push({ label: "arm64 SHA-256", value: String(rel.arm64Sha256) });
-    if (rel.arm32Sha256) rows.push({ label: "arm32 SHA-256", value: String(rel.arm32Sha256) });
-    if (!rows.length) {
-      box.hidden = true;
-      return;
-    }
-
-    box.innerHTML = "";
-    rows.forEach((row) => {
-      const wrap = document.createElement("div");
-      wrap.className = "checksum-row";
-
-      const val = document.createElement("span");
-      val.className = "checksum-val";
-      val.title = row.value;
-      val.textContent = row.label + ": " + row.value;
-
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "copy-btn";
-      btn.textContent = "Copy";
-      btn.addEventListener("click", () => copyText(row.value, row.label));
-
-      wrap.appendChild(val);
-      wrap.appendChild(btn);
-      box.appendChild(wrap);
-    });
-    box.hidden = false;
   }
 
   function renderNotes(notes) {
@@ -519,7 +455,6 @@
       metaDateEl.textContent = "Updated " + formatDate(rel.publishedAt);
     }
 
-    renderChecksums(rel);
     renderNotes(rel.notes);
   }
 
