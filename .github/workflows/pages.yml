@@ -78,9 +78,18 @@ jobs:
                   return digest.split(":", 1)[1].strip().lower()
               return ""
 
-          def find_apk_asset(assets: list[dict], kind: str) -> dict | None:
+          def find_apk_asset(assets: list[dict], kind: str, preferred_name: str = "") -> dict | None:
               apks = [a for a in assets if str(a.get("name", "")).lower().endswith(".apk")]
+              pref = preferred_name.strip().lower()
+              if pref:
+                  for a in apks:
+                      if str(a.get("name", "")).strip().lower() == pref:
+                          return a
               if kind == "arm64":
+                  for a in apks:
+                      n = str(a.get("name", "")).lower()
+                      if n.startswith("peakexe-latest-") and ("64bit" in n or "arm64-v8a" in n):
+                          return a
                   for a in apks:
                       n = str(a.get("name", "")).lower()
                       if "64bit" in n or "arm64-v8a" in n:
@@ -188,15 +197,16 @@ jobs:
               except (urllib.error.URLError, TimeoutError, ValueError) as exc:
                   print(f"::warning::latest-update.json unavailable (using release metadata fallback): {exc}")
 
-          arm64_asset = find_apk_asset(assets, "arm64")
+          preferred_arm64 = str(manifest.get("signedApkName") or "")
+          arm64_asset = find_apk_asset(assets, "arm64", preferred_arm64)
           arm32_asset = find_apk_asset(assets, "arm32")
 
           version = extract_version(manifest, release, arm64_asset)
           tag = str(release.get("tag_name") or manifest.get("tag") or "latest")
           changelog = manifest.get("changelog")
           notes = []
-          if version == "1.4.4" or tag.strip().lstrip("vV") == "1.4.4":
-              notes = parse_notes_from_changelog("1.4.4", limit=16)
+          if version:
+              notes = parse_notes_from_changelog(version, limit=16)
           if not notes:
               notes = (
                   [clean_bullet(str(item)) for item in changelog if str(item).strip()][:8]

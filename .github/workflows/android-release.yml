@@ -147,7 +147,7 @@ jobs:
             CERT_OUT=$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK")
             echo "$CERT_OUT"
             SIGNED_CERT=$(echo "$CERT_OUT" | sed -n 's/.*SHA-256 digest:\s*//p' | head -n1 | tr -d ':\r\n ' | tr '[:upper:]' '[:lower:]')
-            SIGNED_NAME="PeakExe-v${VER_NAME}-64bit-arm64-v8a.apk"
+            SIGNED_NAME="PeakExe-latest-v${VER_NAME}-64bit-arm64-v8a.apk"
             OUT="release-artifacts/${SIGNED_NAME}"
             cp "$APK" "$OUT"
             SIGNED_SIZE=$(stat -c%s "$OUT")
@@ -254,10 +254,12 @@ jobs:
           # Keep all previous versioned releases & APKs intact; update the rolling 'latest' release
           # for the in-app updater manifest AND create/update a permanent release for v${VER_NAME}.
           if gh release view latest -R "$REPO" >/dev/null 2>&1; then
-            # Only replace old 64-bit APK assets; preserve arm32 APKs and OTA zips on 'latest'.
+            # Keep PeakExe-v1.4.4-64bit-arm64-v8a.apk; remove obsolete 1.4.4 32-bit APK and replace only old latest-prefixed 64-bit APKs.
             for asset in $(gh release view latest -R "$REPO" --json assets -q '.assets[].name'); do
               case "$asset" in
-                PeakExe-*-64bit-*.apk) gh release delete-asset latest "$asset" -R "$REPO" -y || true ;;
+                PeakExe-v1.4.4-64bit-arm64-v8a.apk) echo "Keeping $asset" ;;
+                PeakExe-v1.4.4-32bit-armeabi-v7a.apk) gh release delete-asset latest "$asset" -R "$REPO" -y || true ;;
+                PeakExe-latest-*-64bit-*.apk) gh release delete-asset latest "$asset" -R "$REPO" -y || true ;;
               esac
             done
             gh release upload latest release-artifacts/PeakExe-*.apk release-artifacts/SHA256SUMS.txt release-artifacts/latest-update.json -R "$REPO" --clobber

@@ -2,6 +2,24 @@
 
 All notable changes to **PeakExe for Android** are documented in this file.
 
+## [1.4.5] - 2027-01-01
+
+### Fixed
+- **Reopen 500 & Dynamic Asset/Font Resolution:** Resolved `WEB_DIR` dynamically across `android_entry.py`, `config.py`, and `server.py` (fixes reopen HTTP 500 `13e10e63e0`) and added dynamic font fallback to `Poppins-ExtraBold.ttf` in `render.py`.
+- **Database IntegrityError Guards:** Added `sa.exc.IntegrityError` race-condition guards with safe re-query in `auth.py` for both `local_user()` and `mark_verified()` (`email_ok.user_id`).
+- **Faster Gemini Failover:** Retired deprecated `gemini-2.5-flash` / `gemini-2.0-flash` models (fixes HTTP 404), kept `gemini-2.5-flash-lite` as default, and tightened failover timeouts (`connect 8s`, `read 15s`, `write 15s`, `pool 8s`, `90s` cooldown).
+- **Recovery & Diagnostics:** Added HTML 500 recovery page, OTA web fallback, `Python.isStarted` guard, `pxlog.py` `error_id` safety check, and dynamic `APP_VERSION` (`1.4.5-android`).
+
+### UI & UX
+- **Header Logo & Mobile Layout:** Restored transparent PeakExe dark-sidebar header logo assets (`peakexe-logo-dark.png` / `.webp`), fixed Campaigns mobile 1-column grid, and fixed topbar tab wrapping.
+
+### Release Assets
+- `PeakExe-latest-v1.4.5-64bit-arm64-v8a.apk` (new 64-bit public release)
+- `PeakExe-v1.4.5-32bit-armeabi-v7a.apk` (new 32-bit public release)
+- `PeakExe-v1.4.4-64bit-arm64-v8a.apk` (retained for compatibility)
+
+---
+
 ## [1.4.4] - 2026-12-29
 
 ### Added
