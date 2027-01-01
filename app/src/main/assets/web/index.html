@@ -114,7 +114,7 @@ main{background:var(--bg);margin:8px 8px 8px 0;border-radius:var(--r-lg);height:
 .utabs{display:flex;gap:2px;padding:3px;background:var(--muted);border-radius:11px;overflow-x:auto;scrollbar-width:none}
 .topbar.tabbed .titles{flex:0 1 auto;max-width:none;min-width:0}.topbar.tabbed .utabs{flex:none;position:relative}
 @media (min-width:1400px){.topbar.tabbed{position:sticky}.topbar.tabbed .utabs{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}.topbar.tabbed .titles{max-width:calc(50% - 300px)}}
-@media (max-width:760px){.utabs{order:5;flex-basis:100%;margin:2px 0 0;position:relative}.topbar.tabbed .titles{flex:1}.utabs .tabbtn{flex:1;justify-content:center}}
+@media (max-width:760px){.utabs,.topbar.tabbed .utabs{order:5;flex:1 0 100%;width:100%;margin:2px 0 0;position:relative}.topbar.tabbed .titles{flex:1}.utabs .tabbtn{flex:1;justify-content:center}}
 @media (max-width:560px){.utabs .tabbtn{gap:6px;padding:0 8px}.utabs .tabbtn svg{display:none}}
 .utabs .tabbtn{height:34px;padding:0 14px;border-radius:8px;background:transparent;color:var(--dim);font-size:13px;transition:background-color .18s ease,color .18s ease}
 .utabs .tabbtn:hover{background:#EDE3DB;color:var(--text)}
@@ -2332,7 +2332,7 @@ textarea.cpg-in{height:auto;padding:8px 12px;resize:vertical}.cpg-in:focus{borde
 .cpg-c:hover{outline-color:var(--brand)}.cpg-c img{width:100%;height:100%;object-fit:cover;display:block}
 .cpg-c i{position:absolute;right:3px;top:3px;width:6px;height:6px;border-radius:50%;background:var(--good)}
 .cpg-cm{font-size:11px;font-weight:700;color:var(--faint);display:grid;place-items:center}
-@media (max-width:1200px){.cpg-grid{grid-template-columns:230px minmax(0,1fr)}.cpg-vids{grid-column:1/-1;position:static;max-height:none}}
+@media (min-width:821px) and (max-width:1200px){.cpg-grid{grid-template-columns:230px minmax(0,1fr)}.cpg-vids{grid-column:1/-1;position:static;max-height:none}}
 .cpg-wrap{display:grid;grid-template-columns:190px minmax(0,1fr);gap:24px;align-items:start}.cpg-main{min-width:0}
 .cpg-nav{position:sticky;top:76px;padding-right:12px;border-right:1px solid var(--line);min-height:calc(100vh - 120px);display:flex;flex-direction:column;gap:2px}
 .cpg-nav button{display:flex;align-items:center;gap:9px;height:38px;padding:0 12px;border:0;border-radius:9px;background:none;font:inherit;font-size:13.5px;font-weight:600;color:var(--dim);cursor:pointer;text-align:left;transition:background-color .15s ease,color .15s ease}
