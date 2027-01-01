@@ -511,7 +511,7 @@ class PeakCutService : Service() {
             else -> Log.i("PeakCutService", "[$level] $op ($status): $msg")
         }
         try {
-            if (flushNow || Python.isStarted()) {
+            if (Python.isStarted()) {
                 Python.getInstance().getModule("studio.pxlog").callAttr(
                     "log", level, "lifecycle", op, status,
                     com.chaquo.python.Kwarg("error_msg", msg)

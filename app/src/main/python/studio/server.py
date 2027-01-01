@@ -46,15 +46,50 @@ app = FastAPI(title="PeakExe", docs_url=None, redoc_url=None, openapi_url=None)
 
 @app.exception_handler(Exception)
 async def _pxlog_unhandled_exc(request: Request, exc: Exception):
-    pxlog.log_exc(
-        "api",
-        f"{request.method} {request.url.path}"[:60],
-        exc,
-        level="error",
-        http_status=500,
-        context={"query": str(request.url.query or "")[:200]},
+    path = request.url.path or ""
+    err_id = ""
+    try:
+        err_id = str(pxlog.log_exc(
+            "api",
+            f"{request.method} {path}"[:60],
+            exc,
+            level="error",
+            http_status=500,
+            context={"query": str(request.url.query or "")[:200]},
+        ) or "")
+    except Exception:  # noqa: BLE001 - error handler must never throw
+        pass
+    if not err_id:
+        err_id = hashlib.sha1(f"{time.time_ns()}:{path}".encode("utf-8", "ignore")).hexdigest()[:10]
+    accept = (request.headers.get("accept") or "").lower()
+    is_html_nav = (
+        path in ("/", "/app", "/login", "/signup", "/reset")
+        or ("text/html" in accept and not path.startswith("/api/"))
     )
-    return JSONResponse({"detail": "Internal server error"}, status_code=500)
+    if is_html_nav:
+        short_msg = _html.escape((str(exc) or type(exc).__name__ or "Unexpected error")[:200])
+        safe_id = _html.escape(err_id)
+        body = (
+            "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+            "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+            "<title>PeakExe Recovery</title>"
+            "<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;"
+            "background:#0f1115;color:#eef1f6;font-family:system-ui,-apple-system,sans-serif;padding:24px}"
+            ".card{max-width:420px;width:100%;background:#181c24;border:1px solid #2b313e;border-radius:14px;"
+            "padding:24px;box-sizing:border-box}"
+            "h1{margin:0 0 8px;font-size:20px}p{margin:0 0 12px;color:#aeb7c7;font-size:14px;line-height:1.45}"
+            ".meta{font-family:monospace;font-size:12px;background:#0f1115;border:1px solid #2b313e;"
+            "border-radius:8px;padding:10px;margin:12px 0;word-break:break-word;color:#d6dce8}"
+            "button{width:100%;border:0;border-radius:10px;background:#ff5b37;color:#fff;font-size:15px;"
+            "font-weight:600;padding:12px 16px;cursor:pointer}</style></head><body><div class='card'>"
+            "<h1>Something went wrong</h1>"
+            "<p>PeakExe hit an unexpected error while loading this page. Your data is safe.</p>"
+            f"<div class='meta'>Error ID: {safe_id}<br>{short_msg}</div>"
+            "<button type='button' onclick='location.reload()'>Reload app</button>"
+            "</div></body></html>"
+        )
+        return HTMLResponse(body, status_code=500, headers={"Cache-Control": "private, no-store"})
+    return JSONResponse({"detail": "Internal server error", "error_id": err_id}, status_code=500)
 WEB = config.WEB_DIR
 OPEN = ("/api/auth/", "/pub/", "/api/public", "/auth/google/", "/auth/verify", "/brand/", "/assets/", "/fonts/", "/webhooks/meta/", "/healthz", "/favicon.ico", "/robots.txt", "/sitemap.xml")
 PAGES = {"/": "landing.html", "/login": "auth.html", "/signup": "auth.html", "/reset": "reset.html",
@@ -448,8 +483,15 @@ def _page(name, shared=False):
     """A page. The browser keeps its copy and asks each time whether it has changed; when it has not, the answer
     is a few bytes ("not modified") instead of the whole page again. Signed-in pages are never kept by anything
     in between (a proxy or CDN), only by the person's own browser."""
-    ota_web = os.environ.get("PEAKCUT_OTA_WEB", "").strip()
-    target = (Path(ota_web) / name) if ota_web and (Path(ota_web) / name).is_file() else (WEB / name)
+    target = WEB / name
+    try:
+        ota_web = os.environ.get("PEAKCUT_OTA_WEB", "").strip()
+        if ota_web:
+            cand = Path(ota_web) / name
+            if cand.is_file() and cand.stat().st_size > 0:
+                target = cand
+    except Exception:  # noqa: BLE001 - corrupt/partial OTA web must fall back to bundled WEB
+        target = WEB / name
     return FileResponse(target, headers={"Cache-Control": ("public" if shared else "private") + ", no-cache"})
 
 
