@@ -184,6 +184,13 @@ class PeakCutService : Service() {
         activeWork = false
         isForeground = false
         releasePowerLocks()
+        logLifecycleEvent(
+            "warn",
+            "fgs_timeout",
+            "timeout",
+            "dataSync timeout startId=$startId api=${Build.VERSION.SDK_INT}",
+            flushNow = true
+        )
         safeNotify(NOTIF_ID, buildBgNotification("Paused at system time limit \u2014 reopen PeakExe to resume"))
         try {
             stopSelf(startId)
@@ -497,14 +504,14 @@ class PeakCutService : Service() {
         }
     }
 
-    fun logLifecycleEvent(level: String, op: String, status: String, msg: String = "") {
+    fun logLifecycleEvent(level: String, op: String, status: String, msg: String = "", flushNow: Boolean = false) {
         when (level) {
             "error" -> Log.e("PeakCutService", "[$level] $op ($status): $msg")
             "warn" -> Log.w("PeakCutService", "[$level] $op ($status): $msg")
             else -> Log.i("PeakCutService", "[$level] $op ($status): $msg")
         }
         try {
-            if (Python.isStarted()) {
+            if (flushNow || Python.isStarted()) {
                 Python.getInstance().getModule("studio.pxlog").callAttr(
                     "log", level, "lifecycle", op, status,
                     com.chaquo.python.Kwarg("error_msg", msg)

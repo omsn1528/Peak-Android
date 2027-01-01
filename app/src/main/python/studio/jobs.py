@@ -2254,7 +2254,8 @@ def _run_job(job):
     notes = []
     face = False       # where the webcam is in the source, found once; False means not looked for yet
     usage.set_context(job["creator"], job["title"] or src.get("name"))
-    resuming = bool(job.pop("resume", False)) and _has_words(d)
+    resume_requested = bool(job.pop("resume", False))
+    resuming = resume_requested and _has_words(d)
     # "Clip anyway": the transcript is already written; only the moments are picked again, and the AI must return
     # the best there are instead of none
     forcing = bool(o.get("force")) and not resuming and _has_words(d)
@@ -2262,6 +2263,8 @@ def _run_job(job):
         _set(job, status="running", stage="Picking up where it stopped", step=_job_step(job), error=None)
     elif forcing:
         _set(job, status="running", stage="Getting the video again", step="video", progress=0.05, error=None, clips=[], done_blocks=0)
+    elif resume_requested and (d / "audio.wav").is_file():
+        _set(job, status="running", stage="Picking up where it stopped", step="video", error=None, clips=[], ai={}, done_blocks=0)
     else:
         _set(job, status="running", stage="Getting the audio", step="video", progress=0.03, error=None, clips=[], ai={}, done_blocks=0)
     speech = o.get("lang") if fetch_model.known(o.get("lang")) else fetch_model.DEFAULT   # the language spoken
@@ -2303,7 +2306,7 @@ def _run_job(job):
         if not pieces:  # shorter video: fetch all of it in the background while the audio is worked on
             video = fetch.submit(media.download, src["url"], d, int(o["quality"]))
         can_reuse_offset = (not o.get("range_start")) or ("audio_offset" in job)
-        reuse_wav = resuming and can_reuse_offset and _valid_audio_wav(wav, float(span or 0.0))
+        reuse_wav = resume_requested and can_reuse_offset and _valid_audio_wav(wav, float(span or 0.0))
         if reuse_wav:
             audio_offset = float(job.get("audio_offset") or 0.0)
             audio_file = wav
@@ -2336,7 +2339,7 @@ def _run_job(job):
         if not job.get("thumb") and media.save_thumb(d, video=audio_file):
             _set(job, thumb=True)
         _auto_style(job, o, d, video=audio_file)
-        reuse_wav = resuming and _valid_audio_wav(wav, float(info["duration"] or 0.0))
+        reuse_wav = resume_requested and _valid_audio_wav(wav, float(info["duration"] or 0.0))
         if reuse_wav:
             notes.append("Reused validated audio.wav on resume")
     if not reuse_wav:
